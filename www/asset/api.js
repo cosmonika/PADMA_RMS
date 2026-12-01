@@ -36,7 +36,9 @@ const API = {
   savePurchase(purchase){ return this.call('purchase.create', {purchase}); },
   purchasePayment(id, amount, method, reference){ return this.call('purchase.payment', {id, amount, method, reference}); },
   attendanceBulk(records){ return this.call('attendance.bulk', {records}); },
-  payrollGenerate(month, year, recoverAdvances){ return this.call('payroll.generate', {month, year, recoverAdvances: recoverAdvances||[]}); },
+
+payrollGenerate(month, year, recoverAdvances, rows){ return this.call('payroll.generate', {month, year, recoverAdvances: recoverAdvances||[], rows: rows||[]}); },
+
   payrollPay(id){ return this.call('payroll.pay', {id}); },
   updateSettings(shop, settings){ return this.call('settings.update', {shop: shop||{}, settings: settings||{}}); },
   upload(file, purpose){ const fd = new FormData(); fd.append('file', file); fd.append('purpose', purpose||'logo'); return this.call('upload', fd, {form:true}); },
