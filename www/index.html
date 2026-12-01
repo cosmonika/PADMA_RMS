@@ -1,14 +1,14 @@
-
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="format-detection" content="telephone=no" />
 <title>PADMA RMS — Retail Management System</title>
 <link rel="icon" type="image/png" href="padma.png" />
 <link rel="icon" type="image/x-icon" href="padma.ico" />
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 :root{
   --bg:#f6f7fb;--surface:#fff;--surface-2:#f3f5f9;--surface-3:#eaedf3;
   --border:#e5e8ee;--border-2:#d3d8e0;
@@ -47,8 +47,9 @@
   --on-pink:#f9a8d4;--on-butter:#fde047;--on-aqua:#67e8f9;--on-lilac:#c4b5fd;
   --on-coral:#fca5a5;--on-sage:#86efac;
 }
-html,body{height:100%}
-body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html,body{height:100%;touch-action:manipulation}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input,select,textarea{font-family:inherit;font-size:14px}
 a{color:var(--primary);text-decoration:none}
@@ -108,6 +109,7 @@ svg{display:block}
 .btn-icon{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-2)}
 .btn-icon:hover{background:var(--surface-2);color:var(--text)}
 .btn-icon svg{width:15px;height:15px}
+.btn[disabled],.btn-icon[disabled]{opacity:.55;cursor:not-allowed}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
 .card-head{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .card-head h3{font-size:14.5px;font-weight:700}
@@ -196,6 +198,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .prod-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--border-2)}
 .prod-card.out{opacity:.5;cursor:not-allowed}
 .prod-card .pc-img{width:100%;aspect-ratio:1.4;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.prod-card .pc-img img{width:100%;height:100%;object-fit:cover}
 .prod-card .pc-img svg{width:26px;height:26px}
 .prod-card .pc-name{font-size:12.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:32px}
 .prod-card .pc-meta{display:flex;justify-content:space-between;align-items:center;font-size:11.5px}
@@ -224,7 +227,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .cart-row input{width:80px;text-align:right;border:1px solid var(--border);border-radius:6px;padding:2px 6px;background:var(--surface);color:var(--text);font-size:12px}
 .cart-foot{padding:12px 14px;display:flex;gap:8px;border-top:1px solid var(--border)}
 .cart-foot .btn{flex:1}
-.prod-thumb{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.prod-thumb{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.prod-thumb img{width:100%;height:100%;object-fit:cover}
 .prod-thumb svg{width:16px;height:16px}
 .prod-cell{display:flex;align-items:center;gap:10px}
 .prod-cell b{font-weight:600;font-size:13px;display:block}
@@ -299,17 +303,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .dropdown-item:hover{background:var(--surface-2);color:var(--text)}
 .dropdown-item.danger{color:var(--danger)}
 .dropdown-item.danger:hover{background:var(--danger-soft)}
+.product-image-preview{width:100px;height:100px;border:2px dashed var(--border-2);border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:var(--surface-2);color:var(--text-3);transition:border-color .15s}
+.product-image-preview:hover{border-color:var(--primary)}
+.product-image-preview img{width:100%;height:100%;object-fit:cover}
+.product-image-preview svg{width:28px;height:28px}
 
-/* Auth overlay */
 #auth-overlay{position:fixed;inset:0;background:var(--bg);z-index:5000;display:none;align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto}
 .auth-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-lg);max-width:400px;width:100%;padding:32px 28px}
 .auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .auth-brand img{width:38px;height:38px;object-fit:contain;border-radius:9px;background:var(--primary-soft);padding:3px}
 .auth-brand-mark{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#a78bfa);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px}
-.auth-brand-text{line-height:1.1}
-.auth-brand-text b{font-size:16px;letter-spacing:-.2px;display:block}
+.auth-brand-text b{font-size:16px;display:block}
 .auth-brand-text span{font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:1px}
-.auth-card h1{font-size:22px;font-weight:700;letter-spacing:-.4px;margin-bottom:4px}
+.auth-card h1{font-size:22px;font-weight:700;margin-bottom:4px}
 .auth-sub{color:var(--text-2);font-size:13px;margin-bottom:22px}
 .auth-card .field{margin-bottom:14px}
 .auth-card .field input{height:42px;font-size:14px}
@@ -317,25 +323,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .auth-err{color:var(--danger);font-size:12.5px;min-height:18px;margin:6px 0 10px;font-weight:500}
 .auth-divider{text-align:center;font-size:11.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.8px;margin:20px 0 12px;position:relative}
 .auth-divider::before,.auth-divider::after{content:'';position:absolute;top:50%;width:30%;height:1px;background:var(--border)}
-.auth-divider::before{left:0}
-.auth-divider::after{right:0}
+.auth-divider::before{left:0}.auth-divider::after{right:0}
 .auth-footer{text-align:center;margin-top:18px;font-size:12.5px}
-.auth-footer a{color:var(--primary);font-weight:600}
-
-/* Register modal */
 #reg-modal{position:fixed;inset:0;z-index:5500;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
 .reg-backdrop{position:fixed;inset:0;background:rgba(15,20,30,.55);backdrop-filter:blur(3px);z-index:1}
 .reg-card{position:relative;z-index:2;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow-lg);max-width:440px;width:100%;overflow:hidden;margin-top:40px}
 .reg-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
 .reg-head h3{font-size:16px;font-weight:700}
 .reg-tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface-2)}
-.reg-tab{flex:1;padding:12px;font-size:13px;font-weight:600;color:var(--text-3);border-bottom:2px solid transparent;transition:color .15s,border .15s}
+.reg-tab{flex:1;padding:12px;font-size:13px;font-weight:600;color:var(--text-3);border-bottom:2px solid transparent}
 .reg-tab.active{color:var(--primary);border-bottom-color:var(--primary);background:var(--surface)}
 .reg-body{padding:20px}
 .reg-info{padding:10px 12px;background:var(--primary-soft);color:var(--primary-2);border-radius:8px;font-size:12px;margin-bottom:14px;line-height:1.5}
 .reg-buy-text{font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:16px}
-.reg-panel .field{margin-bottom:12px}
-
 @media (max-width:1200px){
   .dash-grid .col-8,.dash-grid .col-6{grid-column:span 12}
   .dash-grid .col-4{grid-column:span 6}
@@ -374,9 +374,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </head>
 <body>
 
-<!-- ============================================================
-     AUTH OVERLAY
-     ============================================================ -->
 <div id="auth-overlay">
   <div class="auth-card">
     <div class="auth-brand">
@@ -404,9 +401,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="reg-card">
     <div class="reg-head">
       <h3>Register</h3>
-      <button type="button" class="btn-icon" id="reg-close" aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
+      <button type="button" class="btn-icon" id="reg-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="reg-tabs">
       <button type="button" class="reg-tab active" data-tab="have">I have a Shop ID</button>
@@ -421,22 +416,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
         </div>
         <div class="reg-step" id="reg-step2" style="display:none">
           <div class="reg-info" id="reg-info"></div>
-          <label class="field"><span>New Password</span><input id="reg-pass1" type="password" minlength="8" autocomplete="new-password"></label>
-          <label class="field"><span>Confirm Password</span><input id="reg-pass2" type="password" minlength="8" autocomplete="new-password"></label>
+          <label class="field"><span>New Password</span><input id="reg-pass1" type="password" minlength="8"></label>
+          <label class="field"><span>Confirm Password</span><input id="reg-pass2" type="password" minlength="8"></label>
           <button type="button" class="btn btn-primary" id="reg-save" style="width:100%">Set Password</button>
         </div>
       </div>
       <div class="reg-panel" id="reg-panel-buy" style="display:none">
         <p class="reg-buy-text">Purchase a PADMA RMS license via WhatsApp. Our team will create your shop and email you the Shop ID.</p>
-        <a class="btn btn-primary" href="https://wa.me/919751191709?text=Hi%2C%20I%20want%20to%20buy%20a%20PADMA%20RMS%20license" target="_blank" rel="noopener" style="width:100%;text-decoration:none">Open WhatsApp</a>
+        <a class="btn btn-primary" href="https://wa.me/91XXXXXXXXXX?text=Hi%2C%20I%20want%20to%20buy%20a%20PADMA%20RMS%20license" target="_blank" rel="noopener" style="width:100%;text-decoration:none">Open WhatsApp</a>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ============================================================
-     APP
-     ============================================================ -->
 <div id="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
@@ -534,7 +526,8 @@ const ICONS = {
   checkcircle:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>'
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'
 };
 function icon(name,size){ size=size||18; return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[name]||'')+'</svg>'; }
 
@@ -581,6 +574,20 @@ function downloadBlob(blob,filename){ const url=URL.createObjectURL(blob); const
 function exportCSV(rows,filename){ if(!rows.length){ toast('No data','warning'); return; } const headers=Object.keys(rows[0]); const csv=[headers.join(',')].concat(rows.map(function(r){ return headers.map(function(h){ return '"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"'; }).join(','); })).join('\n'); downloadBlob(new Blob([csv],{type:'text/csv'}),filename); }
 function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
 
+/* Global double-click / double-tap prevention */
+let __lastTap = 0;
+document.addEventListener('touchend', function(e){
+  const now = Date.now();
+  if (now - __lastTap < 300) { e.preventDefault(); }
+  __lastTap = now;
+}, { passive: false });
+document.addEventListener('dblclick', function(e){ e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', function(e){
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault();
+}, { passive: false });
+
 /* ============================================================
    4. STORE — mirrors server, API-backed mutations
    ============================================================ */
@@ -594,6 +601,15 @@ function DEFAULTS(){
     cashTxns:[], expenses:[], tasks:[], events:[], audit:[], heldBills:[],
     serverTime:null
   };
+}
+
+/* Map any collection name to its canonical camelCase key */
+function normKey(c){
+  if (!c) return c;
+  if (c === 'cash_txns')     return 'cashTxns';
+  if (c === 'stock_movements') return 'stockMovements';
+  if (c === 'held_bills')    return 'heldBills';
+  return c;
 }
 
 const Store = {
@@ -620,21 +636,23 @@ const Store = {
     this.data = d;
   },
 
-  save: function(){ /* No-op — server is source of truth */ },
+  save: function(){ /* server is source of truth */ },
 
-  add: function(collection,rec){
+  add: function(collection, rec){
+    const key = normKey(collection);
+    if (!Array.isArray(this.data[key])) this.data[key] = [];
     if(!rec.id) rec.id = uid(collection.slice(0,4));
     if(!rec.createdAt) rec.createdAt = nowISO();
-    this.data[collection].unshift(rec);
+    this.data[key].unshift(rec);
     API.crud(collection, 'create', rec.id, rec).then(function(res){
       if(res && res.record){
-        const arr = Store.data[collection];
+        const arr = Store.data[key];
         for(let i=0;i<arr.length;i++) if(arr[i].id===rec.id){ Object.assign(arr[i], res.record); break; }
       }
     }).catch(function(e){
       console.error('add failed:', e);
       toast('Save failed: ' + e.message, 'error');
-      const arr = Store.data[collection];
+      const arr = Store.data[key];
       const idx = arr.findIndex(function(x){ return x.id === rec.id; });
       if(idx > -1) arr.splice(idx, 1);
       renderRoute();
@@ -643,7 +661,9 @@ const Store = {
   },
 
   update: function(collection,id,patch){
-    const arr = this.data[collection];
+    const key = normKey(collection);
+    if (!Array.isArray(this.data[key])) this.data[key] = [];
+    const arr = this.data[key];
     for(let i=0;i<arr.length;i++){
       if(arr[i].id===id){
         const old = JSON.parse(JSON.stringify(arr[i]));
@@ -668,7 +688,9 @@ const Store = {
   },
 
   remove: function(collection,id){
-    const arr = this.data[collection];
+    const key = normKey(collection);
+    if (!Array.isArray(this.data[key])) this.data[key] = [];
+    const arr = this.data[key];
     for(let i=0;i<arr.length;i++){
       if(arr[i].id===id){
         const rec = arr[i];
@@ -686,12 +708,14 @@ const Store = {
   },
 
   find: function(collection,id){
-    const arr = this.data[collection];
+    const key = normKey(collection);
+    const arr = this.data[key];
+    if (!Array.isArray(arr)) return null;
     for(let i=0;i<arr.length;i++) if(arr[i].id===id) return arr[i];
     return null;
   },
 
-  reset: function(){ /* Server-side reset not exposed via UI — no-op */ }
+  reset: function(){ /* server-side reset not exposed */ }
 };
 window.Store = Store;
 window.DEFAULTS = DEFAULTS;
@@ -719,7 +743,7 @@ function needsOnboarding(){
 }
 
 /* ============================================================
-   5. TOAST + MODAL + CONFIRM
+   5. TOAST + MODAL + CONFIRM (with double-submit protection)
    ============================================================ */
 function toast(msg,type){
   type = type||'success';
@@ -756,13 +780,23 @@ function openModal(opts){
   document.getElementById('mb').addEventListener('click', function(e){ if(e.target && e.target.id==='mb') closeModal(); });
   const form = document.getElementById('modal-form');
   if(onSave){
+    let lastSubmit = 0;
     form.onsubmit = function(ev){
       ev.preventDefault();
+      const now = Date.now();
+      if (now - lastSubmit < 800) return;
+      lastSubmit = now;
+      const saveBtn = document.getElementById('modal-save');
+      if (saveBtn){ saveBtn.disabled = true; saveBtn.dataset.origText = saveBtn.textContent; }
       const data = {}; const fd = new FormData(form); fd.forEach(function(v,k){ data[k]=v; });
       let ok = true;
       try { ok = onSave(data, form); }
-      catch(e){ console.error('onSave error:',e); toast('Error: '+e.message,'error'); return; }
-      if(ok !== false) closeModal();
+      catch(e){ console.error('onSave error:',e); toast('Error: '+e.message,'error'); ok = false; }
+      if(ok !== false){
+        closeModal();
+      } else if (saveBtn){
+        saveBtn.disabled = false; saveBtn.textContent = saveBtn.dataset.origText || 'Save';
+      }
     };
   }
   setTimeout(function(){
@@ -783,7 +817,13 @@ function askConfirm(msg,onYes,danger){
       '</div>'+
     '</div></div>';
   document.getElementById('cf-no').onclick = closeModal;
-  document.getElementById('cf-yes').onclick = function(){ closeModal(); try { onYes(); } catch(e){ console.error(e); toast('Error: '+e.message,'error'); } };
+  let confirmed = false;
+  document.getElementById('cf-yes').onclick = function(){
+    if (confirmed) return;
+    confirmed = true;
+    closeModal();
+    try { onYes(); } catch(e){ console.error(e); toast('Error: '+e.message,'error'); }
+  };
   document.getElementById('cf-bg').addEventListener('click', function(e){ if(e.target && e.target.id==='cf-bg') closeModal(); });
 }
 
@@ -831,10 +871,60 @@ const Calc = {
   outOfStock: function(){ return Store.data.products.filter(function(p){ return p.status!=='archived' && (p.stock||0)<=0; }); },
   todayTxn: function(){ const t=todayISO(); return Store.data.sales.filter(function(s){ return s.date && s.date.slice(0,10)===t && s.status!=='cancelled'; }).length; },
   cashBalance: function(){ let b=0; Store.data.cashTxns.forEach(function(t){ if(t.method==='Cash'||!t.method) b += (t.type==='in'?1:-1)*(t.amount||0); }); return b; },
-  salesByDay: function(days){ days=days||7; const out=[]; for(let i=days-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const key=d.toISOString().slice(0,10); const total=sum(Store.data.sales.filter(function(s){ return s.date && s.date.slice(0,10)===key && s.status!=='cancelled'; }), function(s){ return s.total; }); out.push({label:d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}), value:total}); } return out; },
+  salesByDay: function(days){ days=days||7; const out=[]; for(let i=days-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const key=d.toISOString().slice(0,10); const total=sum(Store.data.sales.filter(function(s){ return s.date && s.date.slice(0,10)===key && s.status!=='cancelled'; }), function(s){ return s.total; }); out.push({label:d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}), value:total, key:key}); } return out; },
   salesByMonth: function(months){ months=months||6; const out=[]; for(let i=months-1;i>=0;i--){ const d=new Date(); d.setMonth(d.getMonth()-i); d.setDate(1); const y=d.getFullYear(),m=d.getMonth(); const total=sum(Store.data.sales.filter(function(s){ if(!s.date||s.status==='cancelled') return false; const dd=new Date(s.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(s){ return s.total; }); const exp=sum(Store.data.expenses.filter(function(e){ if(!e.date) return false; const dd=new Date(e.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(e){ return e.amount; }); out.push({label:d.toLocaleDateString('en-IN',{month:'short'}), value:total, value2:exp}); } return out; },
   paymentDistribution: function(){ const m={}; Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){ (s.payments||[]).forEach(function(p){ m[p.method]=(m[p.method]||0)+Number(p.amount||0); }); }); const out=[]; for(const k in m) out.push({label:k,value:m[k]}); return out; },
-  topProducts: function(limit){ limit=limit||5; const m={}; Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){ (s.items||[]).forEach(function(it){ if(!m[it.productId]) m[it.productId]={name:it.name,qty:0,revenue:0}; m[it.productId].qty+=Number(it.qty); m[it.productId].revenue+=Number(it.lineTotal||0); }); }); const arr=[]; for(const k in m) arr.push(m[k]); arr.sort(function(a,b){return b.revenue-a.revenue;}); return arr.slice(0,limit); }
+  topProducts: function(limit){ limit=limit||5; const m={}; Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){ (s.items||[]).forEach(function(it){ if(!m[it.productId]) m[it.productId]={name:it.name,qty:0,revenue:0}; m[it.productId].qty+=Number(it.qty); m[it.productId].revenue+=Number(it.lineTotal||0); }); }); const arr=[]; for(const k in m) arr.push(m[k]); arr.sort(function(a,b){return b.revenue-a.revenue;}); return arr.slice(0,limit); },
+  /* Advanced analytics buckets */
+  bucketsByRange: function(startDate, endDate, granularity){
+    const start = new Date(startDate); start.setHours(0,0,0,0);
+    const end = new Date(endDate); end.setHours(23,59,59,999);
+    const buckets = {};
+    function keyFor(d){
+      if (granularity === 'day') return d.toISOString().slice(0,10);
+      if (granularity === 'week'){
+        const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        const day = tmp.getUTCDay() || 7;
+        tmp.setUTCDate(tmp.getUTCDate() - day + 1);
+        return 'W' + tmp.toISOString().slice(0,10);
+      }
+      if (granularity === 'month') return d.toISOString().slice(0,7);
+      return d.toISOString().slice(0,10);
+    }
+    function labelFor(k){
+      if (granularity === 'week'){
+        const d = new Date(k.slice(1));
+        return 'Week of ' + d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+      }
+      if (granularity === 'month'){
+        const d = new Date(k + '-01');
+        return d.toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+      }
+      const d = new Date(k);
+      return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+    }
+    Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){
+      if(!s.date) return;
+      const d = new Date(s.date);
+      if (d < start || d > end) return;
+      const k = keyFor(d);
+      if (!buckets[k]) buckets[k] = {key:k, label:labelFor(k), sales:0, orders:0, expenses:0, cogs:0};
+      buckets[k].sales += Number(s.total||0);
+      buckets[k].orders += 1;
+      buckets[k].cogs += Calc.saleCost(s);
+    });
+    Store.data.expenses.forEach(function(e){
+      if(!e.date) return;
+      const d = new Date(e.date);
+      if (d < start || d > end) return;
+      const k = keyFor(d);
+      if (!buckets[k]) buckets[k] = {key:k, label:labelFor(k), sales:0, orders:0, expenses:0, cogs:0};
+      buckets[k].expenses += Number(e.amount||0);
+    });
+    const arr = Object.values(buckets).sort(function(a,b){ return a.key < b.key ? -1 : 1; });
+    arr.forEach(function(r){ r.profit = r.sales - r.cogs - r.expenses; });
+    return arr;
+  }
 };
 
 /* ============================================================
@@ -1077,7 +1167,7 @@ ROUTES.pos = function(c){
 
   c.innerHTML =
     '<div class="page-head"><div><h1>Billing / POS</h1><p>Fast counter billing · F2 search · F9 pay</p></div>'+
-    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="pos-hold">'+icon('clock')+' Hold</button><button type="button" class="btn btn-ghost" id="pos-clear">'+icon('refresh')+' Clear</button></div></div>'+
+    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="pos-clear">'+icon('refresh')+' Clear</button></div></div>'+
     '<div class="pos-layout">'+
       '<div class="pos-products">'+
         '<div class="pos-search">'+
@@ -1112,7 +1202,10 @@ ROUTES.pos = function(c){
       const col = pc(p.colorIdx||0);
       const stock = Number(p.stock)||0;
       const isOut = stock<=0 && !D.settings.allowNegativeStock;
-      html += '<div class="prod-card'+(isOut?' out':'')+'" data-pid="'+p.id+'"><div class="pc-img" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',24)+'</div><div class="pc-name">'+esc(p.name)+'</div><div class="pc-meta"><span class="pc-price num">'+money(p.sellingPrice)+'</span><span class="pc-stock">'+stock+' '+esc(p.unit||'pcs')+'</span></div></div>';
+      const imgHtml = p.imageUrl
+        ? '<div class="pc-img" style="background:#fff"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
+        : '<div class="pc-img" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',24)+'</div>';
+      html += '<div class="prod-card'+(isOut?' out':'')+'" data-pid="'+p.id+'">'+imgHtml+'<div class="pc-name">'+esc(p.name)+'</div><div class="pc-meta"><span class="pc-price num">'+money(p.sellingPrice)+'</span><span class="pc-stock">'+stock+' '+esc(p.unit||'pcs')+'</span></div></div>';
     });
     grid.innerHTML = html;
     $$('[data-pid]', grid).forEach(function(el){
@@ -1177,10 +1270,6 @@ ROUTES.pos = function(c){
   document.getElementById('pos-cust').onchange = function(e){ App.pos.customerId = e.target.value; };
   if(App.pos.customerId) document.getElementById('pos-cust').value = App.pos.customerId;
   document.getElementById('pos-clear').onclick = function(){ App.pos.cart=[]; App.pos.discount=0; App.pos.additionalCharges=0; App.pos.customerId=''; document.getElementById('pos-cust').value=''; renderCart(); };
-  document.getElementById('pos-hold').onclick = function(){
-    if(!App.pos.cart.length){ toast('Cart is empty','warning'); return; }
-    toast('Bill held locally (will not persist across devices)');
-  };
   document.getElementById('pos-cancel').onclick = function(){ if(!App.pos.cart.length) return; askConfirm('Cancel this bill? Items will be removed.', function(){ App.pos.cart=[]; App.pos.discount=0; App.pos.additionalCharges=0; renderCart(); }); };
   document.getElementById('pos-pay').onclick = function(){ if(!App.pos.cart.length){ toast('Cart is empty','warning'); return; } openPayment(); };
 
@@ -1309,14 +1398,14 @@ function showInvoice(sale){
 }
 
 /* ============================================================
-   13. PRODUCTS
+   13. PRODUCTS — with image upload + JSON import
    ============================================================ */
 ROUTES.products = function(c){
   const D = Store.data;
   const f = App.productFilter;
   c.innerHTML =
     '<div class="page-head"><div><h1>Products</h1><p id="p-count">'+D.products.length+' products registered</p></div>'+
-    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="p-export">'+icon('download')+' Export</button><button type="button" class="btn btn-primary" id="p-add">'+icon('plus')+' Add Product</button></div></div>'+
+    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="p-import">'+icon('upload')+' Import</button><button type="button" class="btn btn-ghost" id="p-export">'+icon('download')+' Export</button><button type="button" class="btn btn-primary" id="p-add">'+icon('plus')+' Add Product</button></div></div>'+
     '<div class="tbl-wrap">'+
       '<div class="tbl-toolbar">'+
         '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="p-search" placeholder="Search products..." value="'+esc(f.q)+'"></div>'+
@@ -1342,7 +1431,10 @@ ROUTES.products = function(c){
       const low = (Number(p.stock)||0)<=(Number(p.minStock)||0);
       const out = (Number(p.stock)||0)<=0;
       const status = out ? '<span class="badge badge-danger">Out</span>' : low ? '<span class="badge badge-warning">Low</span>' : '<span class="badge badge-success">OK</span>';
-      html += '<tr><td><div class="prod-cell"><div class="prod-thumb" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',16)+'</div><div><b>'+esc(p.name)+'</b><small>'+esc(p.brand||'')+'</small></div></div></td>'+
+      const thumb = p.imageUrl
+        ? '<div class="prod-thumb"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
+        : '<div class="prod-thumb" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',16)+'</div>';
+      html += '<tr><td><div class="prod-cell">'+thumb+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.brand||'')+'</small></div></div></td>'+
         '<td><code style="font-size:11.5px">'+esc(p.sku||'—')+'</code></td>'+
         '<td>'+esc(catName)+'</td>'+
         '<td class="num">'+(Number(p.stock)||0)+' '+esc(p.unit||'')+'</td>'+
@@ -1365,6 +1457,7 @@ ROUTES.products = function(c){
   document.getElementById('p-search').oninput = function(e){ f.q = e.target.value; renderBody(); };
   document.getElementById('p-cat').onchange = function(e){ f.cat = e.target.value; renderBody(); };
   document.getElementById('p-add').onclick = function(){ openProductModal(null, function(){ renderRoute(); }); };
+  document.getElementById('p-import').onclick = function(){ openImportDialog('products', renderBody); };
   document.getElementById('p-export').onclick = function(){
     let list = D.products.slice();
     if(f.q){ const ql=f.q.toLowerCase(); list = list.filter(function(p){ return (p.name||'').toLowerCase().indexOf(ql)>-1; }); }
@@ -1373,10 +1466,56 @@ ROUTES.products = function(c){
   renderBody();
 };
 
+/* Resize + compress a product image → data URL */
+function processProductImage(file, cb){
+  if (file.size > 1048576){ toast('Image must be under 1 MB','error'); return; }
+  if (!file.type || !/^image\//.test(file.type)){ toast('Please select an image file','error'); return; }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = new Image();
+    img.onload = function(){
+      let w = img.width, h = img.height;
+      const MAX = 400;
+      if (w > MAX || h > MAX){
+        const ratio = Math.min(MAX/w, MAX/h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      cb(dataUrl);
+    };
+    img.onerror = function(){ toast('Invalid image file','error'); };
+    img.src = e.target.result;
+  };
+  reader.onerror = function(){ toast('Could not read file','error'); };
+  reader.readAsDataURL(file);
+}
+
 function openProductModal(existing,onDone){
   const D = Store.data;
   const p = existing||{};
+  const imgHtml = p.imageUrl
+    ? '<img src="'+esc(p.imageUrl)+'" alt="">'
+    : icon('image',28);
   const body = '<div class="form-grid">'+
+    '<div class="full" style="display:flex;gap:16px;align-items:flex-start">'+
+      '<div class="product-image-preview" id="prod-img-preview">'+imgHtml+'</div>'+
+      '<div style="flex:1">'+
+        '<div style="font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:6px">Product Image</div>'+
+        '<div style="font-size:11.5px;color:var(--text-3);line-height:1.5">Max 1 MB · JPG, PNG or WEBP<br>Auto-resized to 400×400</div>'+
+        '<input type="file" id="prod-img-input" accept="image/png,image/jpeg,image/webp" style="display:none">'+
+        '<div style="display:flex;gap:6px;margin-top:8px">'+
+          '<button type="button" class="btn btn-ghost btn-sm" id="prod-img-pick">'+icon('upload')+' Upload</button>'+
+          (p.imageUrl?'<button type="button" class="btn btn-ghost btn-sm" id="prod-img-clear">'+icon('x')+' Remove</button>':'')+
+        '</div>'+
+      '</div>'+
+    '</div>'+
     field('Product Name', input('name',p.name||'','text','required'),{req:true,full:true})+
     field('SKU', input('sku',p.sku||'','text'))+
     field('Barcode', input('barcode',p.barcode||'','text'))+
@@ -1392,17 +1531,19 @@ function openProductModal(existing,onDone){
     field('Supplier', '<select name="supplierId"><option value="">—</option>'+D.suppliers.map(function(s){ return '<option value="'+s.id+'"'+(p.supplierId===s.id?' selected':'')+'>'+esc(s.businessName)+'</option>'; }).join('')+'</select>')+
     field('Description', '<textarea name="description">'+esc(p.description||'')+'</textarea>',{full:true})+
   '</div>';
-  openModal({
+  const formEl = openModal({
     title: existing?'Edit Product':'Add Product', body:body, size:'lg',
     saveText: existing?'Update':'Create',
     onSave: function(data){
       if(!data.name || !data.name.trim()){ toast('Name required','error'); return false; }
       if(!data.sellingPrice || +data.sellingPrice<=0){ toast('Selling price required','error'); return false; }
+      const currentImg = document.getElementById('prod-img-preview').querySelector('img');
       const rec = {
         name:data.name, sku:data.sku, barcode:data.barcode, categoryId:data.categoryId, brand:data.brand,
         unit:data.unit, description:data.description, supplierId:data.supplierId,
         purchasePrice:+data.purchasePrice||0, sellingPrice:+data.sellingPrice||0, mrp:+data.mrp||0,
-        stock:+data.stock||0, minStock:+data.minStock||0, tax:+data.tax||0
+        stock:+data.stock||0, minStock:+data.minStock||0, tax:+data.tax||0,
+        imageUrl: currentImg ? currentImg.getAttribute('src') : null
       };
       if(existing){
         Store.update('products', existing.id, rec);
@@ -1416,6 +1557,127 @@ function openProductModal(existing,onDone){
       if(onDone) onDone();
     }
   });
+  // Bind image upload
+  setTimeout(function(){
+    const pick = document.getElementById('prod-img-pick');
+    const fileIn = document.getElementById('prod-img-input');
+    const preview = document.getElementById('prod-img-preview');
+    const clearBtn = document.getElementById('prod-img-clear');
+    if(pick && fileIn){
+      pick.onclick = function(){ fileIn.click(); };
+      fileIn.onchange = function(e){
+        const file = e.target.files[0];
+        if(!file) return;
+        processProductImage(file, function(dataUrl){
+          preview.innerHTML = '<img src="'+dataUrl+'" alt="">';
+          // Add clear button if not present
+          if (!document.getElementById('prod-img-clear')){
+            const wrap = pick.parentNode;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-ghost btn-sm';
+            b.id = 'prod-img-clear';
+            b.innerHTML = icon('x') + ' Remove';
+            b.onclick = function(){ preview.innerHTML = icon('image',28); b.remove(); };
+            wrap.appendChild(b);
+          }
+        });
+      };
+    }
+    if(clearBtn){
+      clearBtn.onclick = function(){
+        preview.innerHTML = icon('image',28);
+        clearBtn.remove();
+      };
+    }
+  }, 80);
+}
+
+/* Import JSON for products/customers */
+function openImportDialog(type, onDone){
+  const titleType = type === 'products' ? 'Products' : 'Customers';
+  const body = '<div style="text-align:center;padding:8px 0 8px">'+
+    '<div style="font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:14px">'+
+      'Upload a JSON file with '+titleType.toLowerCase()+'. Expected format:<br>'+
+      '<code style="background:var(--surface-2);padding:4px 8px;border-radius:6px;font-size:11px;display:inline-block;margin-top:6px">'+
+        (type==='products' ? '{"products":[{...}]} or [{...}]' : '{"customers":[{...}]} or [{...}]')+
+      '</code>'+
+    '</div>'+
+    '<input type="file" id="import-file" accept=".json,application/json" style="display:none">'+
+    '<button type="button" class="btn btn-primary" id="import-pick">'+icon('upload')+' Choose JSON File</button>'+
+    '<div id="import-status" style="margin-top:14px;font-size:13px;min-height:20px"></div>'+
+  '</div>';
+  openModal({title:'Import '+titleType, body:body});
+  setTimeout(function(){
+    const pick = document.getElementById('import-pick');
+    const fileIn = document.getElementById('import-file');
+    const status = document.getElementById('import-status');
+    pick.onclick = function(){ fileIn.click(); };
+    fileIn.onchange = function(e){
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev){
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          let arr = Array.isArray(parsed) ? parsed : (parsed[type] || parsed.products || parsed.customers || []);
+          if (!Array.isArray(arr) || !arr.length) throw new Error('No '+type+' array found in JSON');
+          status.innerHTML = 'Importing ' + arr.length + ' items...';
+          let ok = 0, fail = 0;
+          arr.forEach(function(item){
+            try {
+              const rec = sanitizeImport(item, type);
+              if (!rec) { fail++; return; }
+              Store.add(type, rec);
+              ok++;
+            } catch(err){ fail++; }
+          });
+          status.innerHTML = '<span style="color:var(--success);font-weight:600">Imported '+ok+'</span>'+(fail?' · <span style="color:var(--danger)">Skipped '+fail+'</span>':'');
+          setTimeout(function(){ closeModal(); if(onDone) onDone(); }, 1000);
+        } catch(err){
+          status.innerHTML = '<span style="color:var(--danger)">'+esc(err.message||'Invalid JSON')+'</span>';
+        }
+      };
+      reader.readAsText(file);
+    };
+  }, 80);
+}
+
+function sanitizeImport(item, type){
+  if (!item || typeof item !== 'object') return null;
+  if (type === 'products'){
+    if (!item.name) return null;
+    return {
+      name: String(item.name),
+      sku: item.sku ? String(item.sku) : '',
+      barcode: item.barcode ? String(item.barcode) : '',
+      brand: item.brand ? String(item.brand) : '',
+      unit: item.unit ? String(item.unit) : 'pcs',
+      description: item.description ? String(item.description) : '',
+      purchasePrice: Number(item.purchasePrice || item.purchase_price || 0),
+      sellingPrice: Number(item.sellingPrice || item.selling_price || 0),
+      mrp: Number(item.mrp || 0),
+      stock: parseInt(item.stock, 10) || 0,
+      minStock: parseInt(item.minStock || item.min_stock, 10) || 5,
+      tax: Number(item.tax || 0),
+      status: 'active',
+      colorIdx: item.colorIdx != null ? +item.colorIdx : assignColor(item.name)
+    };
+  }
+  if (type === 'customers'){
+    if (!item.name) return null;
+    return {
+      name: String(item.name),
+      mobile: item.mobile ? String(item.mobile) : '',
+      email: item.email ? String(item.email) : '',
+      address: item.address ? String(item.address) : '',
+      city: item.city ? String(item.city) : '',
+      gstin: item.gstin ? String(item.gstin) : '',
+      balance: Number(item.balance || 0),
+      notes: item.notes ? String(item.notes) : ''
+    };
+  }
+  return null;
 }
 
 /* ============================================================
@@ -1534,13 +1796,13 @@ ROUTES.categories = function(c){
 };
 
 /* ============================================================
-   16. CUSTOMERS
+   16. CUSTOMERS — with JSON import
    ============================================================ */
 ROUTES.customers = function(c){
   const D = Store.data;
   c.innerHTML =
     '<div class="page-head"><div><h1>Customers</h1><p>'+D.customers.length+' registered</p></div>'+
-    '<div class="page-actions"><button type="button" class="btn btn-primary" id="cu-add">'+icon('plus')+' Add Customer</button></div></div>'+
+    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="cu-import">'+icon('upload')+' Import</button><button type="button" class="btn btn-primary" id="cu-add">'+icon('plus')+' Add Customer</button></div></div>'+
     '<div class="tbl-wrap"><div class="tbl-toolbar">'+
       '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="cu-search" placeholder="Search customers..."></div>'+
     '</div><div class="tbl-scroll"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th class="num">Balance</th><th class="num">Purchases</th><th></th></tr></thead><tbody id="cu-tbody"></tbody></table></div></div>';
@@ -1564,6 +1826,7 @@ ROUTES.customers = function(c){
 
   document.getElementById('cu-search').oninput = function(e){ q = e.target.value; render(); };
   document.getElementById('cu-add').onclick = function(){ openCustomerModal(null); };
+  document.getElementById('cu-import').onclick = function(){ openImportDialog('customers', render); };
   render();
 };
 
@@ -1651,7 +1914,6 @@ function openSupplierModal(existing){
     saveText: existing?'Update':'Create',
     onSave: function(data){
       if(!data.businessName || !data.businessName.trim()){ toast('Name required','error'); return false; }
-      // Map frontend "phone" to server "mobile"
       const rec = Object.assign({}, data, { mobile: data.phone, balance: +data.balance||0 });
       if(existing) Store.update('suppliers', existing.id, rec);
       else Store.add('suppliers', rec);
@@ -1981,7 +2243,6 @@ function openStaffModal(existing){
     saveText: existing?'Update':'Register',
     onSave: function(data){
       if(!data.name || !data.name.trim()){ toast('Name required','error'); return false; }
-      // Map frontend phone→mobile, designation→role for server schema
       const rec = Object.assign({}, data, {
         mobile: data.phone,
         role: data.designation,
@@ -2035,183 +2296,524 @@ ROUTES.attendance = function(c){
 };
 
 /* ============================================================
-   22. PAYROLL
+   22. PAYROLL — last-month awareness + explicit month picker
    ============================================================ */
-function determinePayrollPeriod(){
-  const now = new Date();
-  const lastMonthDate = new Date(now.getFullYear(), now.getMonth()-1, 1);
-  const lastMonthStr = lastMonthDate.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-  const hasLastMonthPayroll = Store.data.payroll.some(function(p){ return p.period === lastMonthStr; });
-  if(!hasLastMonthPayroll && Store.data.payroll.length > 0){
-    return {
-      year: lastMonthDate.getFullYear(), month: lastMonthDate.getMonth(), isFullMonth: true,
-      periodStr: lastMonthStr, cutoffDay: daysInMonth(lastMonthDate.getFullYear(), lastMonthDate.getMonth()),
-      daysInMonth: daysInMonth(lastMonthDate.getFullYear(), lastMonthDate.getMonth()), isCurrentMonth: false
-    };
+
+/* Local, safe finder that handles number-vs-string IDs from MySQL */
+function findPayrollById(id){
+  if (!id && id !== 0) return null;
+  const arr = (Store.data && Array.isArray(Store.data.payroll)) ? Store.data.payroll : [];
+  const needle = String(id);
+  for (let i = 0; i < arr.length; i++) {
+    if (String(arr[i].id) === needle) return arr[i];
   }
-  const periodStr = now.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-  const dim = daysInMonth(now.getFullYear(), now.getMonth());
-  const isFullMonth = now.getDate() === dim;
+  return null;
+}
+
+/* Compute display key for a payroll row, e.g. "November 2025".
+   Backend stores month + year — always derive the label from those. */
+function payrollPeriodKey(p){
+  if (!p) return '';
+  if (p.period) return String(p.period);
+  const m = parseInt(p.month, 10);
+  const y = parseInt(p.year, 10);
+  if (m >= 1 && m <= 12 && y > 2000){
+    return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  }
+  return '';
+}
+
+/* Build a period descriptor for (year, monthZero 0-11) */
+function periodRefFor(year, monthZero){
+  const d = new Date(year, monthZero, 1);
+  const realYear  = d.getFullYear();
+  const realMonth = d.getMonth();
+  const dim = daysInMonth(realYear, realMonth);
+  const now = new Date();
+  const isCurrent = (realYear === now.getFullYear() && realMonth === now.getMonth());
+  const cutoffDay = isCurrent ? now.getDate() : dim;
   return {
-    year: now.getFullYear(), month: now.getMonth(), isFullMonth: isFullMonth, periodStr: periodStr,
-    cutoffDay: isFullMonth ? dim : now.getDate(), daysInMonth: dim, isCurrentMonth: true
+    year: realYear,
+    month: realMonth,
+    monthOneBased: realMonth + 1,
+    periodStr: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+    daysInMonth: dim,
+    cutoffDay: cutoffDay,
+    isFullMonth: cutoffDay === dim,
+    isCurrentMonth: isCurrent
   };
 }
 
-function calculateStaffPayroll(staff, period){
-  const base = staff.salary || 0;
-  const dim = period.daysInMonth;
-  const perDay = base / dim;
-  const cutoffDay = period.cutoffDay;
-  const monthPrefix = period.year+'-'+String(period.month+1).padStart(2,'0')+'-';
+function prevMonthRef(){
+  const now = new Date();
+  return periodRefFor(now.getFullYear(), now.getMonth() - 1);
+}
+
+/* Summarize payroll rows for a given period */
+function summarizePeriod(periodStr){
+  const rows = Store.data.payroll.filter(function(p){
+    return payrollPeriodKey(p) === periodStr;
+  });
+  const paid    = rows.filter(function(p){ return p.status === 'paid'; });
+  const pending = rows.filter(function(p){ return p.status !== 'paid'; });
+  const netOf   = function(p){ return Number(p.netPay || p.net || 0); };
+  return {
+    exists:       rows.length > 0,
+    count:        rows.length,
+    paidCount:    paid.length,
+    pendingCount: pending.length,
+    totalNet:     sum(rows, netOf),
+    totalPaid:    sum(paid, netOf),
+    totalPending: sum(pending, netOf),
+    status:       rows.length === 0 ? 'missing' : (pending.length === 0 ? 'paid' : 'pending')
+  };
+}
+
+/* List unique periods present in payroll data */
+function getPayrollPeriods(){
+  const map = {};
+  Store.data.payroll.forEach(function(p){
+    const k = payrollPeriodKey(p);
+    if (!k) return;
+    if (!map[k]){
+      map[k] = { period: k, month: parseInt(p.month, 10) || 0, year: parseInt(p.year, 10) || 0 };
+    }
+  });
+  return Object.values(map).sort(function(a, b){
+    if (a.year !== b.year) return b.year - a.year;
+    return b.month - a.month;
+  });
+}
+
+/* Compute payroll for one staff for a specific period */
+function calcStaffPayrollFor(staff, periodRef){
+  const base   = Number(staff.salary) || 0;
+  const dim    = periodRef.daysInMonth;
+  const perDay = dim > 0 ? base / dim : 0;
+  const cutoffDay = periodRef.cutoffDay;
+  const monthPrefix = periodRef.year + '-' + String(periodRef.monthOneBased).padStart(2, '0') + '-';
+
   const records = Store.data.attendance.filter(function(a){
-    if(a.staffId !== staff.id) return false;
-    if(!a.date || a.date.indexOf(monthPrefix) !== 0) return false;
-    const day = parseInt(a.date.slice(8,10),10);
-    return day <= cutoffDay;
+    if (a.staffId !== staff.id) return false;
+    if (!a.date || a.date.indexOf(monthPrefix) !== 0) return false;
+    return parseInt(a.date.slice(8, 10), 10) <= cutoffDay;
   });
-  let presentDays=0, halfDays=0, absentDays=0, leaveDays=0;
+
+  let presentDays = 0, halfDays = 0, absentDays = 0, leaveDays = 0;
   records.forEach(function(r){
-    if(r.status==='P') presentDays++;
-    else if(r.status==='H') halfDays++;
-    else if(r.status==='A') absentDays++;
-    else if(r.status==='L') leaveDays++;
+    if (r.status === 'P') presentDays++;
+    else if (r.status === 'H') halfDays++;
+    else if (r.status === 'A') absentDays++;
+    else if (r.status === 'L') leaveDays++;
   });
-  const totalMarked = presentDays+halfDays+absentDays+leaveDays;
+
+  const totalMarked = presentDays + halfDays + absentDays + leaveDays;
   let workedDays, gross;
-  if(totalMarked === 0){ workedDays = cutoffDay; gross = perDay * cutoffDay; }
-  else { workedDays = presentDays + (halfDays*0.5) + leaveDays; gross = perDay * workedDays; }
-  if(gross > base) gross = base;
-  if(gross < 0) gross = 0;
+  if (totalMarked === 0){
+    workedDays = cutoffDay;
+    gross = perDay * cutoffDay;
+  } else {
+    workedDays = presentDays + (halfDays * 0.5) + leaveDays;
+    gross = perDay * workedDays;
+  }
+  if (gross > base) gross = base;
+  if (gross < 0) gross = 0;
+
   const advances = Store.data.expenses.filter(function(e){
     return e.category === 'Advance' && e.staffId === staff.id && !e.recovered;
   });
-  const totalAdvance = advances.reduce(function(s,a){ return s + ((a.amount||0) - (a.recoveredAmount||0)); }, 0);
+  const totalAdvance = advances.reduce(function(s, a){
+    return s + ((Number(a.amount) || 0) - (Number(a.recoveredAmount) || 0));
+  }, 0);
   const advanceRecovered = Math.min(totalAdvance, gross);
   const net = Math.max(0, gross - advanceRecovered);
+
   return {
     staffId: staff.id, staffName: staff.name, base: base, perDay: perDay,
     daysInMonth: dim, cutoffDay: cutoffDay,
     presentDays: presentDays, halfDays: halfDays, absentDays: absentDays, leaveDays: leaveDays,
-    workedDays: workedDays, gross: gross, advanceTotal: totalAdvance,
-    advanceRecovered: advanceRecovered, net: net,
-    advanceCandidates: advances.map(function(a){ return {id:a.id, amount:a.amount, recoveredAmount:a.recoveredAmount||0}; })
+    workedDays: workedDays, gross: gross,
+    advanceTotal: totalAdvance, advanceRecovered: advanceRecovered, net: net,
+    advanceCandidates: advances.map(function(a){
+      return { id: a.id, amount: a.amount, recoveredAmount: a.recoveredAmount || 0 };
+    })
   };
 }
 
 ROUTES.payroll = function(c){
   const D = Store.data;
-  const list = D.payroll.slice().sort(byDateDesc);
+  if (!App.page.payPeriod) App.page.payPeriod = '__all__';
+
+  /* ---- Last-month status banner ---- */
+  const prevRef = prevMonthRef();
+  const prevSummary = summarizePeriod(prevRef.periodStr);
+
+  let bannerHtml = '';
+  if (prevSummary.status === 'missing'){
+    bannerHtml =
+      '<div class="card" style="border-left:4px solid var(--danger);background:var(--danger-soft);margin-bottom:16px">' +
+        '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
+          '<div>' +
+            '<b style="font-size:14px;color:var(--danger)">' + esc(prevRef.periodStr) + ' payroll not generated</b>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Last month is still open. Generate and settle it before continuing.</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="pr-gen-prev">' + icon('plus') + ' Generate ' + esc(prevRef.periodStr) + '</button>' +
+        '</div>' +
+      '</div>';
+  } else if (prevSummary.status === 'pending'){
+    bannerHtml =
+      '<div class="card" style="border-left:4px solid var(--warning);background:var(--warning-soft);margin-bottom:16px">' +
+        '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
+          '<div>' +
+            '<b style="font-size:14px;color:#a16207">' + esc(prevRef.periodStr) + ' payroll — ' + prevSummary.pendingCount + ' of ' + prevSummary.count + ' unsettled</b>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Pending amount: <b>' + money(prevSummary.totalPending) + '</b></div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="pr-settle-prev">' + icon('banknote') + ' Settle ' + esc(prevRef.periodStr) + '</button>' +
+        '</div>' +
+      '</div>';
+  } else {
+    bannerHtml =
+      '<div class="card" style="border-left:4px solid var(--success);background:var(--success-soft);margin-bottom:16px">' +
+        '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
+          '<div>' +
+            '<b style="font-size:14px;color:var(--success)">' + esc(prevRef.periodStr) + ' payroll settled</b>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">All ' + prevSummary.count + ' employees paid · ' + money(prevSummary.totalPaid) + '</div>' +
+          '</div>' +
+          '<span class="badge badge-success" style="padding:6px 12px">All Paid</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ---- Rows (filtered by period) ---- */
+  let list = D.payroll.slice();
+  if (App.page.payPeriod !== '__all__'){
+    list = list.filter(function(p){ return payrollPeriodKey(p) === App.page.payPeriod; });
+  }
+  list.sort(function(a, b){
+    const kA = payrollPeriodKey(a), kB = payrollPeriodKey(b);
+    if (kA !== kB) return kA < kB ? 1 : -1;
+    return String(a.staffName || '').localeCompare(String(b.staffName || ''));
+  });
+
+  const periods = getPayrollPeriods();
+  const perOpts = '<option value="__all__">All periods</option>' + periods.map(function(pp){
+    return '<option value="' + esc(pp.period) + '"' + (App.page.payPeriod === pp.period ? ' selected' : '') + '>' + esc(pp.period) + '</option>';
+  }).join('');
+
   let html = '';
-  if(list.length){
+  if (list.length){
     list.forEach(function(p){
-      const adv = p.advanceRecovered || 0;
-      const period = p.period || (p.month+'/'+p.year);
-      html += '<tr>'+
-        '<td>'+esc(p.staffName)+'</td>'+
-        '<td>'+esc(period)+'</td>'+
-        '<td class="num">'+money(p.base||p.gross||p.netPay)+'</td>'+
-        '<td class="num">'+(p.workedDays!=null?(p.workedDays.toFixed(1)+'/'+p.daysInMonth):'—')+'</td>'+
-        '<td class="num">'+money(p.gross||p.netPay)+'</td>'+
-        '<td class="num">'+(adv>0?'<span style="color:var(--danger)">-'+money(adv)+'</span>':'—')+'</td>'+
-        '<td class="num"><b>'+money(p.net||p.netPay)+'</b></td>'+
-        '<td><span class="badge '+(p.status==='paid'?'badge-success':'badge-warning')+'">'+esc(p.status)+'</span></td>'+
-        '<td>'+(p.status!=='paid'?'<button type="button" class="btn btn-sm btn-primary" data-pay="'+p.id+'">Settle</button>':'<span style="font-size:11px;color:var(--text-3)">'+fmtDate(p.paidAt)+'</span>')+'</td>'+
+      const staffRec = (function(){
+        const s = Store.data.staff.find(function(x){ return String(x.id) === String(p.staffId); });
+        return s || null;
+      })();
+      const name = staffRec ? staffRec.name : (p.staffName || '—');
+      const base = Number(p.baseSalary || p.base || 0);
+      const net  = Number(p.netPay || p.net || 0);
+      const adv  = Number(p.advanceRecovered || 0);
+      const gross = Number(p.gross || net || base);
+      const worked = p.workedDays != null ? Number(p.workedDays) : null;
+      const dim = p.daysInMonth != null ? Number(p.daysInMonth) : null;
+      const period = payrollPeriodKey(p) || '—';
+      html += '<tr>' +
+        '<td><b>' + esc(name) + '</b></td>' +
+        '<td>' + esc(period) + '</td>' +
+        '<td class="num">' + money(base) + '</td>' +
+        '<td class="num">' + (worked != null ? (worked.toFixed(1) + '/' + (dim || '—')) : '—') + '</td>' +
+        '<td class="num">' + money(gross) + '</td>' +
+        '<td class="num">' + (adv > 0.01 ? '<span style="color:var(--danger)">-' + money(adv) + '</span>' : '—') + '</td>' +
+        '<td class="num"><b>' + money(net) + '</b></td>' +
+        '<td><span class="badge ' + (p.status === 'paid' ? 'badge-success' : 'badge-warning') + '">' + esc(p.status || 'pending') + '</span></td>' +
+        '<td>' + (p.status !== 'paid'
+          ? '<button type="button" class="btn btn-sm btn-primary" data-pay="' + p.id + '">Settle</button>'
+          : '<span style="font-size:11px;color:var(--text-3)">' + fmtDate(p.paidAt) + '</span>') + '</td>' +
       '</tr>';
     });
-  } else { html = '<tr><td colspan="9"><div class="tbl-empty">'+icon('wallet')+'<div>No payroll records</div></div></td></tr>'; }
+  } else {
+    html = '<tr><td colspan="9"><div class="tbl-empty">' + icon('wallet') + '<div>No payroll records' +
+      (App.page.payPeriod !== '__all__' ? ' for ' + esc(App.page.payPeriod) : '') + '</div></div></td></tr>';
+  }
+
   c.innerHTML =
-    '<div class="page-head"><div><h1>Payroll</h1><p>Salary settlement with attendance-based proration</p></div><div class="page-actions"><button type="button" class="btn btn-primary" id="pr-gen">'+icon('plus')+' Generate Payroll</button></div></div>'+
-    '<div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr><th>Employee</th><th>Period</th><th class="num">Base</th><th class="num">Attended</th><th class="num">Gross</th><th class="num">Advance</th><th class="num">Net</th><th>Status</th><th></th></tr></thead><tbody>'+html+'</tbody></table></div></div>';
-  document.getElementById('pr-gen').onclick = function(){
-    const staff = Store.data.staff.filter(function(s){ return s.status === 'active'; });
-    if(!staff.length){ toast('Add active staff first','error'); return; }
-    const period = determinePayrollPeriod();
-    const calculations = [];
-    staff.forEach(function(s){
-      const exists = Store.data.payroll.some(function(p){ return p.staffId === s.id && (p.period === period.periodStr || (p.month === period.month+1 && p.year === period.year)); });
-      if(exists) return;
-      calculations.push(calculateStaffPayroll(s, period));
-    });
-    if(!calculations.length){ toast('All staff already have payroll for '+period.periodStr,'warning'); return; }
-    showPayrollPreview(period, calculations);
+    '<div class="page-head"><div><h1>Payroll</h1><p>Salary settlement with attendance-based proration</p></div><div class="page-actions">' +
+      '<select id="pr-period" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">' + perOpts + '</select>' +
+      '<button type="button" class="btn btn-ghost" id="pr-view-hist">' + icon('eye') + ' View History</button>' +
+      '<button type="button" class="btn btn-primary" id="pr-gen">' + icon('plus') + ' Generate Payroll</button>' +
+    '</div></div>' +
+    bannerHtml +
+    '<div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr>' +
+      '<th>Employee</th><th>Period</th><th class="num">Base</th><th class="num">Attended</th>' +
+      '<th class="num">Gross</th><th class="num">Advance</th><th class="num">Net</th><th>Status</th><th></th>' +
+    '</tr></thead><tbody>' + html + '</tbody></table></div></div>';
+
+  /* ---- Bindings ---- */
+  document.getElementById('pr-period').onchange = function(e){
+    App.page.payPeriod = e.target.value;
+    renderRoute();
   };
-  $$('[data-pay]').forEach(function(b){ b.onclick = function(){
-    const p = Store.find('payroll', b.dataset.pay);
-    if(!p) return;
-    API.payrollPay(p.id).then(function(){
-      p.status = 'paid'; p.paidAt = nowISO();
-      Store.data.expenses.unshift({
-        id: uid('exp'), date: nowISO(), category: 'Salary', amount: p.net||p.netPay,
-        description: 'Salary — '+p.staffName+' ('+(p.period||(p.month+'/'+p.year))+')', paymentMethod: 'Cash'
+
+  const btnGenPrev = document.getElementById('pr-gen-prev');
+  if (btnGenPrev) btnGenPrev.onclick = function(){
+    openGeneratePayrollModal(prevRef.year, prevRef.month);
+  };
+
+  const btnSettlePrev = document.getElementById('pr-settle-prev');
+  if (btnSettlePrev) btnSettlePrev.onclick = function(){
+    App.page.payPeriod = prevRef.periodStr;
+    renderRoute();
+  };
+
+  document.getElementById('pr-view-hist').onclick = function(){
+    if (!periods.length){ toast('No payroll history yet', 'info'); return; }
+    const rows = periods.map(function(pp){
+      const s = summarizePeriod(pp.period);
+      const statusBadge =
+        s.status === 'paid'      ? '<span class="badge badge-success">Paid</span>'
+      : s.status === 'pending'   ? '<span class="badge badge-warning">Pending (' + s.pendingCount + ')</span>'
+      :                            '<span class="badge badge-muted">Missing</span>';
+      return '<tr>' +
+        '<td><b>' + esc(pp.period) + '</b></td>' +
+        '<td class="num">' + s.count + '</td>' +
+        '<td class="num">' + s.paidCount + '</td>' +
+        '<td class="num">' + money(s.totalNet) + '</td>' +
+        '<td>' + statusBadge + '</td>' +
+        '<td><button type="button" class="btn btn-sm btn-ghost" data-jump="' + esc(pp.period) + '">View</button></td>' +
+      '</tr>';
+    }).join('');
+    openModal({
+      title: 'Payroll History',
+      size: 'lg',
+      body:
+        '<div class="tbl-wrap"><div class="tbl-scroll"><table>' +
+          '<thead><tr><th>Period</th><th class="num">Employees</th><th class="num">Settled</th><th class="num">Total Net</th><th>Status</th><th></th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table></div></div>' +
+        '<p style="color:var(--text-3);font-size:11.5px;margin-top:10px">Tap "View" to filter the table to that period.</p>'
+    });
+    $$('[data-jump]').forEach(function(b){
+      b.onclick = function(){
+        App.page.payPeriod = b.dataset.jump;
+        closeModal();
+        renderRoute();
+      };
+    });
+  };
+
+  document.getElementById('pr-gen').onclick = function(){
+    const def = prevSummary.status === 'missing'
+      ? prevRef
+      : periodRefFor(new Date().getFullYear(), new Date().getMonth());
+    openGeneratePayrollModal(def.year, def.month);
+  };
+
+  /* ---- Settle (per-row) ---- */
+  $$('[data-pay]').forEach(function(b){
+    b.onclick = function(){
+      const row = findPayrollById(b.dataset.pay);
+      if (!row){ toast('Payroll row not found — refresh and retry', 'error'); return; }
+      if (row.status === 'paid'){ toast('Already paid', 'info'); return; }
+
+      const oldText = b.textContent;
+      b.disabled = true;
+      b.textContent = 'Settling…';
+
+      API.payrollPay(row.id).then(function(){
+        row.status = 'paid';
+        row.paidAt = nowISO();
+
+        const staffName = (function(){
+          const s = Store.data.staff.find(function(x){ return String(x.id) === String(row.staffId); });
+          return s ? s.name : (row.staffName || 'Staff');
+        })();
+        const amt = Number(row.netPay || row.net || 0);
+        const periodStr = payrollPeriodKey(row);
+
+        Store.data.expenses.unshift({
+          id: uid('exp'),
+          date: nowISO(),
+          category: 'Salary',
+          amount: amt,
+          description: 'Salary — ' + staffName + ' (' + periodStr + ')',
+          paymentMethod: 'Cash'
+        });
+        Store.data.cashTxns.unshift({
+          id: uid('cash'),
+          date: nowISO(),
+          type: 'out',
+          amount: amt,
+          method: 'Cash',
+          category: 'Salary',
+          reference: String(row.id),
+          description: 'Salary ' + staffName + ' (' + periodStr + ')'
+        });
+
+        toast('Salary settled: ' + money(amt));
+        renderRoute();
+      }).catch(function(e){
+        b.disabled = false;
+        b.textContent = oldText || 'Settle';
+        toast('Failed: ' + e.message, 'error');
       });
-      Store.data.cashTxns.unshift({
-        id: uid('cash'), date: nowISO(), type: 'out', amount: p.net||p.netPay, method: 'Cash',
-        category: 'Salary', reference: p.id, description: 'Salary '+p.staffName
-      });
-      toast('Salary settled: '+money(p.net||p.netPay));
-      renderRoute();
-    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
-  }; });
+    };
+  });
 };
 
-function showPayrollPreview(period, calculations){
+/* Generate — pick month, preview, confirm */
+function openGeneratePayrollModal(defaultYear, defaultMonth){
+  const now = new Date();
+  const options = [];
+  for (let i = 12; i >= 0; i--){
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    options.push({
+      value: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'),
+      label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+    });
+  }
+  const nextD = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  options.push({
+    value: nextD.getFullYear() + '-' + String(nextD.getMonth() + 1).padStart(2, '0'),
+    label: nextD.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+  });
+
+  const defVal = defaultYear + '-' + String(defaultMonth + 1).padStart(2, '0');
+
+  const body =
+    '<div class="form-grid">' +
+      field('Period to generate',
+        '<select name="period" required>' +
+          options.map(function(o){
+            return '<option value="' + o.value + '"' + (o.value === defVal ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+          }).join('') +
+        '</select>',
+        { req: true, full: true, hint: 'Pick the month whose payroll you want to generate' }) +
+    '</div>' +
+    '<p style="font-size:12.5px;color:var(--text-2);line-height:1.6;margin-top:12px">' +
+      'Payroll is computed from that month\'s attendance. If no attendance is marked, the full month is used. ' +
+      'Unrecovered advances are deducted. Staff who already have payroll for that period are skipped.' +
+    '</p>';
+
+  openModal({
+    title: 'Generate Payroll',
+    body: body,
+    saveText: 'Preview & Generate',
+    onSave: function(data){
+      const parts = String(data.period).split('-');
+      const y = parseInt(parts[0], 10);
+      const mZero = parseInt(parts[1], 10) - 1;
+      const ref = periodRefFor(y, mZero);
+
+      const staff = Store.data.staff.filter(function(s){ return s.status === 'active'; });
+      if (!staff.length){ toast('Add active staff first', 'error'); return false; }
+
+      const calculations = [];
+      staff.forEach(function(s){
+        const exists = Store.data.payroll.some(function(p){
+          return String(p.staffId) === String(s.id) && payrollPeriodKey(p) === ref.periodStr;
+        });
+        if (exists) return;
+        calculations.push(calcStaffPayrollFor(s, ref));
+      });
+      if (!calculations.length){
+        toast('All staff already have payroll for ' + ref.periodStr, 'warning');
+        return false;
+      }
+      showPayrollPreview(ref, calculations);
+      return false;
+    }
+  });
+}
+
+function showPayrollPreview(ref, calculations){
   let rowsHtml = '';
-  let totalGross=0, totalAdvance=0, totalNet=0, totalBase=0;
+  let totalGross = 0, totalAdvance = 0, totalNet = 0, totalBase = 0;
   calculations.forEach(function(c){
-    totalGross += c.gross; totalAdvance += c.advanceRecovered;
-    totalNet += c.net; totalBase += c.base;
-    rowsHtml += '<tr>'+
-      '<td>'+esc(c.staffName)+'</td>'+
-      '<td class="num">'+money(c.base)+'</td>'+
-      '<td class="num">'+c.workedDays.toFixed(1)+'/'+c.daysInMonth+'</td>'+
-      '<td class="num">'+money(c.gross)+'</td>'+
-      '<td class="num">'+(c.advanceRecovered>0?'<span style="color:var(--danger)">-'+money(c.advanceRecovered)+'</span>':'—')+'</td>'+
-      '<td class="num"><b>'+money(c.net)+'</b></td>'+
+    totalGross += c.gross;
+    totalAdvance += c.advanceRecovered;
+    totalNet += c.net;
+    totalBase += c.base;
+    rowsHtml += '<tr>' +
+      '<td>' + esc(c.staffName) + '</td>' +
+      '<td class="num">' + money(c.base) + '</td>' +
+      '<td class="num">' + c.workedDays.toFixed(1) + '/' + c.daysInMonth + '</td>' +
+      '<td class="num">' + money(c.gross) + '</td>' +
+      '<td class="num">' + (c.advanceRecovered > 0 ? '<span style="color:var(--danger)">-' + money(c.advanceRecovered) + '</span>' : '—') + '</td>' +
+      '<td class="num"><b>' + money(c.net) + '</b></td>' +
     '</tr>';
   });
-  const badge = period.isFullMonth
+  const badge = ref.isFullMonth
     ? '<span class="badge badge-success">Full Month</span>'
-    : '<span class="badge badge-warning">Prorated — Day '+period.cutoffDay+'/'+period.daysInMonth+'</span>';
+    : '<span class="badge badge-warning">Prorated — Day ' + ref.cutoffDay + '/' + ref.daysInMonth + '</span>';
   const body =
-    '<div style="margin-bottom:14px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:13px">'+
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b>Period: '+esc(period.periodStr)+'</b>'+badge+'</div>'+
-      '<div style="color:var(--text-3);font-size:12px">'+
-        (period.isFullMonth?'Full month salary based on attendance records.':'Salary prorated by <b>'+period.cutoffDay+'/'+period.daysInMonth+'</b> days. Unrecovered advances are deducted.')+
-      '</div>'+
-    '</div>'+
-    '<div class="tbl-wrap payroll-preview-table"><div class="tbl-scroll"><table>'+
-      '<thead><tr><th>Employee</th><th class="num">Base</th><th class="num">Days</th><th class="num">Gross</th><th class="num">Advance</th><th class="num">Net</th></tr></thead>'+
-      '<tbody>'+rowsHtml+'</tbody>'+
-      '<tfoot><tr style="background:var(--surface-2);font-weight:700">'+
-        '<td>Totals ('+calculations.length+')</td>'+
-        '<td class="num">'+money(totalBase)+'</td><td></td>'+
-        '<td class="num">'+money(totalGross)+'</td>'+
-        '<td class="num">-'+money(totalAdvance)+'</td>'+
-        '<td class="num">'+money(totalNet)+'</td>'+
-      '</tr></tfoot>'+
-    '</table></div></div>'+
-    '<p style="color:var(--text-3);font-size:11.5px;margin-top:12px">Advances deducted will be marked recovered. Payroll is created as <b>pending</b> — settle each row when paying.</p>';
+    '<div style="margin-bottom:14px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:13px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+        '<b>Period: ' + esc(ref.periodStr) + '</b>' + badge +
+      '</div>' +
+      '<div style="color:var(--text-3);font-size:12px">' +
+        (ref.isFullMonth
+          ? 'Full month salary based on attendance.'
+          : 'Salary prorated by <b>' + ref.cutoffDay + '/' + ref.daysInMonth + '</b> days. Unrecovered advances deducted.') +
+      '</div>' +
+    '</div>' +
+    '<div class="tbl-wrap payroll-preview-table"><div class="tbl-scroll"><table>' +
+      '<thead><tr><th>Employee</th><th class="num">Base</th><th class="num">Days</th><th class="num">Gross</th><th class="num">Advance</th><th class="num">Net</th></tr></thead>' +
+      '<tbody>' + rowsHtml + '</tbody>' +
+      '<tfoot><tr style="background:var(--surface-2);font-weight:700">' +
+        '<td>Totals (' + calculations.length + ')</td>' +
+        '<td class="num">' + money(totalBase) + '</td><td></td>' +
+        '<td class="num">' + money(totalGross) + '</td>' +
+        '<td class="num">-' + money(totalAdvance) + '</td>' +
+        '<td class="num">' + money(totalNet) + '</td>' +
+      '</tr></tfoot>' +
+    '</table></div></div>' +
+    '<p style="color:var(--text-3);font-size:11.5px;margin-top:12px">Advances deducted will be marked recovered. Payroll is created as <strong>pending</strong> — settle each row when paying.</p>';
+
   openModal({
-    title:'Payroll Preview', size:'lg', body:body, saveText:'Generate',
+    title: 'Payroll Preview — ' + ref.periodStr,
+    size: 'lg',
+    body: body,
+    saveText: 'Generate',
     onSave: function(){
       const recoverAdvances = [];
+      const rows = [];
       calculations.forEach(function(c){
         let toRecover = c.advanceRecovered;
         c.advanceCandidates.forEach(function(cand){
-          if(toRecover <= 0) return;
-          const remaining = (cand.amount||0) - (cand.recoveredAmount||0);
+          if (toRecover <= 0) return;
+          const remaining = (cand.amount || 0) - (cand.recoveredAmount || 0);
           const take = Math.min(toRecover, remaining);
-          if (take > 0) { recoverAdvances.push({expenseId: cand.id, amount: take}); toRecover -= take; }
+          if (take > 0){
+            recoverAdvances.push({ expenseId: cand.id, amount: take });
+            toRecover -= take;
+          }
+        });
+        rows.push({
+          staffId: c.staffId,
+          staffName: c.staffName,
+          baseSalary: c.base,
+          workedDays: c.workedDays,
+          daysInMonth: c.daysInMonth,
+          cutoffDay: c.cutoffDay,
+          presentDays: c.presentDays,
+          halfDays: c.halfDays,
+          absentDays: c.absentDays,
+          leaveDays: c.leaveDays,
+          gross: c.gross,
+          advanceRecovered: c.advanceRecovered,
+          netPay: c.net,
+          allowance: 0,
+          deduction: c.advanceRecovered
         });
       });
-      API.payrollGenerate(period.month+1, period.year, recoverAdvances).then(function(){
-        return API.bootstrap();
-      }).then(function(boot){
-        Store.setFromBootstrap(boot);
-        toast('Payroll generated for '+period.periodStr);
-        renderRoute();
-      }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+
+      API.payrollGenerate(ref.monthOneBased, ref.year, recoverAdvances, rows)
+        .then(function(){ return API.bootstrap(); })
+        .then(function(boot){
+          Store.setFromBootstrap(boot);
+          App.page.payPeriod = ref.periodStr;
+          toast('Payroll generated for ' + ref.periodStr);
+          renderRoute();
+        })
+        .catch(function(e){ toast('Failed: ' + e.message, 'error'); });
       return false;
     }
   });
@@ -2379,7 +2981,7 @@ function openCashModal(type){
 }
 
 /* ============================================================
-   26. EXPENSES
+   26. EXPENSES — fixed unshift bug via normKey
    ============================================================ */
 ROUTES.expenses = function(c){
   const D = Store.data;
@@ -2461,52 +3063,127 @@ ROUTES.expenses = function(c){
 };
 
 /* ============================================================
-   27. ANALYTICS
+   27. ANALYTICS — daily/weekly/monthly + download
    ============================================================ */
 ROUTES.analytics = function(c){
   const D = Store.data;
-  const sales30 = Calc.salesByDay(30);
-  const monthly = Calc.salesByMonth(12);
+  if(!App.page.analyticsView) App.page.analyticsView = 'day';
+  if(!App.page.analyticsDays) App.page.analyticsDays = 7;
+  const view = App.page.analyticsView;
+  const days = +App.page.analyticsDays || 7;
+
+  // Calculate start/end based on view
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  let start = new Date(end);
+  if (view === 'day')   start.setDate(start.getDate() - (days-1));
+  if (view === 'week')  start.setDate(start.getDate() - (days*7-1));
+  if (view === 'month') start.setMonth(start.getMonth() - (days-1));
+  if (view === 'year')  start.setFullYear(start.getFullYear() - days, 0, 1);
+  start.setHours(0,0,0,0);
+
+  const bucketGranularity = view === 'day' ? 'day' : view === 'week' ? 'week' : 'month';
+  const buckets = Calc.bucketsByRange(start, end, bucketGranularity);
+
+  const totalSales = sum(buckets, function(b){ return b.sales; });
+  const totalOrders = sum(buckets, function(b){ return b.orders; });
+  const totalExp = sum(buckets, function(b){ return b.expenses; });
+  const totalCOGS = sum(buckets, function(b){ return b.cogs; });
+  const totalProfit = totalSales - totalCOGS - totalExp;
+  const avgOrder = totalOrders ? totalSales / totalOrders : 0;
+  const marginPct = totalSales ? (totalProfit / totalSales) * 100 : 0;
+
+  // Chart data
+  const chartData = buckets.map(function(b){
+    return {label: b.label, value: b.sales, value2: b.expenses};
+  });
   const payDist = Calc.paymentDistribution();
   const top = Calc.topProducts(8);
-  const totalRevenue = Calc.totalRevenue();
-  const cogs = Calc.totalCOGS();
-  const gross = Calc.grossProfit();
-  const exp = Calc.totalExpenses();
-  const net = Calc.netProfit();
-  const avgTxn = D.sales.length ? totalRevenue/D.sales.length : 0;
+
   let topHtml = '';
   top.forEach(function(p,i){
     const col = pc(i);
     topHtml += '<div class="activity-item"><div class="ai-icon" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',14)+'</div><div class="ai-body"><b>'+esc(p.name)+'</b><small>'+p.qty+' units</small></div><div class="ai-val">'+moneyK(p.revenue)+'</div></div>';
   });
   if(!topHtml) topHtml = '<div class="empty-state" style="padding:20px"><p>No data</p></div>';
-  c.innerHTML = '<div class="page-head"><div><h1>Analytics & Reports</h1><p>Business intelligence</p></div></div>'+
+
+  // Bucket table
+  let tableHtml = '';
+  if (buckets.length) {
+    buckets.forEach(function(b){
+      tableHtml += '<tr>'+
+        '<td>'+esc(b.label)+'</td>'+
+        '<td class="num">'+b.orders+'</td>'+
+        '<td class="num">'+money(b.sales)+'</td>'+
+        '<td class="num">'+money(b.expenses)+'</td>'+
+        '<td class="num" style="color:'+(b.profit>=0?'var(--success)':'var(--danger)')+'"><b>'+money(b.profit)+'</b></td>'+
+      '</tr>';
+    });
+  } else {
+    tableHtml = '<tr><td colspan="5"><div class="tbl-empty">'+icon('chart')+'<div>No data in selected range</div></div></td></tr>';
+  }
+
+  const viewChips = [
+    {k:'day',label:'Daily'},
+    {k:'week',label:'Weekly'},
+    {k:'month',label:'Monthly'},
+    {k:'year',label:'Yearly'}
+  ];
+  const dayChips = view === 'day' ? [7,14,30,90] : view === 'week' ? [4,8,12,26] : view === 'month' ? [6,12,24,36] : [1,2,3,5];
+
+  c.innerHTML = '<div class="page-head"><div><h1>Analytics & Reports</h1><p>Business intelligence with period breakdown</p></div>'+
+    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="an-download">'+icon('download')+' Download CSV</button></div></div>'+
+    '<div class="chip-row" style="margin-bottom:12px">'+
+      viewChips.map(function(v){ return '<button type="button" class="chip '+(view===v.k?'active':'')+'" data-view="'+v.k+'">'+v.label+'</button>'; }).join('')+
+    '</div>'+
+    '<div class="chip-row" style="margin-bottom:16px">'+
+      dayChips.map(function(d){ return '<button type="button" class="chip '+(days===d?'active':'')+'" data-days="'+d+'">Last '+d+' '+(view==='day'?'days':view==='week'?'weeks':view==='month'?'months':'years')+'</button>'; }).join('')+
+    '</div>'+
     '<div class="kpi-grid" style="margin-bottom:16px">'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-mint);color:var(--on-mint)">'+icon('banknote')+'</div></div><div class="kpi-label">Total Revenue</div><div class="kpi-value num">'+moneyK(totalRevenue)+'</div></div>'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-butter);color:var(--on-butter)">'+icon('trendup')+'</div></div><div class="kpi-label">Gross Profit</div><div class="kpi-value num">'+moneyK(gross)+'</div><div class="kpi-sub">COGS: '+moneyK(cogs)+'</div></div>'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-peach);color:var(--on-peach)">'+icon('dollar')+'</div></div><div class="kpi-label">Expenses</div><div class="kpi-value num">'+moneyK(exp)+'</div></div>'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-lav);color:var(--on-lav)">'+icon('chart')+'</div></div><div class="kpi-label">Net Profit</div><div class="kpi-value num">'+moneyK(net)+'</div></div>'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-blue);color:var(--on-blue)">'+icon('receipt')+'</div></div><div class="kpi-label">Transactions</div><div class="kpi-value num">'+D.sales.length+'</div><div class="kpi-sub">Avg '+money(avgTxn)+'</div></div>'+
-      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-pink);color:var(--on-pink)">'+icon('users')+'</div></div><div class="kpi-label">Customers</div><div class="kpi-value num">'+D.customers.length+'</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-mint);color:var(--on-mint)">'+icon('banknote')+'</div></div><div class="kpi-label">Total Sales</div><div class="kpi-value num">'+moneyK(totalSales)+'</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-blue);color:var(--on-blue)">'+icon('receipt')+'</div></div><div class="kpi-label">Orders</div><div class="kpi-value num">'+totalOrders+'</div><div class="kpi-sub">Avg '+money(avgOrder)+'</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-peach);color:var(--on-peach)">'+icon('dollar')+'</div></div><div class="kpi-label">Expenses</div><div class="kpi-value num">'+moneyK(totalExp)+'</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-lav);color:var(--on-lav)">'+icon('chart')+'</div></div><div class="kpi-label">Net Profit</div><div class="kpi-value num">'+moneyK(totalProfit)+'</div><div class="kpi-sub">Margin '+marginPct.toFixed(1)+'%</div></div>'+
     '</div>'+
     '<div class="dash-grid">'+
-      '<div class="col-12"><div class="chart-card"><h3>Sales Trend — Last 30 Days</h3><small>Daily revenue</small><div class="chart-wrap">'+svgLine(sales30,{height:240,color:'var(--primary)'})+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Monthly Sales vs Expenses</h3><small>Last 12 months</small><div class="chart-wrap">'+svgBar(monthly,{height:220,dual:true,color:'var(--primary)',secondColor:'var(--danger)'})+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Payment Methods</h3><small>Distribution</small><div class="chart-wrap">'+(payDist.length?svgDonut(payDist,200):'<div class="empty-state" style="padding:20px"><p>No data</p></div>')+'</div></div></div>'+
+      '<div class="col-12"><div class="chart-card"><h3>Sales vs Expenses</h3><small>'+view.charAt(0).toUpperCase()+view.slice(1)+' breakdown</small><div class="chart-wrap">'+svgBar(chartData,{height:260,dual:true,color:'var(--primary)',secondColor:'var(--danger)'})+'</div><div class="legend"><span><i style="background:var(--primary)"></i>Sales</span><span><i style="background:var(--danger)"></i>Expenses</span></div></div></div>'+
+      '<div class="col-12"><div class="tbl-wrap"><div class="card-head"><h3>Period Breakdown</h3><small>'+buckets.length+' rows</small></div><div class="tbl-scroll"><table><thead><tr><th>Period</th><th class="num">Orders</th><th class="num">Sales</th><th class="num">Expenses</th><th class="num">Profit</th></tr></thead><tbody>'+tableHtml+'</tbody></table></div></div></div>'+
+      '<div class="col-6"><div class="chart-card"><h3>Payment Methods</h3><small>All time</small><div class="chart-wrap">'+(payDist.length?svgDonut(payDist,200):'<div class="empty-state" style="padding:20px"><p>No data</p></div>')+'</div></div></div>'+
       '<div class="col-6"><div class="chart-card"><h3>Top Products</h3><small>By revenue</small><div class="activity-list" style="margin-top:10px">'+topHtml+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Financial Summary</h3><div style="margin-top:12px">'+
-        '<dl class="kv"><dt>Gross Revenue</dt><dd>'+money(totalRevenue)+'</dd></dl>'+
-        '<dl class="kv"><dt>Cost of Goods Sold</dt><dd>'+money(cogs)+'</dd></dl>'+
-        '<dl class="kv"><dt>Gross Profit</dt><dd>'+money(gross)+'</dd></dl>'+
-        '<dl class="kv"><dt>Operating Expenses</dt><dd>'+money(exp)+'</dd></dl>'+
-        '<dl class="kv"><dt><b>Net Operating Result</b></dt><dd><b>'+money(net)+'</b></dd></dl>'+
-        '<dl class="kv"><dt>Receivables</dt><dd>'+money(Calc.receivables())+'</dd></dl>'+
-        '<dl class="kv"><dt>Payables</dt><dd>'+money(Calc.payables())+'</dd></dl>'+
-        '<dl class="kv"><dt>Inventory Value</dt><dd>'+money(Calc.inventoryValue())+'</dd></dl>'+
-        '<dl class="kv"><dt>Cash Balance</dt><dd>'+money(Calc.cashBalance())+'</dd></dl>'+
-      '</div></div></div>'+
     '</div>';
+
+  $$('[data-view]').forEach(function(b){ b.onclick = function(){
+    App.page.analyticsView = b.dataset.view;
+    App.page.analyticsDays = b.dataset.view==='day'?7:b.dataset.view==='week'?4:b.dataset.view==='month'?6:1;
+    renderRoute();
+  }; });
+  $$('[data-days]').forEach(function(b){ b.onclick = function(){
+    App.page.analyticsDays = +b.dataset.days;
+    renderRoute();
+  }; });
+  document.getElementById('an-download').onclick = function(){
+    if (!buckets.length){ toast('No data to export','warning'); return; }
+    const rows = buckets.map(function(b){
+      return {
+        Period: b.label,
+        Orders: b.orders,
+        Sales: b.sales.toFixed(2),
+        COGS: b.cogs.toFixed(2),
+        Expenses: b.expenses.toFixed(2),
+        Profit: b.profit.toFixed(2)
+      };
+    });
+    // Add totals row
+    rows.push({
+      Period: 'TOTAL',
+      Orders: totalOrders,
+      Sales: totalSales.toFixed(2),
+      COGS: totalCOGS.toFixed(2),
+      Expenses: totalExp.toFixed(2),
+      Profit: totalProfit.toFixed(2)
+    });
+    exportCSV(rows, 'analytics-'+view+'-'+todayISO()+'.csv');
+  };
 };
 
 /* ============================================================
@@ -2671,7 +3348,6 @@ function updateAvatarDisplay(){
     avatar.innerHTML = initial + (menu ? menu.outerHTML : '');
     avatar.style.background = 'linear-gradient(135deg,var(--primary),#a78bfa)';
   }
-  // Re-bind menu
   const newMenu = avatar.querySelector('#avatar-menu');
   if(newMenu){
     const profile = avatar.querySelector('#menu-profile');
@@ -2864,21 +3540,12 @@ function setupTopbar(){
     }
   });
 
-  // Simple tap on avatar → profile (but not when menu is opening)
   if(avatar){
     let tapTimer = null;
     avatar.addEventListener('click', function(e){
       if (e.target.closest('#avatar-menu')) return;
-      if (tapTimer) {
-        clearTimeout(tapTimer);
-        tapTimer = null;
-        openProfileModal();
-      } else {
-        tapTimer = setTimeout(function(){
-          tapTimer = null;
-          // single tap — leave menu open
-        }, 300);
-      }
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; openProfileModal(); }
+      else { tapTimer = setTimeout(function(){ tapTimer = null; }, 300); }
     });
   }
 
