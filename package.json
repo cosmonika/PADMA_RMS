@@ -1,8 +1,12 @@
+
 {
   "name": "padma-rms-android",
-  "version": "1.09.02",
+  "version": "1.3.0",
   "private": true,
-  "description": "PADMA RMS Android application",
+  "productName": "PADMA RMS",
+  "author": "COSMONIKA PVT LTD",
+  "description": "PADMA RMS - Cloud-Based Retail Management Software",
+  "homepage": "https://padma.cosmonika.com",
   "scripts": {
     "build": "cap sync android",
     "build:push": "esbuild src/push-notifications.js --bundle --format=iife --target=es2020 --outfile=www/padma-push.js"
