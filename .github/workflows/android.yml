@@ -1,4 +1,3 @@
-
 name: Build PADMA RMS Android APK
 
 on:
@@ -233,6 +232,7 @@ jobs:
 
       # --------------------------------------------------
       # 9. INSTALL NATIVE ANDROID INVOICE PRINTING
+      #    (UPDATED: preview-friendly, theme-aware, Bluetooth permissions)
       # --------------------------------------------------
       - name: Install native Android invoice printing
         shell: bash
@@ -260,16 +260,25 @@ jobs:
           cat > "$EXISTING" <<JAVA
           package $PKG_NAME;
 
+          import android.Manifest;
           import android.content.Context;
+          import android.content.pm.PackageManager;
           import android.graphics.Color;
+          import android.os.Build;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
           import android.print.PrintAttributes;
           import android.print.PrintManager;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowInsetsController;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
 
           import com.getcapacitor.BridgeActivity;
 
@@ -279,57 +288,111 @@ jobs:
           public class MainActivity extends BridgeActivity {
 
               private final List<WebView> printViews = new ArrayList<>();
+              private static final int REQ_BT = 101;
 
-              private void applyPadmaSystemBars() {
-                  getWindow().setStatusBarColor(Color.WHITE);
-                  getWindow().setNavigationBarColor(Color.WHITE);
+              // ---------- THEME-AWARE SYSTEM BARS ----------
+              private void applySystemBars(boolean isDark) {
+                  Window window = getWindow();
 
-                  if (android.os.Build.VERSION.SDK_INT >= 26) {
-                      android.view.View decor =
-                          getWindow().getDecorView();
+                  int barColor = isDark ? Color.BLACK : Color.WHITE;
+                  window.setStatusBarColor(barColor);
+                  window.setNavigationBarColor(barColor);
 
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                      WindowInsetsController controller = window.getInsetsController();
+                      if (controller != null) {
+                          controller.setSystemBarsAppearance(
+                              isDark ? 0 : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                              WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                          );
+                      }
+                  } else {
+                      // Legacy flags for API < 30
+                      View decor = window.getDecorView();
                       int flags = decor.getSystemUiVisibility();
 
-                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                      if (isDark) {
+                          flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                          flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                      } else {
+                          flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                          flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                      }
 
-                      flags &= ~android.view.View.SYSTEM_UI_FLAG_FULLSCREEN;
-                      flags &= ~android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-                      flags &= ~android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                      flags &= ~View.SYSTEM_UI_FLAG_FULLSCREEN;
+                      flags &= ~View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+                      flags &= ~View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
 
                       decor.setSystemUiVisibility(flags);
                   }
               }
 
+              // ---------- BLUETOOTH PERMISSION ----------
+              private void requestBluetoothPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      String[] perms = {
+                          Manifest.permission.BLUETOOTH_CONNECT,
+                          Manifest.permission.BLUETOOTH_SCAN
+                      };
+                      if (ContextCompat.checkSelfPermission(this, perms[0])
+                              != PackageManager.PERMISSION_GRANTED ||
+                          ContextCompat.checkSelfPermission(this, perms[1])
+                              != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, perms, REQ_BT);
+                      }
+                  } else {
+                      // Old Android needs location for discovery
+                      if (ContextCompat.checkSelfPermission(this,
+                              Manifest.permission.ACCESS_FINE_LOCATION)
+                              != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this,
+                              new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
+                              REQ_BT);
+                      }
+                  }
+              }
+
+              @Override
+              public void onRequestPermissionsResult(
+                      int requestCode, String[] permissions, int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  // Permission result is not critical for printing UI;
+                  // the system print dialog will handle availability.
+              }
+
+              // ---------- LIFECYCLE ----------
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  applyPadmaSystemBars();
+                  // Start with a light theme assumption; the JS bridge will correct it.
+                  applySystemBars(false);
+
+                  requestBluetoothPermissions();
 
                   WebView appWebView = this.bridge.getWebView();
+                  if (appWebView == null) return;
 
-                  if (appWebView == null) {
-                      return;
-                  }
+                  // Expose theme bridge
+                  appWebView.addJavascriptInterface(new PadmaTheme(this), "PadmaTheme");
 
-                  appWebView.addJavascriptInterface(
-                      new PadmaPrintBridge(this),
-                      "PadmaNativePrint"
-                  );
+                  // Expose print bridge
+                  appWebView.addJavascriptInterface(new PadmaPrintBridge(this), "PadmaNativePrint");
 
+                  // Install print & theme observers
                   installPrintHook(appWebView, 0);
+                  installThemeObserver(appWebView, 0);
               }
 
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-
-                  if (hasFocus) {
-                      applyPadmaSystemBars();
-                  }
+                  // Bars are managed by theme bridge; no action needed here.
               }
 
+              // ---------- PRINT HOOK (only window.print) ----------
               private void installPrintHook(WebView webView, int attempt) {
                   if (attempt >= 40) return;
 
@@ -339,22 +402,10 @@ jobs:
                       " if (window.__padmaPrintHookInstalled) return;" +
                       " if (!window.PadmaNativePrint) return;" +
                       " window.__padmaPrintHookInstalled = true;" +
-                      " window.open = function() {" +
-                      "   var html = '';" +
-                      "   var printed = false;" +
-                      "   return {" +
-                      "     document: {" +
-                      "       write: function(content) { html += String(content); }," +
-                      "       close: function() {}" +
-                      "     }," +
-                      "     print: function() {" +
-                      "       if (printed || !html) return;" +
-                      "       printed = true;" +
-                      "       var match = html.match(/<title>([\\\\s\\\\S]*?)<\\\\/title>/i);" +
-                      "       var title = match ? match[1] : 'PADMA Invoice';" +
-                      "       window.PadmaNativePrint.printHtml(html, title);" +
-                      "     }" +
-                      "   };" +
+                      " window.print = function() {" +
+                      "   var html = document.documentElement.outerHTML;" +
+                      "   var title = document.title || 'PADMA Invoice';" +
+                      "   window.PadmaNativePrint.printHtml(html, title);" +
                       " };" +
                       "})();";
 
@@ -366,12 +417,89 @@ jobs:
                   );
               }
 
+              // ---------- THEME OBSERVER ----------
+              private void installThemeObserver(WebView webView, int attempt) {
+                  if (attempt >= 40) return;
+
+                  String script =
+                      "(function() {" +
+                      " if (document.readyState !== 'complete') return;" +
+                      " if (window.__padmaThemeObserverInstalled) return;" +
+                      " window.__padmaThemeObserverInstalled = true;" +
+
+                      " function isDark() {" +
+                      "   // 1) data-theme attribute" +
+                      "   var dt = document.documentElement.getAttribute('data-theme');" +
+                      "   if (dt) return dt.toLowerCase().includes('dark');" +
+                      "   // 2) class list" +
+                      "   if (document.documentElement.classList.contains('dark')) return true;" +
+                      "   if (document.documentElement.classList.contains('light')) return false;" +
+                      "   // 3) localStorage" +
+                      "   try {" +
+                      "     var t = localStorage.getItem('theme');" +
+                      "     if (t) return t.toLowerCase().includes('dark');" +
+                      "   } catch(e) {}" +
+                      "   // 4) computed background of body" +
+                      "   try {" +
+                      "     var bg = getComputedStyle(document.body).backgroundColor;" +
+                      "     if (bg) {" +
+                      "       var rgb = bg.match(/\\d+/g);" +
+                      "       if (rgb && rgb.length >= 3) {" +
+                      "         var lum = (0.299*rgb[0] + 0.587*rgb[1] + 0.114*rgb[2]) / 255;" +
+                      "         return lum < 0.5;" +
+                      "       }" +
+                      "     }" +
+                      "   } catch(e) {}" +
+                      "   return false;" +
+                      " }" +
+
+                      " function notify() {" +
+                      "   if (!window.PadmaTheme) return;" +
+                      "   window.PadmaTheme.setDark(isDark());" +
+                      " }" +
+
+                      " // initial" +
+                      " setTimeout(notify, 500);" +
+
+                      " // observe attribute changes on <html>" +
+                      " var mo = new MutationObserver(notify);" +
+                      " mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });" +
+
+                      " // also observe body class (common pattern)" +
+                      " if (document.body) {" +
+                      "   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });" +
+                      " } else {" +
+                      "   window.addEventListener('DOMContentLoaded', function() {" +
+                      "     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });" +
+                      "   });" +
+                      " }" +
+
+                      " // fallback: periodic check (e.g. after async theme load)" +
+                      " setInterval(notify, 2000);" +
+                      "})();";
+
+                  webView.evaluateJavascript(script, null);
+
+                  new Handler(Looper.getMainLooper()).postDelayed(
+                      () -> installThemeObserver(webView, attempt + 1),
+                      300
+                  );
+              }
+
+              // ---------- JS BRIDGES ----------
+              private class PadmaTheme {
+                  private final Context context;
+                  PadmaTheme(Context context) { this.context = context; }
+
+                  @JavascriptInterface
+                  public void setDark(boolean isDark) {
+                      new Handler(Looper.getMainLooper()).post(() -> applySystemBars(isDark));
+                  }
+              }
+
               private class PadmaPrintBridge {
                   private final Context context;
-
-                  PadmaPrintBridge(Context context) {
-                      this.context = context;
-                  }
+                  PadmaPrintBridge(Context context) { this.context = context; }
 
                   @JavascriptInterface
                   public void printHtml(String html, String title) {
@@ -379,10 +507,8 @@ jobs:
 
                       new Handler(Looper.getMainLooper()).post(() -> {
                           WebView printWebView = new WebView(context);
-
                           printWebView.setBackgroundColor(Color.WHITE);
                           printWebView.getSettings().setJavaScriptEnabled(false);
-
                           printViews.add(printWebView);
 
                           printWebView.setWebViewClient(new WebViewClient() {
@@ -394,62 +520,37 @@ jobs:
                                   started = true;
 
                                   PrintManager printManager =
-                                      (PrintManager) getSystemService(
-                                          Context.PRINT_SERVICE
-                                      );
-
+                                      (PrintManager) getSystemService(Context.PRINT_SERVICE);
                                   if (printManager == null) return;
 
                                   String safeTitle =
                                       (title == null || title.trim().isEmpty())
                                       ? "PADMA Invoice"
-                                      : title.replaceAll(
-                                          "[^a-zA-Z0-9_-]", "_"
-                                      );
+                                      : title.replaceAll("[^a-zA-Z0-9_-]", "_");
 
                                   android.print.PrintDocumentAdapter adapter =
                                       view.createPrintDocumentAdapter(safeTitle);
 
                                   PrintAttributes attributes =
                                       new PrintAttributes.Builder()
-                                          .setMediaSize(
-                                              PrintAttributes.MediaSize.ISO_A4
-                                          )
-                                          .setResolution(
-                                              new PrintAttributes.Resolution(
-                                                  "padma",
-                                                  "PADMA RMS",
-                                                  300,
-                                                  300
-                                              )
-                                          )
-                                          .setMinMargins(
-                                              PrintAttributes.Margins.NO_MARGINS
-                                          )
+                                          .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                          .setResolution(new PrintAttributes.Resolution(
+                                              "padma", "PADMA RMS", 300, 300))
+                                          .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                                           .build();
 
-                                  printManager.print(
-                                      safeTitle,
-                                      adapter,
-                                      attributes
-                                  );
+                                  printManager.print(safeTitle, adapter, attributes);
                               }
                           });
 
-                          printWebView.loadDataWithBaseURL(
-                              null,
-                              html,
-                              "text/html",
-                              "UTF-8",
-                              null
-                          );
+                          printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
                       });
                   }
               }
           }
           JAVA
 
-          echo "Native invoice printing installed."
+          echo "Native invoice printing, theme bridge, and Bluetooth permissions installed."
 
       # --------------------------------------------------
       # 10. GENERATE APP ICONS AND SPLASH
@@ -470,13 +571,11 @@ jobs:
 
           if g.exists():
               content = g.read_text()
-
               updated, count = re.subn(
                   r'targetSdkVersion\s*=\s*\d+',
                   'targetSdkVersion = 34',
                   content
               )
-
               if count:
                   g.write_text(updated)
                   print("Target SDK configured to 34.")
@@ -485,7 +584,49 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 12. CONFIGURE VERIFIED APP LINKS
+      # 12. ADD BLUETOOTH PERMISSIONS TO MANIFEST
+      # --------------------------------------------------
+      - name: Add Bluetooth permissions to AndroidManifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+
+          # Permissions to add (if not present)
+          perms = [
+              "android.permission.BLUETOOTH",
+              "android.permission.BLUETOOTH_ADMIN",
+              "android.permission.BLUETOOTH_CONNECT",
+              "android.permission.BLUETOOTH_SCAN",
+              "android.permission.ACCESS_FINE_LOCATION"
+          ]
+
+          existing = {el.get(android + "name") for el in root.findall("uses-permission")}
+
+          for p in perms:
+              if p not in existing:
+                  el = ET.SubElement(root, "uses-permission")
+                  el.set(android + "name", p)
+                  print(f"Added permission: {p}")
+
+          # Optional: declare Bluetooth LE feature (non-required)
+          if not root.find("uses-feature[@android:name='android.hardware.bluetooth_le']"):
+              feat = ET.SubElement(root, "uses-feature")
+              feat.set(android + "name", "android.hardware.bluetooth_le")
+              feat.set(android + "required", "false")
+              print("Added uses-feature: bluetooth_le (optional)")
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Manifest updated with Bluetooth permissions.")
+          PY
+
+      # --------------------------------------------------
+      # 13. CONFIGURE VERIFIED APP LINKS
       # --------------------------------------------------
       - name: Configure PADMA App Links
         run: |
@@ -493,81 +634,52 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          manifest = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
-
-          ET.register_namespace(
-              "android",
-              "http://schemas.android.com/apk/res/android"
-          )
-
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           android = "{http://schemas.android.com/apk/res/android}"
 
           tree = ET.parse(manifest)
           root = tree.getroot()
-
           app = root.find("application")
-
           if app is None:
               raise SystemExit("Application element not found.")
 
           activity = None
-
           for item in app.findall("activity"):
               if item.get(android + "name", "").endswith("MainActivity"):
                   activity = item
                   break
-
           if activity is None:
               raise SystemExit("MainActivity not found.")
 
           for existing in list(activity.findall("intent-filter")):
               data_elements = existing.findall("data")
-
-              if any(
-                  data.get(android + "host") == "padma.cosmonika.com"
-                  for data in data_elements
-              ):
+              if any(data.get(android + "host") == "padma.cosmonika.com" for data in data_elements):
                   activity.remove(existing)
 
           intent = ET.SubElement(activity, "intent-filter")
           intent.set(android + "autoVerify", "true")
 
-          ET.SubElement(intent, "action", {
-              android + "name": "android.intent.action.VIEW"
-          })
-
-          ET.SubElement(intent, "category", {
-              android + "name": "android.intent.category.DEFAULT"
-          })
-
-          ET.SubElement(intent, "category", {
-              android + "name": "android.intent.category.BROWSABLE"
-          })
-
+          ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
           ET.SubElement(intent, "data", {
               android + "scheme": "https",
               android + "host": "padma.cosmonika.com"
           })
 
-          tree.write(
-              manifest,
-              encoding="utf-8",
-              xml_declaration=True
-          )
-
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
           print("PADMA App Links configured.")
           PY
 
       # --------------------------------------------------
-      # 13. SYNC CAPACITOR
+      # 14. SYNC CAPACITOR
       # --------------------------------------------------
       - name: Sync PADMA RMS plugins and assets
         run: npx cap sync android
 
       # --------------------------------------------------
-      # 14. PREPARE NOTIFICATION ICON
+      # 15. PREPARE NOTIFICATION ICON
       # --------------------------------------------------
       - name: Prepare PADMA notification icon
         run: |
@@ -580,42 +692,29 @@ jobs:
           alpha = icon.getchannel("A")
 
           if alpha.getextrema() == (255, 255):
-              raise SystemExit(
-                  "ERROR: padma-icon.png must have a transparent background."
-              )
+              raise SystemExit("ERROR: padma-icon.png must have a transparent background.")
 
-          white_icon = Image.new(
-              "RGBA", icon.size, (255, 255, 255, 0)
-          )
+          white_icon = Image.new("RGBA", icon.size, (255, 255, 255, 0))
           white_icon.putalpha(alpha)
           white_icon.thumbnail((96, 96))
 
-          white_icon.save(
-              "android/app/src/main/res/drawable/ic_stat_padma.png"
-          )
-
+          white_icon.save("android/app/src/main/res/drawable/ic_stat_padma.png")
           print("PADMA notification icon generated.")
           PY
 
       # --------------------------------------------------
-      # 15. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
+      # 16. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
       # --------------------------------------------------
       - name: Inject notification loader into Android assets only
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          p = Path(
-              "android/app/src/main/assets/public/index.html"
-          )
-
-          js = Path(
-              "android/app/src/main/assets/public/padma-push.js"
-          )
+          p = Path("android/app/src/main/assets/public/index.html")
+          js = Path("android/app/src/main/assets/public/padma-push.js")
 
           if not p.exists():
               raise SystemExit("Android index.html not found.")
-
           if not js.exists():
               raise SystemExit("Android padma-push.js not found.")
 
@@ -625,53 +724,46 @@ jobs:
               print("Notification loader already present.")
           else:
               marker = "</body>"
-
               if marker not in html:
-                  raise SystemExit(
-                      "Closing body tag not found in Android copy."
-                  )
+                  raise SystemExit("Closing body tag not found in Android copy.")
 
               before, after = html.rsplit(marker, 1)
-
               html = (
                   before
                   + '<script defer src="padma-push.js"></script>\n'
                   + marker
                   + after
               )
-
               p.write_text(html, encoding="utf-8")
-
               print("Notification loader injected into Android copy.")
 
           print("Original www/index.html was not modified.")
           PY
 
       # --------------------------------------------------
-      # 16. VERIFY ANDROID CONFIGURATION
+      # 17. VERIFY ANDROID CONFIGURATION
       # --------------------------------------------------
       - name: Verify Android configuration
         run: |
           set -e
 
-          JAVA_FILE=$(find android/app/src/main/java \
-            -name MainActivity.java | head -1)
-
+          JAVA_FILE=$(find android/app/src/main/java -name MainActivity.java | head -1)
           test -f "$JAVA_FILE"
 
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
+          grep -q 'PadmaTheme' "$JAVA_FILE"
           grep -q 'extends BridgeActivity' "$JAVA_FILE"
           grep -q 'super.onCreate' "$JAVA_FILE"
-          grep -q 'setStatusBarColor' "$JAVA_FILE"
-          grep -q 'setNavigationBarColor' "$JAVA_FILE"
-          grep -q 'SYSTEM_UI_FLAG_LIGHT_STATUS_BAR' "$JAVA_FILE"
-          grep -q 'SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR' "$JAVA_FILE"
+          grep -q 'applySystemBars' "$JAVA_FILE"
+          grep -q 'requestBluetoothPermissions' "$JAVA_FILE"
+          grep -q 'BLUETOOTH_CONNECT' "$JAVA_FILE"
 
-          grep -q 'padma.cosmonika.com' \
-            android/app/src/main/AndroidManifest.xml
+          grep -q 'padma.cosmonika.com' android/app/src/main/AndroidManifest.xml
+          grep -q 'autoVerify' android/app/src/main/AndroidManifest.xml
 
-          grep -q 'autoVerify' \
-            android/app/src/main/AndroidManifest.xml
+          # Bluetooth permissions must be in manifest
+          grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
+          grep -q 'BLUETOOTH_SCAN' android/app/src/main/AndroidManifest.xml
 
           test -f android/app/google-services.json
           test -f android/app/src/main/assets/public/index.html
@@ -680,7 +772,7 @@ jobs:
           echo "All Android configuration checks passed."
 
       # --------------------------------------------------
-      # 17. RESTORE SIGNING KEY
+      # 18. RESTORE SIGNING KEY
       # --------------------------------------------------
       - name: Restore PADMA signing key and verify fingerprint
         run: |
@@ -708,7 +800,7 @@ jobs:
           echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 18. BUILD APK
+      # 19. BUILD APK
       # --------------------------------------------------
       - name: Build Android APK
         run: |
@@ -717,19 +809,17 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       # --------------------------------------------------
-      # 19. VERIFY APK
+      # 20. VERIFY APK
       # --------------------------------------------------
       - name: Verify generated APK
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
-
           test -f "$APK"
           ls -lh "$APK"
-
           echo "PADMA RMS APK successfully generated."
 
       # --------------------------------------------------
-      # 20. UPLOAD APK
+      # 21. UPLOAD APK
       # --------------------------------------------------
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
@@ -740,7 +830,7 @@ jobs:
           retention-days: 14
 
       # --------------------------------------------------
-      # 21. BACKUP SIGNING KEY
+      # 22. BACKUP SIGNING KEY
       # --------------------------------------------------
       - name: Save permanent App Links signing key
         uses: actions/upload-artifact@v4
