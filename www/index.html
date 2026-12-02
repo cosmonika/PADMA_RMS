@@ -1704,6 +1704,55 @@ ROUTES.pos = function(c){
   };
 };
 
+
+function showInvoice(sale){
+  const shop = Store.data.shop;
+  const logoHtml = shop.logo
+    ? '<img src="'+shop.logo+'" style="width:56px;height:56px;object-fit:contain;border-radius:8px;margin-right:12px"/>'
+    : '';
+
+  let itemsHtml = '';
+  sale.items.forEach(function(it){
+    itemsHtml += '<tr><td>'+esc(it.name)+'</td><td class="num">'+it.qty+'</td><td class="num">'+money(it.price)+'</td><td class="num">'+money(it.lineTotal||it.price*it.qty)+'</td></tr>';
+  });
+
+  const body = '<div class="invoice" id="invoice-print">'+
+    '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2><div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div><div>'+(shop.phone?'Phone: '+esc(shop.phone):'')+(shop.gstin?' · GSTIN: '+esc(shop.gstin):'')+'</div></div></div>'+
+    '<div style="text-align:right"><div style="font-size:14px;font-weight:700">INVOICE</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
+    '<div style="margin-bottom:12px"><b>Bill To:</b> '+esc(sale.customerName)+'</div>'+
+    '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>'+itemsHtml+'</tbody></table>'+
+    '<div class="totals">'+
+      '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal)+'</span></div>'+
+      (sale.discount?'<div class="row"><span>Discount</span><span>-'+money(sale.discount)+'</span></div>':'')+
+      (sale.tax?'<div class="row"><span>Tax</span><span>'+money(sale.tax)+'</span></div>':'')+
+      (sale.additionalCharges?'<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges)+'</span></div>':'')+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid)+'</span></div>'+
+      (sale.balance?'<div class="row"><span>Balance Due</span><span>'+money(sale.balance)+'</span></div>':'')+
+    '</div>'+
+    '<div style="margin-top:24px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
+  '</div>';
+
+  openModal({
+    title:'Invoice Preview',
+    size:'lg',
+    body:body,
+    saveText:'Print',
+    onSave:function(){
+      const win = window.open('', '_blank');
+      if(!win){
+        toast('Popup blocked — allow popups to print','warning');
+        return;
+      }
+      win.document.write('<!DOCTYPE html><html><head><title>'+esc(sale.invoiceNo)+'</title><style>body{font-family:system-ui,sans-serif;padding:20px;color:#111}.invoice{max-width:780px;margin:auto}.inv-head{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}th{background:#f3f4f6;font-size:11px;text-transform:uppercase}.num{text-align:right}.totals{width:280px;margin-left:auto;margin-top:14px;font-size:12px}.totals .row{display:flex;justify-content:space-between;padding:4px 0}.totals .row.grand{border-top:2px solid #111;margin-top:6px;padding-top:8px;font-weight:800;font-size:14px}</style></head><body>'+document.getElementById('invoice-print').outerHTML+'</body></html>');
+      win.document.close();
+      setTimeout(function(){ win.print(); },400);
+    }
+  });
+}
+
+
+
 /* ============================================================
    13. PRODUCTS — with image upload + JSON import
    ============================================================ */
