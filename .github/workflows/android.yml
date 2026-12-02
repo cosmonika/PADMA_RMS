@@ -50,6 +50,9 @@ jobs:
       - name: Install project dependencies
         run: npm install
 
+      - name: Install Capacitor splash screen
+        run: npm install @capacitor/splash-screen@^7.0.0
+
       - name: Check required files
         run: |
           test -f www/index.html
@@ -57,10 +60,38 @@ jobs:
           test -f padma-icon.png
           test -f google-services.json
           test -f src/push-notifications.js
+          test -f capacitor.config.json
           echo "All PADMA RMS files found."
 
       # --------------------------------------------------
-      # 3. PREPARE PADMA LOGO AND SPLASH SCREEN
+      # 3. CONFIGURE WHITE SPLASH SCREEN
+      # --------------------------------------------------
+      - name: Configure PADMA splash screen
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          p = Path("capacitor.config.json")
+          config = json.loads(p.read_text())
+
+          config["backgroundColor"] = "#ffffff"
+          config.setdefault("plugins", {})
+
+          config["plugins"]["SplashScreen"] = {
+              "launchShowDuration": 5000,
+              "launchAutoHide": True,
+              "backgroundColor": "#ffffff",
+              "showSpinner": False
+          }
+
+          p.write_text(json.dumps(config, indent=2) + "\n")
+
+          print("White splash screen configured for 5 seconds.")
+          PY
+
+      # --------------------------------------------------
+      # 4. PREPARE PADMA LOGO AND SPLASH IMAGE
       # --------------------------------------------------
       - name: Prepare app icon and splash screen
         run: |
@@ -100,13 +131,13 @@ jobs:
           splash.alpha_composite(logo, (x, y))
           splash.convert("RGB").save("assets/splash.png")
 
-          print("PADMA logo and splash prepared.")
+          print("PADMA logo and white splash prepared.")
           PY
 
           cp padma.png www/padma.png
 
       # --------------------------------------------------
-      # 4. BUILD PUSH NOTIFICATIONS
+      # 5. BUILD NOTIFICATIONS
       # --------------------------------------------------
       - name: Build push notification JavaScript
         run: npm run build:push
@@ -118,13 +149,13 @@ jobs:
           wc -c www/padma-push.js
 
       # --------------------------------------------------
-      # 5. CREATE ANDROID PROJECT
+      # 6. CREATE ANDROID PROJECT
       # --------------------------------------------------
       - name: Create Android project
         run: npx cap add android
 
       # --------------------------------------------------
-      # 6. CONFIGURE FIREBASE
+      # 7. CONFIGURE FIREBASE
       # --------------------------------------------------
       - name: Configure Firebase
         run: |
@@ -147,7 +178,7 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 7. PERMANENT ANDROID SIGNING KEY
+      # 8. PERMANENT ANDROID SIGNING KEY
       # --------------------------------------------------
       - name: Set up permanent Android signing key
         shell: bash
@@ -201,7 +232,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 8. INSTALL NATIVE ANDROID INVOICE PRINTING
+      # 9. INSTALL NATIVE ANDROID INVOICE PRINTING
       # --------------------------------------------------
       - name: Install native Android invoice printing
         shell: bash
@@ -249,9 +280,32 @@ jobs:
 
               private final List<WebView> printViews = new ArrayList<>();
 
+              private void applyPadmaSystemBars() {
+                  getWindow().setStatusBarColor(Color.WHITE);
+                  getWindow().setNavigationBarColor(Color.WHITE);
+
+                  if (android.os.Build.VERSION.SDK_INT >= 26) {
+                      android.view.View decor =
+                          getWindow().getDecorView();
+
+                      int flags = decor.getSystemUiVisibility();
+
+                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_FULLSCREEN;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+
+                      decor.setSystemUiVisibility(flags);
+                  }
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
+                  applyPadmaSystemBars();
 
                   WebView appWebView = this.bridge.getWebView();
 
@@ -265,6 +319,15 @@ jobs:
                   );
 
                   installPrintHook(appWebView, 0);
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+
+                  if (hasFocus) {
+                      applyPadmaSystemBars();
+                  }
               }
 
               private void installPrintHook(WebView webView, int attempt) {
@@ -389,13 +452,13 @@ jobs:
           echo "Native invoice printing installed."
 
       # --------------------------------------------------
-      # 9. GENERATE APP ICONS AND SPLASH
+      # 10. GENERATE APP ICONS AND SPLASH
       # --------------------------------------------------
       - name: Generate Android icons and splash screen
         run: npx capacitor-assets generate --android
 
       # --------------------------------------------------
-      # 10. CONFIGURE ANDROID SDK
+      # 11. CONFIGURE ANDROID SDK
       # --------------------------------------------------
       - name: Configure Android SDK
         run: |
@@ -422,7 +485,7 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 11. CONFIGURE VERIFIED APP LINKS
+      # 12. CONFIGURE VERIFIED APP LINKS
       # --------------------------------------------------
       - name: Configure PADMA App Links
         run: |
@@ -498,13 +561,13 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 12. SYNC CAPACITOR
+      # 13. SYNC CAPACITOR
       # --------------------------------------------------
       - name: Sync PADMA RMS plugins and assets
         run: npx cap sync android
 
       # --------------------------------------------------
-      # 13. PREPARE PADMA MONOCHROME NOTIFICATION ICON
+      # 14. PREPARE NOTIFICATION ICON
       # --------------------------------------------------
       - name: Prepare PADMA notification icon
         run: |
@@ -514,7 +577,6 @@ jobs:
           from PIL import Image
 
           icon = Image.open("padma-icon.png").convert("RGBA")
-
           alpha = icon.getchannel("A")
 
           if alpha.getextrema() == (255, 255):
@@ -526,18 +588,17 @@ jobs:
               "RGBA", icon.size, (255, 255, 255, 0)
           )
           white_icon.putalpha(alpha)
-
           white_icon.thumbnail((96, 96))
 
           white_icon.save(
               "android/app/src/main/res/drawable/ic_stat_padma.png"
           )
 
-          print("PADMA monochrome notification icon generated.")
+          print("PADMA notification icon generated.")
           PY
 
       # --------------------------------------------------
-      # 14. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
+      # 15. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
       # --------------------------------------------------
       - name: Inject notification loader into Android assets only
         run: |
@@ -587,7 +648,7 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 15. VERIFY ANDROID BUILD FILES
+      # 16. VERIFY ANDROID CONFIGURATION
       # --------------------------------------------------
       - name: Verify Android configuration
         run: |
@@ -601,6 +662,10 @@ jobs:
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
           grep -q 'extends BridgeActivity' "$JAVA_FILE"
           grep -q 'super.onCreate' "$JAVA_FILE"
+          grep -q 'setStatusBarColor' "$JAVA_FILE"
+          grep -q 'setNavigationBarColor' "$JAVA_FILE"
+          grep -q 'SYSTEM_UI_FLAG_LIGHT_STATUS_BAR' "$JAVA_FILE"
+          grep -q 'SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR' "$JAVA_FILE"
 
           grep -q 'padma.cosmonika.com' \
             android/app/src/main/AndroidManifest.xml
@@ -609,19 +674,20 @@ jobs:
             android/app/src/main/AndroidManifest.xml
 
           test -f android/app/google-services.json
-
           test -f android/app/src/main/assets/public/index.html
           test -f android/app/src/main/assets/public/padma-push.js
 
           echo "All Android configuration checks passed."
 
       # --------------------------------------------------
-      # 16. RESTORE SIGNING KEY AND VERIFY FINGERPRINT
+      # 17. RESTORE SIGNING KEY
       # --------------------------------------------------
       - name: Restore PADMA signing key and verify fingerprint
         run: |
+          set -e
+
           if [ ! -f padma-debug.keystore ]; then
-            echo "ERROR: padma-debug.keystore is missing from repository root."
+            echo "ERROR: padma-debug.keystore is missing."
             exit 1
           fi
 
@@ -631,15 +697,18 @@ jobs:
           FINGERPRINT=$(keytool -list -v \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
-            -alias androiddebugkey | \
-            grep "SHA256:" | head -1 | cut -d' ' -f3)
+            -alias androiddebugkey |
+            grep "SHA256:" |
+            head -1 |
+            cut -d' ' -f3)
 
           echo "PADMA App Links SHA-256: $FINGERPRINT"
+
           echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
           echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 17. BUILD APK
+      # 18. BUILD APK
       # --------------------------------------------------
       - name: Build Android APK
         run: |
@@ -648,20 +717,19 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       # --------------------------------------------------
-      # 18. VERIFY APK
+      # 19. VERIFY APK
       # --------------------------------------------------
       - name: Verify generated APK
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
 
           test -f "$APK"
-
           ls -lh "$APK"
 
           echo "PADMA RMS APK successfully generated."
 
       # --------------------------------------------------
-      # 19. UPLOAD APK
+      # 20. UPLOAD APK
       # --------------------------------------------------
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
@@ -672,7 +740,7 @@ jobs:
           retention-days: 14
 
       # --------------------------------------------------
-      # 20. BACKUP SIGNING KEY
+      # 21. BACKUP SIGNING KEY
       # --------------------------------------------------
       - name: Save permanent App Links signing key
         uses: actions/upload-artifact@v4
