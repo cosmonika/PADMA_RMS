@@ -1,4 +1,3 @@
-
 name: Build PADMA RMS Android APK
 
 on:
@@ -87,7 +86,7 @@ jobs:
 
           p.write_text(json.dumps(config, indent=2) + "\n")
 
-          print("White splash screen configured for 5 seconds.")
+          print("White splash screen configured.")
           PY
 
       # --------------------------------------------------
@@ -232,7 +231,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 9. INSTALL NATIVE ANDROID INVOICE PRINTING
+      # 9. INSTALL NATIVE ANDROID BLUETOOTH + USB + A4 PRINTING
       # --------------------------------------------------
       - name: Install native Android invoice printing
         shell: bash
@@ -257,37 +256,92 @@ jobs:
             exit 1
           fi
 
-          cat > "$EXISTING" <<JAVA
-          package $PKG_NAME;
+          cat > "$EXISTING" <<'JAVA'
+          package __PKG_NAME__;
 
+          import android.Manifest;
+          import android.app.PendingIntent;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothManager;
+          import android.bluetooth.BluetoothSocket;
+          import android.content.BroadcastReceiver;
           import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.pm.PackageManager;
           import android.graphics.Color;
+          import android.hardware.usb.UsbConstants;
+          import android.hardware.usb.UsbDevice;
+          import android.hardware.usb.UsbDeviceConnection;
+          import android.hardware.usb.UsbEndpoint;
+          import android.hardware.usb.UsbInterface;
+          import android.hardware.usb.UsbManager;
+          import android.os.Build;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
           import android.print.PrintAttributes;
           import android.print.PrintManager;
+          import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
 
+          import androidx.annotation.NonNull;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+
           import com.getcapacitor.BridgeActivity;
 
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.OutputStream;
+          import java.lang.reflect.Method;
           import java.util.ArrayList;
+          import java.util.HashMap;
           import java.util.List;
+          import java.util.Set;
+          import java.util.UUID;
 
           public class MainActivity extends BridgeActivity {
 
+              private static final String ACTION_USB_PERMISSION = "com.padma.rms.USB_PERMISSION";
+              private static final int REQ_BT_PERMISSIONS = 4101;
+              private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+
               private final List<WebView> printViews = new ArrayList<>();
+              private int pendingUsbDeviceId = -1;
+              private byte[] pendingUsbPayload = null;
+              private boolean usbReceiverRegistered = false;
+
+              private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context context, Intent intent) {
+                      if (!ACTION_USB_PERMISSION.equals(intent.getAction())) return;
+                      UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                      boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
+                      byte[] payload = pendingUsbPayload;
+                      int targetId = pendingUsbDeviceId;
+                      pendingUsbPayload = null;
+                      pendingUsbDeviceId = -1;
+
+                      if (granted && device != null && payload != null && (targetId == -1 || device.getDeviceId() == targetId)) {
+                          sendBytesToUsbDevice(device, payload);
+                      } else if (!granted) {
+                          notifyJsPrintResult(false, "USB printer permission denied");
+                      }
+                  }
+              };
 
               private void applyPadmaSystemBars() {
                   getWindow().setStatusBarColor(Color.WHITE);
                   getWindow().setNavigationBarColor(Color.WHITE);
 
-                  if (android.os.Build.VERSION.SDK_INT >= 26) {
-                      android.view.View decor =
-                          getWindow().getDecorView();
-
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      android.view.View decor = getWindow().getDecorView();
                       int flags = decor.getSystemUiVisibility();
 
                       flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -307,8 +361,15 @@ jobs:
 
                   applyPadmaSystemBars();
 
-                  WebView appWebView = this.bridge.getWebView();
+                  IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      registerReceiver(usbPermissionReceiver, filter, Context.RECEIVER_EXPORTED);
+                  } else {
+                      registerReceiver(usbPermissionReceiver, filter);
+                  }
+                  usbReceiverRegistered = true;
 
+                  WebView appWebView = this.bridge.getWebView();
                   if (appWebView == null) {
                       return;
                   }
@@ -322,12 +383,134 @@ jobs:
               }
 
               @Override
+              public void onDestroy() {
+                  if (usbReceiverRegistered) {
+                      try {
+                          unregisterReceiver(usbPermissionReceiver);
+                      } catch (Exception ignored) {}
+                      usbReceiverRegistered = false;
+                  }
+                  super.onDestroy();
+              }
+
+              @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-
                   if (hasFocus) {
                       applyPadmaSystemBars();
                   }
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == REQ_BT_PERMISSIONS) {
+                      evalJs("window.dispatchEvent(new Event('padma-printers-updated'));");
+                  }
+              }
+
+              private boolean hasBluetoothConnectPermission() {
+                  if (Build.VERSION.SDK_INT < 31) return true;
+                  return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                      == PackageManager.PERMISSION_GRANTED;
+              }
+
+              private BluetoothAdapter getBtAdapter() {
+                  BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+                  if (bm != null && bm.getAdapter() != null) return bm.getAdapter();
+                  return BluetoothAdapter.getDefaultAdapter();
+              }
+
+              private void evalJs(String js) {
+                  new Handler(Looper.getMainLooper()).post(() -> {
+                      if (bridge != null && bridge.getWebView() != null) {
+                          bridge.getWebView().evaluateJavascript(js, null);
+                      }
+                  });
+              }
+
+              private void notifyJsPrintResult(boolean ok, String message) {
+                  String safeMsg = JSONObject.quote(message == null ? "" : message);
+                  evalJs("if(window.__padmaPrintDone){window.__padmaPrintDone(" + ok + "," + safeMsg + ");}");
+              }
+
+              private byte[] wrapEscPosReceipt(byte[] body) {
+                  try {
+                      ByteArrayOutputStream out = new ByteArrayOutputStream();
+                      out.write(new byte[]{0x1B, 0x40});       // ESC @ : Initialize printer
+                      out.write(body);
+                      out.write(new byte[]{0x1B, 0x64, 0x04}); // ESC d 4 : Feed 4 lines
+                      out.write(new byte[]{0x1D, 0x56, 0x42, 0x00}); // GS V B 0 : Cut paper (ignored if no cutter)
+                      return out.toByteArray();
+                  } catch (Exception e) {
+                      return body;
+                  }
+              }
+
+              private void sendBytesToUsbDevice(UsbDevice device, byte[] payload) {
+                  new Thread(() -> {
+                      UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                      if (usbManager == null) {
+                          notifyJsPrintResult(false, "USB service unavailable");
+                          return;
+                      }
+                      UsbInterface targetIface = null;
+                      UsbEndpoint targetEp = null;
+
+                      for (int i = 0; i < device.getInterfaceCount(); i++) {
+                          UsbInterface iface = device.getInterface(i);
+                          for (int j = 0; j < iface.getEndpointCount(); j++) {
+                              UsbEndpoint ep = iface.getEndpoint(j);
+                              if (ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK
+                                  && ep.getDirection() == UsbConstants.USB_DIR_OUT) {
+                                  targetIface = iface;
+                                  targetEp = ep;
+                                  if (iface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                      break;
+                                  }
+                              }
+                          }
+                          if (targetEp != null && targetIface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                              break;
+                          }
+                      }
+
+                      if (targetIface == null || targetEp == null) {
+                          notifyJsPrintResult(false, "No printable USB endpoint found");
+                          return;
+                      }
+
+                      UsbDeviceConnection conn = usbManager.openDevice(device);
+                      if (conn == null) {
+                          notifyJsPrintResult(false, "Could not open USB printer connection");
+                          return;
+                      }
+
+                      try {
+                          if (!conn.claimInterface(targetIface, true)) {
+                              notifyJsPrintResult(false, "Could not claim USB printer interface");
+                              return;
+                          }
+                          int offset = 0;
+                          int chunkSize = 4096;
+                          while (offset < payload.length) {
+                              int len = Math.min(chunkSize, payload.length - offset);
+                              byte[] chunk = new byte[len];
+                              System.arraycopy(payload, offset, chunk, 0, len);
+                              int transferred = conn.bulkTransfer(targetEp, chunk, len, 5000);
+                              if (transferred < 0) {
+                                  throw new Exception("USB bulk transfer failed");
+                              }
+                              offset += len;
+                          }
+                          notifyJsPrintResult(true, "Printed via USB");
+                      } catch (Exception e) {
+                          notifyJsPrintResult(false, "USB print error: " + e.getMessage());
+                      } finally {
+                          try { conn.releaseInterface(targetIface); } catch (Exception ignored) {}
+                          try { conn.close(); } catch (Exception ignored) {}
+                      }
+                  }).start();
               }
 
               private void installPrintHook(WebView webView, int attempt) {
@@ -371,6 +554,223 @@ jobs:
 
                   PadmaPrintBridge(Context context) {
                       this.context = context;
+                  }
+
+                  @JavascriptInterface
+                  public boolean isNativeAndroid() {
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void requestBluetoothPermission() {
+                      if (Build.VERSION.SDK_INT >= 31) {
+                          new Handler(Looper.getMainLooper()).post(() -> {
+                              ActivityCompat.requestPermissions(
+                                  MainActivity.this,
+                                  new String[]{
+                                      Manifest.permission.BLUETOOTH_CONNECT,
+                                      Manifest.permission.BLUETOOTH_SCAN
+                                  },
+                                  REQ_BT_PERMISSIONS
+                              );
+                          });
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public String getPrinters() {
+                      JSONObject res = new JSONObject();
+                      JSONArray btArr = new JSONArray();
+                      JSONArray usbArr = new JSONArray();
+
+                      try {
+                          boolean btPerm = hasBluetoothConnectPermission();
+                          BluetoothAdapter adapter = getBtAdapter();
+                          boolean btEnabled = (adapter != null && adapter.isEnabled());
+                          res.put("btPermission", btPerm);
+                          res.put("btEnabled", btEnabled);
+
+                          if (btPerm && adapter != null && btEnabled) {
+                              Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                              if (bonded != null) {
+                                  for (BluetoothDevice d : bonded) {
+                                      JSONObject item = new JSONObject();
+                                      String name = d.getName();
+                                      item.put("name", (name != null && !name.isEmpty()) ? name : d.getAddress());
+                                      item.put("address", d.getAddress());
+                                      btArr.put(item);
+                                  }
+                              }
+                          }
+
+                          UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                          if (usbManager != null) {
+                              HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
+                              for (UsbDevice d : devices.values()) {
+                                  boolean hasBulkOut = false;
+                                  boolean isPrinterClass = (d.getDeviceClass() == UsbConstants.USB_CLASS_PRINTER);
+                                  for (int i = 0; i < d.getInterfaceCount(); i++) {
+                                      UsbInterface iface = d.getInterface(i);
+                                      if (iface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                          isPrinterClass = true;
+                                      }
+                                      for (int j = 0; j < iface.getEndpointCount(); j++) {
+                                          UsbEndpoint ep = iface.getEndpoint(j);
+                                          if (ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK
+                                              && ep.getDirection() == UsbConstants.USB_DIR_OUT) {
+                                              hasBulkOut = true;
+                                          }
+                                      }
+                                  }
+                                  if (hasBulkOut) {
+                                      JSONObject item = new JSONObject();
+                                      String pName = Build.VERSION.SDK_INT >= 21 ? d.getProductName() : null;
+                                      if (pName == null || pName.trim().isEmpty()) {
+                                          pName = "USB Thermal Printer (" + d.getVendorId() + ":" + d.getProductId() + ")";
+                                      }
+                                      item.put("name", pName);
+                                      item.put("deviceId", d.getDeviceId());
+                                      item.put("isPrinterClass", isPrinterClass);
+                                      usbArr.put(item);
+                                  }
+                              }
+                          }
+
+                          res.put("bluetooth", btArr);
+                          res.put("usb", usbArr);
+                      } catch (Exception e) {
+                          try { res.put("error", e.getMessage()); } catch (Exception ignored) {}
+                      }
+                      return res.toString();
+                  }
+
+                  @JavascriptInterface
+                  public void printEscPos(String mode, String targetId, String base64Data) {
+                      if (base64Data == null || base64Data.isEmpty()) {
+                          notifyJsPrintResult(false, "Empty receipt data");
+                          return;
+                      }
+
+                      final byte[] rawBytes;
+                      try {
+                          rawBytes = Base64.decode(base64Data, Base64.DEFAULT);
+                      } catch (Exception e) {
+                          notifyJsPrintResult(false, "Invalid receipt encoding");
+                          return;
+                      }
+
+                      final byte[] payload = wrapEscPosReceipt(rawBytes);
+
+                      if ("usb".equalsIgnoreCase(mode)) {
+                          UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                          if (usbManager == null) {
+                              notifyJsPrintResult(false, "USB host not supported on this device");
+                              return;
+                          }
+                          HashMap<String, UsbDevice> list = usbManager.getDeviceList();
+                          if (list == null || list.isEmpty()) {
+                              notifyJsPrintResult(false, "No USB printer connected");
+                              return;
+                          }
+
+                          UsbDevice chosen = null;
+                          int wantedId = -1;
+                          try {
+                              if (targetId != null && !targetId.isEmpty() && !"auto".equals(targetId)) {
+                                  wantedId = Integer.parseInt(targetId);
+                              }
+                          } catch (Exception ignored) {}
+
+                          for (UsbDevice d : list.values()) {
+                              if (wantedId != -1 && d.getDeviceId() == wantedId) {
+                                  chosen = d;
+                                  break;
+                              }
+                              if (chosen == null) chosen = d;
+                              for (int i = 0; i < d.getInterfaceCount(); i++) {
+                                  if (d.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                      chosen = d;
+                                  }
+                              }
+                          }
+
+                          if (chosen == null) {
+                              notifyJsPrintResult(false, "USB printer not found");
+                              return;
+                          }
+
+                          if (!usbManager.hasPermission(chosen)) {
+                              pendingUsbDeviceId = chosen.getDeviceId();
+                              pendingUsbPayload = payload;
+                              int flags = Build.VERSION.SDK_INT >= 31
+                                  ? (PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                                  : PendingIntent.FLAG_UPDATE_CURRENT;
+                              PendingIntent pi = PendingIntent.getBroadcast(
+                                  MainActivity.this,
+                                  0,
+                                  new Intent(ACTION_USB_PERMISSION),
+                                  flags
+                              );
+                              usbManager.requestPermission(chosen, pi);
+                              return;
+                          }
+
+                          sendBytesToUsbDevice(chosen, payload);
+                          return;
+                      }
+
+                      // Bluetooth Classic SPP
+                      if (!hasBluetoothConnectPermission()) {
+                          requestBluetoothPermission();
+                          notifyJsPrintResult(false, "Please allow Bluetooth permission and tap Print again");
+                          return;
+                      }
+
+                      BluetoothAdapter adapter = getBtAdapter();
+                      if (adapter == null || !adapter.isEnabled()) {
+                          notifyJsPrintResult(false, "Turn on Bluetooth first");
+                          return;
+                      }
+
+                      if (targetId == null || targetId.trim().isEmpty()) {
+                          notifyJsPrintResult(false, "Select a paired Bluetooth printer first");
+                          return;
+                      }
+
+                      new Thread(() -> {
+                          BluetoothSocket socket = null;
+                          try {
+                              BluetoothDevice device = adapter.getRemoteDevice(targetId.trim());
+                              try {
+                                  adapter.cancelDiscovery();
+                              } catch (Exception ignored) {}
+
+                              try {
+                                  socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
+                                  socket.connect();
+                              } catch (Exception primaryErr) {
+                                  try { if (socket != null) socket.close(); } catch (Exception ignored) {}
+                                  Method m = device.getClass().getMethod("createRfcommSocket", int.class);
+                                  socket = (BluetoothSocket) m.invoke(device, 1);
+                                  socket.connect();
+                              }
+
+                              OutputStream os = socket.getOutputStream();
+                              os.write(payload);
+                              os.flush();
+                              Thread.sleep(300);
+                              os.close();
+                              socket.close();
+                              socket = null;
+                              notifyJsPrintResult(true, "Printed via Bluetooth");
+                          } catch (Exception e) {
+                              notifyJsPrintResult(false, "Bluetooth print failed: " + e.getMessage());
+                          } finally {
+                              if (socket != null) {
+                                  try { socket.close(); } catch (Exception ignored) {}
+                              }
+                          }
+                      }).start();
                   }
 
                   @JavascriptInterface
@@ -449,7 +849,9 @@ jobs:
           }
           JAVA
 
-          echo "Native invoice printing installed."
+          sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING"
+
+          echo "Native Bluetooth + USB + A4 invoice printing installed."
 
       # --------------------------------------------------
       # 10. GENERATE APP ICONS AND SPLASH
@@ -485,9 +887,9 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 12. CONFIGURE VERIFIED APP LINKS
+      # 12. CONFIGURE VERIFIED APP LINKS & PRINTER PERMISSIONS
       # --------------------------------------------------
-      - name: Configure PADMA App Links
+      - name: Configure PADMA App Links and Printer Permissions
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -506,6 +908,33 @@ jobs:
 
           tree = ET.parse(manifest)
           root = tree.getroot()
+
+          def ensure_permission(name, extra=None):
+              for el in root.findall("uses-permission"):
+                  if el.get(android + "name") == name:
+                      return
+              attrs = {android + "name": name}
+              if extra:
+                  for k, v in extra.items():
+                      attrs[android + k] = v
+              ET.SubElement(root, "uses-permission", attrs)
+
+          ensure_permission("android.permission.BLUETOOTH", {"maxSdkVersion": "30"})
+          ensure_permission("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"})
+          ensure_permission("android.permission.BLUETOOTH_CONNECT")
+          ensure_permission("android.permission.BLUETOOTH_SCAN", {"usesPermissionFlags": "neverForLocation"})
+
+          def ensure_feature(name):
+              for el in root.findall("uses-feature"):
+                  if el.get(android + "name") == name:
+                      return
+              ET.SubElement(root, "uses-feature", {
+                  android + "name": name,
+                  android + "required": "false"
+              })
+
+          ensure_feature("android.hardware.usb.host")
+          ensure_feature("android.hardware.bluetooth")
 
           app = root.find("application")
 
@@ -557,7 +986,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("PADMA App Links configured.")
+          print("PADMA App Links and Bluetooth/USB printer permissions configured.")
           PY
 
       # --------------------------------------------------
@@ -660,6 +1089,7 @@ jobs:
           test -f "$JAVA_FILE"
 
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
+          grep -q 'printEscPos' "$JAVA_FILE"
           grep -q 'extends BridgeActivity' "$JAVA_FILE"
           grep -q 'super.onCreate' "$JAVA_FILE"
           grep -q 'setStatusBarColor' "$JAVA_FILE"
@@ -671,6 +1101,9 @@ jobs:
             android/app/src/main/AndroidManifest.xml
 
           grep -q 'autoVerify' \
+            android/app/src/main/AndroidManifest.xml
+
+          grep -q 'BLUETOOTH_CONNECT' \
             android/app/src/main/AndroidManifest.xml
 
           test -f android/app/google-services.json
