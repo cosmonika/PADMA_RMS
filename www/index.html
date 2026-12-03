@@ -190,11 +190,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .activity-item .ai-val{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 
 
+.pos-layout{display:grid;grid-template-columns:1fr 420px;grid-template-rows:1fr;gap:14px;flex:1 1 0;min-height:0;overflow:hidden}
 
-.pos-layout{display:grid;grid-template-columns:1fr 420px;gap:14px;flex:1;min-height:0;overflow:hidden;height:100%;max-height:100%}
-.pos-products{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:hidden;height:100%;max-height:100%}
+.pos-products{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow:hidden;max-height:100%}
+
 .product-grid{flex:1 1 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;overflow-y:scroll;overflow-x:hidden;padding-right:4px;align-content:start;min-height:0;max-height:100%;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
-.pos-cart{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);display:flex;flex-direction:column;overflow:hidden;min-height:0;height:100%;max-height:100%}
+
+
+.pos-cart{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);display:flex;flex-direction:column;overflow:hidden;min-height:0;max-height:100%}
+
+
 .pos-search{display:flex;gap:10px;flex-shrink:0}
 
 .pos-search .search-box{max-width:none;flex:1;margin-left:0}
@@ -227,7 +232,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .cust-suggest-item small{color:var(--text-3);font-size:11px}
 .cust-suggest-empty{padding:14px;text-align:center;color:var(--text-3);font-size:12px}
 
-.cart-items{flex:1;overflow-y:auto;padding:8px 12px;min-height:0}
+.cart-items{flex:1 1 auto;overflow-y:auto;padding:8px 12px;min-height:0}
+
+
 .cart-empty{text-align:center;padding:40px 20px;color:var(--text-3);font-size:12.5px}
 .cart-item{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);align-items:center}
 .cart-item:last-child{border-bottom:none}
@@ -335,7 +342,13 @@ body.pos-active{overflow:hidden;height:100vh;height:100dvh}
 .invoice table{font-size:12px;color:#111}
 .invoice th{background:#f3f4f6;color:#111;text-transform:none;letter-spacing:0}
 .invoice td,.invoice th{border-color:#e5e7eb;color:#111}
-.invoice .totals{margin-left:auto;width:280px;margin-top:14px}
+
+.invoice .totals{margin-left:auto;width:100%;max-width:280px;margin-top:14px}
+@media (max-width:480px){
+  .invoice{padding:14px}
+  .invoice th,.invoice td{padding:7px 6px}
+}
+
 .invoice .totals .row{display:flex;justify-content:space-between;padding:4px 0}
 .invoice .totals .row.grand{border-top:2px solid #111;padding-top:8px;margin-top:6px;font-weight:800;font-size:15px}
 .purchase-detail h4{font-size:11px;font-weight:700;margin-bottom:8px;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px}
@@ -520,6 +533,15 @@ html, body, * {
   }
 }
 
+@media (min-width:1025px){
+  body.pos-active .pos-cart > .cart-items{
+    flex:1 1 0 !important;
+    min-height:0 !important;
+    overflow-y:auto !important;
+    max-height:none !important;
+  }
+}
+
 
 </style>
 </head>
@@ -528,7 +550,7 @@ html, body, * {
 <div id="auth-overlay">
   <div class="auth-card">
     <div class="auth-brand">
-      <img src="padma.png" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <img src="padma.ico" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
       <div class="auth-brand-mark" style="display:none">P</div>
       <div class="auth-brand-text"><b>PADMA RMS</b><span>Retail Manager</span></div>
     </div>
@@ -584,7 +606,7 @@ html, body, * {
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <picture>
-        <source srcset="padma.png" type="image/png">
+        <source srcset="padma.ico" type="image/png">
         <img src="padma.ico" alt="P" id="brand-img" onerror="this.onerror=null;this.src='padma.png';this.onerror=function(){this.style.display='none';var m=document.getElementById('brand-mark');if(m)m.style.display='flex';}">
       </picture>
       <div class="brand-mark" id="brand-mark" style="display:none">P</div>
@@ -707,7 +729,10 @@ const $ = function(sel,el){ return (el||document).querySelector(sel); };
 const $$ = function(sel,el){ return Array.prototype.slice.call((el||document).querySelectorAll(sel)); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function uid(p){ p=p||'id'; return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-function todayISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+function todayISO(){ return localDateKey(new Date()); }
+
+
 function nowISO(){ return new Date().toISOString(); }
 function fmtDate(d){ if(!d) return '—'; const dt=new Date(d); return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
 function fmtDateTime(d){ if(!d) return '—'; const dt=new Date(d); return dt.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
@@ -724,6 +749,40 @@ function byDateDesc(a,b){ return new Date(b.date||b.createdAt||0)-new Date(a.dat
 function downloadBlob(blob,filename){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},1000); }
 function exportCSV(rows,filename){ if(!rows.length){ toast('No data','warning'); return; } const headers=Object.keys(rows[0]); const csv=[headers.join(',')].concat(rows.map(function(r){ return headers.map(function(h){ return '"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"'; }).join(','); })).join('\n'); downloadBlob(new Blob([csv],{type:'text/csv'}),filename); }
 function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+
+/* ------------------------------------------------------------
+ * SAFE DATE HELPERS — local date keys, never UTC
+ * ------------------------------------------------------------ */
+function localDateKey(d){
+  if (!(d instanceof Date)) d = new Date(d);
+  if (isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function parseLocalDate(iso){
+  if (!iso || typeof iso !== 'string') return null;
+  const s = iso.length >= 10 ? iso.slice(0, 10) : iso;
+  const parts = s.split('-');
+  if (parts.length !== 3) return null;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10) - 1;
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+  const dt = new Date(y, m, d);
+  if (isNaN(dt.getTime())) return null;
+  return dt;
+}
+
+function compareLocalDates(a, b){
+  const ka = typeof a === 'string' ? a.slice(0,10) : localDateKey(a);
+  const kb = typeof b === 'string' ? b.slice(0,10) : localDateKey(b);
+  if (ka < kb) return -1;
+  if (ka > kb) return 1;
+  return 0;
+}
 
 /* Global double-click / double-tap prevention */
 let __lastTap = 0;
@@ -1003,6 +1062,150 @@ function selectEl(name,options,value,extra){
   return '<select name="'+esc(name)+'" '+(extra||'')+'>'+opts+'</select>';
 }
 
+
+/* ============================================================
+   GST Calculation Engine
+   - Reads shop settings (gstMode, gstPriceMode, gstPlaceOfSupplyState)
+   - Reads product tax category + tax rate + HSN
+   - Handles inclusive/exclusive pricing
+   - Splits CGST/SGST (intra) vs IGST (inter) based on customer state vs shop state
+   - Returns line-level and bill-level breakdown for persistence + invoice
+   ============================================================ */
+function calculateBillGST(cart, opts){
+  opts = opts || {};
+  const shop = Store.data.shop || {};
+  const settings = Store.data.settings || {};
+  const gstMode = settings.gstMode || 'none';
+  const priceMode = settings.gstPriceMode || 'exclusive';
+  const shopState = (shop.state || '').trim().toLowerCase();
+  const posState = (opts.placeOfSupply || settings.gstPlaceOfSupplyState || shop.state || '').trim().toLowerCase();
+  const isInterState = posState && shopState && posState !== shopState;
+
+  const cartDiscount = Math.max(0, +opts.cartDiscount || 0);
+  const additionalCharges = Math.max(0, +opts.additionalCharges || 0);
+
+  /* Compute gross line values before discount allocation */
+  const lines = cart.map(function(it){
+    const qty = Number(it.qty) || 0;
+    const price = Number(it.price) || 0;
+    const lineGross = price * qty;
+    const lineDisc = Number(it.discount) || 0;
+    const prod = Store.find('products', it.productId) || {};
+    return {
+      productId: it.productId,
+      name: it.name,
+      hsn: it.hsn || prod.hsn || '',
+      unit: it.unit || prod.unit || 'pcs',
+      qty: qty,
+      price: price,
+      discount: lineDisc,
+      taxCategory: it.taxCategory || prod.taxCategory || 'taxable',
+      taxRate: Number(it.tax) || Number(prod.tax) || 0,
+      lineGross: lineGross,
+      lineAfterLineDisc: lineGross - lineDisc,
+      allocatedCartDisc: 0
+    };
+  });
+
+  /* Distribute cart discount proportionally across taxable and non-taxable alike (business choice) */
+  const sumAfterLine = sum(lines, function(l){ return l.lineAfterLineDisc; });
+  if (cartDiscount > 0 && sumAfterLine > 0){
+    lines.forEach(function(l){
+      l.allocatedCartDisc = +(cartDiscount * (l.lineAfterLineDisc / sumAfterLine)).toFixed(2);
+    });
+  }
+
+  /* Compute taxable value, GST split per line */
+  const rateGroups = {};
+  let totalTaxableValue = 0;
+  let totalCGST = 0;
+  let totalSGST = 0;
+  let totalIGST = 0;
+  let totalTax = 0;
+  let totalGSTLine = 0;
+
+  lines.forEach(function(l){
+    const net = Math.max(0, l.lineAfterLineDisc - l.allocatedCartDisc);
+    let taxableValue, gstAmount;
+
+    const isTaxable = (l.taxCategory === 'taxable' || !l.taxCategory) && gstMode === 'regular' && l.taxRate > 0;
+
+    if (!isTaxable){
+      taxableValue = net;
+      gstAmount = 0;
+    } else if (priceMode === 'inclusive'){
+      taxableValue = net / (1 + l.taxRate / 100);
+      gstAmount = net - taxableValue;
+    } else {
+      taxableValue = net;
+      gstAmount = net * l.taxRate / 100;
+    }
+
+    /* Split CGST/SGST vs IGST */
+    let cgst = 0, sgst = 0, igst = 0;
+    if (isTaxable){
+      if (isInterState){
+        igst = gstAmount;
+      } else {
+        cgst = gstAmount / 2;
+        sgst = gstAmount / 2;
+      }
+    }
+
+    l.taxableValue = +taxableValue.toFixed(2);
+    l.cgst = +cgst.toFixed(2);
+    l.sgst = +sgst.toFixed(2);
+    l.igst = +igst.toFixed(2);
+    l.gstAmount = +gstAmount.toFixed(2);
+    l.lineTotal = +(l.taxableValue + cgst + sgst + igst).toFixed(2);
+
+    totalTaxableValue += l.taxableValue;
+    totalCGST += l.cgst;
+    totalSGST += l.sgst;
+    totalIGST += l.igst;
+    totalTax += l.gstAmount;
+    totalGSTLine += l.lineTotal;
+
+    if (isTaxable){
+      const key = l.taxRate;
+      if (!rateGroups[key]) rateGroups[key] = { rate: l.taxRate, taxableValue: 0, cgst: 0, sgst: 0, igst: 0, gstAmount: 0 };
+      rateGroups[key].taxableValue += l.taxableValue;
+      rateGroups[key].cgst += l.cgst;
+      rateGroups[key].sgst += l.sgst;
+      rateGroups[key].igst += l.igst;
+      rateGroups[key].gstAmount += l.gstAmount;
+    }
+  });
+
+  const grandTotal = +(totalGSTLine + additionalCharges).toFixed(2);
+
+  return {
+    gstMode: gstMode,
+    priceMode: priceMode,
+    placeOfSupply: opts.placeOfSupply || settings.gstPlaceOfSupplyState || shop.state || '',
+    isInterState: !!isInterState,
+    lines: lines,
+    rateBreakdown: Object.values(rateGroups).map(function(g){
+      return {
+        rate: g.rate,
+        taxableValue: +g.taxableValue.toFixed(2),
+        cgst: +g.cgst.toFixed(2),
+        sgst: +g.sgst.toFixed(2),
+        igst: +g.igst.toFixed(2),
+        gstAmount: +g.gstAmount.toFixed(2)
+      };
+    }),
+    totalTaxableValue: +totalTaxableValue.toFixed(2),
+    totalCGST: +totalCGST.toFixed(2),
+    totalSGST: +totalSGST.toFixed(2),
+    totalIGST: +totalIGST.toFixed(2),
+    totalGST: +totalTax.toFixed(2),
+    additionalCharges: +additionalCharges.toFixed(2),
+    grandTotal: grandTotal
+  };
+}
+
+
 /* ============================================================
    7. CALC
    ============================================================ */
@@ -1022,8 +1225,14 @@ const Calc = {
   outOfStock: function(){ return Store.data.products.filter(function(p){ return p.status!=='archived' && (p.stock||0)<=0; }); },
   todayTxn: function(){ const t=todayISO(); return Store.data.sales.filter(function(s){ return s.date && s.date.slice(0,10)===t && s.status!=='cancelled'; }).length; },
   cashBalance: function(){ let b=0; Store.data.cashTxns.forEach(function(t){ if(t.method==='Cash'||!t.method) b += (t.type==='in'?1:-1)*(t.amount||0); }); return b; },
-  salesByDay: function(days){ days=days||7; const out=[]; for(let i=days-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const key=d.toISOString().slice(0,10); const total=sum(Store.data.sales.filter(function(s){ return s.date && s.date.slice(0,10)===key && s.status!=='cancelled'; }), function(s){ return s.total; }); out.push({label:d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}), value:total, key:key}); } return out; },
-  salesByMonth: function(months){ months=months||6; const out=[]; for(let i=months-1;i>=0;i--){ const d=new Date(); d.setMonth(d.getMonth()-i); d.setDate(1); const y=d.getFullYear(),m=d.getMonth(); const total=sum(Store.data.sales.filter(function(s){ if(!s.date||s.status==='cancelled') return false; const dd=new Date(s.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(s){ return s.total; }); const exp=sum(Store.data.expenses.filter(function(e){ if(!e.date) return false; const dd=new Date(e.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(e){ return e.amount; }); out.push({label:d.toLocaleDateString('en-IN',{month:'short'}), value:total, value2:exp}); } return out; },
+  
+  
+  salesByDay: function(days){ days=days||7; const out=[]; for(let i=days-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); const key=localDateKey(d); const total=sum(Store.data.sales.filter(function(s){ return s.date && localDateKey(new Date(s.date))===key && s.status!=='cancelled'; }), function(s){ return Number(s.total)||0; }); out.push({label:d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}), value:total, key:key}); } return out; },
+  
+  
+  salesByMonth: function(months){ months=months||6; const out=[]; for(let i=months-1;i>=0;i--){ const d=new Date(); d.setMonth(d.getMonth()-i); d.setDate(1); const y=d.getFullYear(),m=d.getMonth(); const total=sum(Store.data.sales.filter(function(s){ if(!s.date||s.status==='cancelled') return false; const dd=new Date(s.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(s){ return Number(s.total)||0; }); const exp=sum(Store.data.expenses.filter(function(e){ if(!e.date) return false; const dd=new Date(e.date); return dd.getFullYear()===y&&dd.getMonth()===m; }), function(e){ return Number(e.amount)||0; }); out.push({label:d.toLocaleDateString('en-IN',{month:'short'}), value:total, value2:exp}); } return out; },
+  
+  
   paymentDistribution: function(){ const m={}; Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){ (s.payments||[]).forEach(function(p){ m[p.method]=(m[p.method]||0)+Number(p.amount||0); }); }); const out=[]; for(const k in m) out.push({label:k,value:m[k]}); return out; },
   topProducts: function(limit){ limit=limit||5; const m={}; Store.data.sales.filter(function(s){return s.status!=='cancelled';}).forEach(function(s){ (s.items||[]).forEach(function(it){ if(!m[it.productId]) m[it.productId]={name:it.name,qty:0,revenue:0}; m[it.productId].qty+=Number(it.qty); m[it.productId].revenue+=Number(it.lineTotal||0); }); }); const arr=[]; for(const k in m) arr.push(m[k]); arr.sort(function(a,b){return b.revenue-a.revenue;}); return arr.slice(0,limit); },
   /* Advanced analytics buckets */
@@ -1031,17 +1240,25 @@ const Calc = {
     const start = new Date(startDate); start.setHours(0,0,0,0);
     const end = new Date(endDate); end.setHours(23,59,59,999);
     const buckets = {};
-    function keyFor(d){
-      if (granularity === 'day') return d.toISOString().slice(0,10);
-      if (granularity === 'week'){
-        const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-        const day = tmp.getUTCDay() || 7;
-        tmp.setUTCDate(tmp.getUTCDate() - day + 1);
-        return 'W' + tmp.toISOString().slice(0,10);
-      }
-      if (granularity === 'month') return d.toISOString().slice(0,7);
-      return d.toISOString().slice(0,10);
-    }
+
+
+function keyFor(d){
+  if (granularity === 'day') return localDateKey(d);
+  if (granularity === 'week'){
+    const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const day = tmp.getDay() || 7;
+    tmp.setDate(tmp.getDate() - day + 1);
+    return 'W' + localDateKey(tmp);
+  }
+  if (granularity === 'month'){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    return y + '-' + m;
+  }
+  return localDateKey(d);
+}
+
+
     function labelFor(k){
       if (granularity === 'week'){
         const d = new Date(k.slice(1));
@@ -1372,7 +1589,12 @@ ROUTES.pos = function(c){
     if (!grid) return;
     let list = D.products.filter(function(p){ return p.status!=='archived'; });
     if(catFilter) list = list.filter(function(p){ return p.categoryId===catFilter; });
-    if(search){ const q = search.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(q)>-1; }); }); }
+    
+    
+    if(search){ const q = search.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(q)>-1; }); }); }
+    
+    
+    
     if(!list.length){
       grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">'+icon('package')+'<p>No products match.</p><button type="button" class="btn btn-primary" id="pos-add-prod">'+icon('plus')+' Add Product</button></div>';
       const ap = document.getElementById('pos-add-prod');
@@ -1415,14 +1637,18 @@ ROUTES.pos = function(c){
   /* ---------------- Totals helper ---------------- */
   function computeTotals(){
     const cart = App.pos.cart;
+    const isGST = (Store.data.settings && Store.data.settings.gstMode) === 'regular';
     const subtotal = sum(cart, function(it){ return it.price*it.qty - (it.discount||0); });
     const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
-    const tax = sum(cart, function(it){ const line=it.price*it.qty-(it.discount||0); return line*((it.tax||0)/100); });
+    const tax = isGST
+      ? sum(cart, function(it){ const line=it.price*it.qty-(it.discount||0); return line*((it.tax||0)/100); })
+      : 0;
     const charges = Math.max(0,+App.pos.additionalCharges||0);
     const total = subtotal - discount + tax + charges;
     const qtyCount = sum(cart, function(it){ return it.qty; });
-    return { subtotal, discount, tax, charges, total, qtyCount };
+    return { subtotal, discount, tax, charges, total, qtyCount, isGST };
   }
+
 
   /* ---------------- Update mobile bar ---------------- */
   function updateMobileBar(){
@@ -1464,12 +1690,13 @@ ROUTES.pos = function(c){
     }
 
     /* totals */
-    const totalsHtml =
+          const totalsHtml =
       '<div class="cart-row"><span>Subtotal</span><span class="num">'+money(t.subtotal)+'</span></div>'+
       '<div class="cart-row"><span>Discount</span><input type="number" min="0" value="'+t.discount+'" data-disc/></div>'+
-      '<div class="cart-row"><span>Tax</span><span class="num">'+money(t.tax)+'</span></div>'+
+      (t.isGST ? '<div class="cart-row"><span>Tax</span><span class="num">'+money(t.tax)+'</span></div>' : '')+
       '<div class="cart-row"><span>Additional</span><input type="number" min="0" value="'+t.charges+'" data-charges/></div>'+
       '<div class="cart-row grand"><span>Grand Total</span><span class="num">'+money(t.total)+'</span></div>';
+
 
     target.innerHTML =
       '<div class="cart-head"><h3>Current Bill</h3>'+custHtml+'</div>'+
@@ -1608,84 +1835,119 @@ ROUTES.pos = function(c){
 
   /* ---------------- Payment modal ---------------- */
   function openPayment(){
-    const cart = App.pos.cart;
-    const t = computeTotals();
-    const total = t.total;
+  const cart = App.pos.cart;
+  const subtotal = sum(cart, function(it){ return it.price*it.qty - (it.discount||0); });
+  const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
+  const charges = Math.max(0, +App.pos.additionalCharges||0);
+  const customer = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
+  const posState = customer && customer.state ? customer.state : null;
+  const gst = calculateBillGST(cart, {
+    cartDiscount: discount,
+    additionalCharges: charges,
+    placeOfSupply: posState
+  });
+  const tax = gst.totalGST;
+  const total = gst.grandTotal;
 
-    const body =
-      '<div style="text-align:center;padding:8px 0 16px"><div style="font-size:12px;color:var(--text-3)">Amount due</div><div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div></div>'+
-      '<div class="form-grid">'+
-        field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
-        field('Amount Received', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
-        field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
-        field('Notes', input('notes','','text','placeholder="Optional"'))+
-      '</div>'+
-      '<div style="margin-top:14px;padding:10px;background:var(--surface-2);border-radius:8px;font-size:12px;color:var(--text-2)">Change to return: <b class="num" id="chg">'+money(0)+'</b></div>';
+  const body =
+    '<div style="text-align:center;padding:8px 0 16px"><div style="font-size:12px;color:var(--text-3)">Amount due</div><div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div></div>'+
+    '<div class="form-grid">'+
+      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
+      field('Amount Received', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
+      field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
+      field('Notes', input('notes','','text','placeholder="Optional"'))+
+    '</div>'+
+    '<div style="margin-top:14px;padding:10px;background:var(--surface-2);border-radius:8px;font-size:12px;color:var(--text-2)">Change to return: <b class="num" id="chg">'+money(0)+'</b></div>';
 
-    openModal({
-      title:'Complete Payment', body:body, saveText:'Complete Sale',
-      onSave: function(data, form){
-        const amtPaid = +data.amountPaid||0;
-        const method = data.method;
-        if(amtPaid<=0){ toast('Enter amount received','error'); return false; }
-        if(method!=='Credit' && amtPaid < total-0.01){ toast('Amount received is less than total','error'); return false; }
-        if(method==='Credit' && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
+  openModal({
+    title:'Complete Payment', body:body, saveText:'Complete Sale',
+    onSave: function(data, form){
+      const amtPaid = +data.amountPaid||0;
+      const method = data.method;
+      if(amtPaid<=0){ toast('Enter amount received','error'); return false; }
+      if(method!=='Credit' && amtPaid < total-0.01){ toast('Amount received is less than total','error'); return false; }
+      if(method==='Credit' && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
 
-        const customer = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
-        const sale = {
-          customerId: App.pos.customerId||null,
-          customerName: customer?customer.name:'Walk-in',
-          items: cart.map(function(it){ return {productId:it.productId, name:it.name, qty:it.qty, price:it.price, cost:it.cost, tax:it.tax, discount:it.discount||0, lineTotal:(it.price*it.qty-(it.discount||0))}; }),
-          subtotal: t.subtotal, discount: t.discount, tax: t.tax, additionalCharges: t.charges, total: total,
-          payments: [{method:method, amount: method==='Credit'?0:Math.min(amtPaid,total), reference:data.reference||'', change:Math.max(0, amtPaid-total)}],
-          amountPaid: method==='Credit' ? 0 : Math.min(amtPaid,total),
-          balance: method==='Credit' ? total : Math.max(0, total-amtPaid),
-          notes: data.notes||''
-        };
+      const sale = {
+        customerId: App.pos.customerId||null,
+        customerName: customer?customer.name:'Walk-in',
+        items: gst.lines.map(function(l){
+          return {
+            productId: l.productId,
+            name: l.name,
+            hsn: l.hsn,
+            taxCategory: l.taxCategory,
+            taxRate: l.taxRate,
+            qty: l.qty,
+            price: l.price,
+            cost: (Store.find('products', l.productId) || {}).purchasePrice || 0,
+            discount: l.discount,
+            taxableValue: l.taxableValue,
+            cgst: l.cgst,
+            sgst: l.sgst,
+            igst: l.igst,
+            lineTotal: l.lineTotal
+          };
+        }),
+        subtotal: subtotal,
+        discount: discount,
+        tax: tax,
+        additionalCharges: charges,
+        total: total,
+        gstMode: gst.gstMode,
+        gstPriceMode: gst.priceMode,
+        placeOfSupply: gst.placeOfSupply,
+        totalTaxableValue: gst.totalTaxableValue,
+        totalCGST: gst.totalCGST,
+        totalSGST: gst.totalSGST,
+        totalIGST: gst.totalIGST,
+        totalGST: gst.totalGST,
+        rateBreakdown: gst.rateBreakdown,
+        payments: [{method:method, amount: method==='Credit'?0:Math.min(amtPaid,total), reference:data.reference||'', change:Math.max(0, amtPaid-total)}],
+        amountPaid: method==='Credit' ? 0 : Math.min(amtPaid,total),
+        balance: method==='Credit' ? total : Math.max(0, total-amtPaid),
+        notes: data.notes||''
+      };
 
-        const btn = form.querySelector('#modal-save');
-        btn.disabled = true; btn.textContent = 'Processing...';
+      const btn = form.querySelector('#modal-save');
+      btn.disabled = true; btn.textContent = 'Processing...';
 
-        API.saveSale(sale).then(function(res){
-          const s = res.sale;
-          Store.data.sales.unshift(s);
-          if (res.productStocks){
-            for (const pid in res.productStocks){
-              const p = Store.find('products', pid);
-              if (p) p.stock = res.productStocks[pid];
-            }
+      API.saveSale(sale).then(function(res){
+        const s = res.sale;
+        Store.data.sales.unshift(s);
+        if (res.productStocks){
+          for (const pid in res.productStocks){
+            const p = Store.find('products', pid);
+            if (p) p.stock = res.productStocks[pid];
           }
-          if (res.invoiceNext) Store.data.shop.invoiceNext = res.invoiceNext;
-          if (customer){
-            customer.totalPurchases = (customer.totalPurchases||0) + total;
-            customer.transactions = (customer.transactions||0) + 1;
-            customer.lastPurchaseAt = nowISO();
-            if (method==='Credit') customer.balance = (customer.balance||0) + total;
-          }
-          App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
-          renderCart(); renderGrid();
+        }
+        if (res.invoiceNext) Store.data.shop.invoiceNext = res.invoiceNext;
+        if (customer){
+          customer.totalPurchases = (customer.totalPurchases||0) + total;
+          customer.transactions = (customer.transactions||0) + 1;
+          customer.lastPurchaseAt = nowISO();
+          if (method==='Credit') customer.balance = (customer.balance||0) + total;
+        }
+        App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
+        renderCart(); renderGrid();
+        const custEl = document.getElementById('pos-cust'); if(custEl) custEl.value='';
+        closeModal();
+        toast('Sale completed: '+s.invoiceNo);
+        setTimeout(function(){ showInvoice(s); }, 120);
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = 'Complete Sale';
+        toast(e.message, 'error');
+      });
 
-          /* close drawer if it was open */
-          const dr = document.getElementById('pos-cart-drawer');
-          if (dr) dr.classList.remove('open');
-
-          closeModal();
-          toast('Sale completed: '+s.invoiceNo);
-          setTimeout(function(){ showInvoice(s); }, 120);
-        }).catch(function(e){
-          btn.disabled = false; btn.textContent = 'Complete Sale';
-          toast(e.message, 'error');
-        });
-
-        return false;
-      }
-    });
-    setTimeout(function(){
-      const inp = document.querySelector('input[name=amountPaid]');
-      const chg = document.getElementById('chg');
-      if(inp && chg) inp.oninput = function(){ const v=+inp.value||0; chg.textContent = money(Math.max(0,v-total)); };
-    },60);
-  }
+      return false;
+    }
+  });
+  setTimeout(function(){
+    const inp = document.querySelector('input[name=amountPaid]');
+    const chg = document.getElementById('chg');
+    if(inp && chg) inp.oninput = function(){ const v=+inp.value||0; chg.textContent = money(Math.max(0,v-total)); };
+  },60);
+}
 
   /* ---------------- First render ---------------- */
   renderGrid();
@@ -1711,25 +1973,82 @@ function showInvoice(sale){
     ? '<img src="'+shop.logo+'" style="width:56px;height:56px;object-fit:contain;border-radius:8px;margin-right:12px"/>'
     : '';
 
-  let itemsHtml = '';
-  sale.items.forEach(function(it){
-    itemsHtml += '<tr><td>'+esc(it.name)+'</td><td class="num">'+it.qty+'</td><td class="num">'+money(it.price)+'</td><td class="num">'+money(it.lineTotal||it.price*it.qty)+'</td></tr>';
+  const gstMode = sale.gstMode || 'none';
+  const isGST = gstMode === 'regular';
+  const isComposition = gstMode === 'composition';
+  const heading = isGST ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE');
+
+  const items = sale.items || [];
+
+  const itemsHtml = items.map(function(it){
+    const subParts = [];
+    if (isGST && it.hsn) subParts.push('HSN ' + esc(it.hsn));
+    if (isGST && (it.taxRate || 0) > 0) subParts.push('GST ' + it.taxRate + '%');
+    const subLine = subParts.length
+      ? '<br><small style="color:#666">' + subParts.join(' · ') + '</small>'
+      : '';
+    return '<tr>'+
+      '<td>'+esc(it.name)+subLine+'</td>'+
+      '<td class="num">'+it.qty+'</td>'+
+      '<td class="num">'+money(it.price)+'</td>'+
+      '<td class="num">'+money(it.lineTotal||it.price*it.qty)+'</td>'+
+    '</tr>';
+  }).join('');
+
+  const tableHead = '<thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>';
+
+  /* Safe GST totals with fallback from items */
+  const taxableVal = Number(sale.totalTaxableValue) || sum(items, function(it){ return Number(it.taxableValue) || (Number(it.price) * Number(it.qty)); });
+  let cgstVal = Number(sale.totalCGST) || sum(items, function(it){ return Number(it.cgst) || 0; });
+  let sgstVal = Number(sale.totalSGST) || sum(items, function(it){ return Number(it.sgst) || 0; });
+  let igstVal = Number(sale.totalIGST) || sum(items, function(it){ return Number(it.igst) || 0; });
+  let gstVal  = Number(sale.totalGST)  || (cgstVal + sgstVal + igstVal) || Number(sale.tax) || 0;
+
+  if (isGST && gstVal > 0 && cgstVal === 0 && sgstVal === 0 && igstVal === 0){
+    cgstVal = +(gstVal / 2).toFixed(2);
+    sgstVal = +(gstVal - cgstVal).toFixed(2);
+  }
+
+  /* Collect unique GST % rates for the label, e.g. "GST (5%)" */
+  const rates = [];
+  items.forEach(function(it){
+    const r = Number(it.taxRate || it.tax || 0);
+    if (r > 0 && rates.indexOf(r) === -1) rates.push(r);
   });
+  const gstLabel = rates.length ? 'GST (' + rates.map(function(r){ return r + '%'; }).join(', ') + ')' : 'GST';
+
+  const totalsHtml = isGST
+    ? '<div class="row"><span>Taxable Value</span><span>'+money(taxableVal)+'</span></div>'+
+      '<div class="row"><span>'+gstLabel+'</span><span>'+money(gstVal)+'</span></div>'+
+      '<div class="row"><span>CGST</span><span>'+money(cgstVal)+'</span></div>'+
+      '<div class="row"><span>SGST</span><span>'+money(sgstVal)+'</span></div>'+
+      '<div class="row"><span>IGST</span><span>'+money(igstVal)+'</span></div>'+
+      '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
+      '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>'
+    : '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal||0)+'</span></div>'+
+      '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
+      
+      '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
 
   const body = '<div class="invoice" id="invoice-print">'+
-    '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2><div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div><div>'+(shop.phone?'Phone: '+esc(shop.phone):'')+(shop.gstin?' · GSTIN: '+esc(shop.gstin):'')+'</div></div></div>'+
-    '<div style="text-align:right"><div style="font-size:14px;font-weight:700">INVOICE</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
-    '<div style="margin-bottom:12px"><b>Bill To:</b> '+esc(sale.customerName)+'</div>'+
-    '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>'+itemsHtml+'</tbody></table>'+
-    '<div class="totals">'+
-      '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal)+'</span></div>'+
-      (sale.discount?'<div class="row"><span>Discount</span><span>-'+money(sale.discount)+'</span></div>':'')+
-      (sale.tax?'<div class="row"><span>Tax</span><span>'+money(sale.tax)+'</span></div>':'')+
-      (sale.additionalCharges?'<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges)+'</span></div>':'')+
-      '<div class="row grand"><span>Total</span><span>'+money(sale.total)+'</span></div>'+
-      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid)+'</span></div>'+
-      (sale.balance?'<div class="row"><span>Balance Due</span><span>'+money(sale.balance)+'</span></div>':'')+
+    '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
+      '<div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div>'+
+      (isGST && shop.gstin ? '<div>GSTIN: '+esc(shop.gstin)+'</div>' : '')+
+      (shop.phone ? '<div>Phone: '+esc(shop.phone)+'</div>' : '')+
+    '</div></div>'+
+    '<div style="text-align:right"><div style="font-size:14px;font-weight:700">'+heading+'</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
+    '<div style="margin-bottom:12px"><b>Bill To:</b> '+esc(sale.customerName)+
+      (isGST && sale.placeOfSupply ? '<br><small style="color:#666">Place of Supply: '+esc(sale.placeOfSupply)+'</small>' : '')+
     '</div>'+
+    '<table>'+tableHead+'<tbody>'+itemsHtml+'</tbody></table>'+
+    '<div class="totals">'+totalsHtml+'</div>'+
+    (isComposition ? '<div style="margin-top:20px;font-size:10px;color:#666;text-align:center">Composition taxable person — not eligible to collect tax on supplies.</div>' : '')+
     '<div style="margin-top:24px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
   '</div>';
 
@@ -1744,12 +2063,14 @@ function showInvoice(sale){
         toast('Popup blocked — allow popups to print','warning');
         return;
       }
-      win.document.write('<!DOCTYPE html><html><head><title>'+esc(sale.invoiceNo)+'</title><style>body{font-family:system-ui,sans-serif;padding:20px;color:#111}.invoice{max-width:780px;margin:auto}.inv-head{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}th{background:#f3f4f6;font-size:11px;text-transform:uppercase}.num{text-align:right}.totals{width:280px;margin-left:auto;margin-top:14px;font-size:12px}.totals .row{display:flex;justify-content:space-between;padding:4px 0}.totals .row.grand{border-top:2px solid #111;margin-top:6px;padding-top:8px;font-weight:800;font-size:14px}</style></head><body>'+document.getElementById('invoice-print').outerHTML+'</body></html>');
+      win.document.write('<!DOCTYPE html><html><head><title>'+esc(sale.invoiceNo)+'</title><style>body{font-family:system-ui,sans-serif;padding:20px;color:#111}.invoice{max-width:780px;margin:auto}.inv-head{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}th{background:#f3f4f6;font-size:11px;text-transform:uppercase}.num{text-align:right}.totals{width:100%;max-width:280px;margin-left:auto;margin-top:14px;font-size:12px}.totals .row{display:flex;justify-content:space-between;padding:4px 0}.totals .row.grand{border-top:2px solid #111;margin-top:6px;padding-top:8px;font-weight:800;font-size:14px}</style></head><body>'+document.getElementById('invoice-print').outerHTML+'</body></html>');
       win.document.close();
       setTimeout(function(){ win.print(); },400);
     }
   });
 }
+
+
 
 
 
@@ -1774,7 +2095,13 @@ ROUTES.products = function(c){
   function renderBody(){
     const q = f.q, cat = f.cat;
     let list = D.products.slice().sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
-    if(q){ const ql=q.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(ql)>-1; }); }); }
+    
+    
+    
+if(q){ const ql=q.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(ql)>-1; }); }); }
+    
+    
+    
     if(cat) list = list.filter(function(p){ return p.categoryId===cat; });
     document.getElementById('p-results').textContent = list.length+' results';
     const tbody = document.getElementById('p-tbody');
@@ -1791,8 +2118,12 @@ ROUTES.products = function(c){
         ? '<div class="prod-thumb"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
         : '<div class="prod-thumb" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',16)+'</div>';
       html += '<tr><td><div class="prod-cell">'+thumb+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.brand||'')+'</small></div></div></td>'+
-        '<td><code style="font-size:11.5px">'+esc(p.sku||'—')+'</code></td>'+
-        '<td>'+esc(catName)+'</td>'+
+      
+      
+'<td><code style="font-size:11.5px">'+esc(p.sku||'—')+'</code>'+(p.hsn?'<br><small style="color:var(--text-3);font-size:10.5px">HSN '+esc(p.hsn)+'</small>':'')+'</td>'+
+'<td>'+esc(catName)+'</td>'+
+
+
         '<td class="num">'+(Number(p.stock)||0)+' '+esc(p.unit||'')+'</td>'+
         '<td class="num">'+money(p.purchasePrice||0)+'</td>'+
         '<td class="num">'+money(p.sellingPrice||0)+'</td>'+
@@ -1817,7 +2148,12 @@ ROUTES.products = function(c){
   document.getElementById('p-export').onclick = function(){
     let list = D.products.slice();
     if(f.q){ const ql=f.q.toLowerCase(); list = list.filter(function(p){ return (p.name||'').toLowerCase().indexOf(ql)>-1; }); }
-    exportCSV(list.map(function(p){ return {SKU:p.sku,Name:p.name,Stock:p.stock,Selling:p.sellingPrice,Purchase:p.purchasePrice}; }),'products.csv');
+    
+    
+    
+    exportCSV(list.map(function(p){ return {SKU:p.sku,Name:p.name,HSN:p.hsn||'',Stock:p.stock,Selling:p.sellingPrice,Purchase:p.purchasePrice}; }),'products.csv');
+    
+    
   };
   renderBody();
 };
@@ -1873,8 +2209,17 @@ function openProductModal(existing,onDone){
       '</div>'+
     '</div>'+
     field('Product Name', input('name',p.name||'','text','required'),{req:true,full:true})+
-    field('SKU', input('sku',p.sku||'','text'))+
-    field('Barcode', input('barcode',p.barcode||'','text'))+
+
+field('SKU', input('sku',p.sku||'','text'))+
+field('Barcode', input('barcode',p.barcode||'','text'))+
+field('HSN Code', input('hsn',p.hsn||'','text','placeholder="Optional — e.g. 1006" inputmode="numeric" pattern="[0-9]*"') ,{hint:'GST HSN code. Leave blank for non-GST shops.'})+
+field('Tax Category', selectEl('taxCategory',[
+  {value:'taxable',  label:'Taxable'},
+  {value:'exempt',   label:'Exempt'},
+  {value:'nil',      label:'Nil-rated'},
+  {value:'non-gst',  label:'Non-GST'}
+], p.taxCategory||'taxable'))+
+
     field('Category', '<select name="categoryId"><option value="">—</option>'+D.categories.map(function(c){ return '<option value="'+c.id+'"'+(p.categoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</select>')+
     field('Brand', input('brand',p.brand||'','text'))+
     field('Unit', selectEl('unit',[{value:'pcs',label:'pcs'},{value:'kg',label:'kg'},{value:'g',label:'g'},{value:'L',label:'L'},{value:'ml',label:'ml'},{value:'box',label:'box'},{value:'pack',label:'pack'}],p.unit||'pcs'))+
@@ -1894,10 +2239,16 @@ function openProductModal(existing,onDone){
       if(!data.name || !data.name.trim()){ toast('Name required','error'); return false; }
       if(!data.sellingPrice || +data.sellingPrice<=0){ toast('Selling price required','error'); return false; }
       const currentImg = document.getElementById('prod-img-preview').querySelector('img');
-      const rec = {
+            const rec = {
         name:data.name, sku:data.sku, barcode:data.barcode, categoryId:data.categoryId, brand:data.brand,
         unit:data.unit, description:data.description, supplierId:data.supplierId,
+
+        
         purchasePrice:+data.purchasePrice||0, sellingPrice:+data.sellingPrice||0, mrp:+data.mrp||0,
+hsn: (data.hsn||'').trim(),
+taxCategory: data.taxCategory || 'taxable',
+        
+        
         stock:+data.stock||0, minStock:+data.minStock||0, tax:+data.tax||0,
         imageUrl: currentImg ? currentImg.getAttribute('src') : null
       };
@@ -2007,7 +2358,12 @@ function sanitizeImport(item, type){
       name: String(item.name),
       sku: item.sku ? String(item.sku) : '',
       barcode: item.barcode ? String(item.barcode) : '',
+      
       brand: item.brand ? String(item.brand) : '',
+hsn: item.hsn ? String(item.hsn) : '',
+taxCategory: (item.taxCategory && ['taxable','exempt','nil','non-gst'].indexOf(item.taxCategory) > -1) ? item.taxCategory : 'taxable',
+      
+      
       unit: item.unit ? String(item.unit) : 'pcs',
       description: item.description ? String(item.description) : '',
       purchasePrice: Number(item.purchasePrice || item.purchase_price || 0),
@@ -3246,7 +3602,7 @@ function openTaskModal(){
    ============================================================ */
 ROUTES.calendar = function(c){
   const D = Store.data;
-  const cursor = App.page.calDate ? new Date(App.page.calDate) : new Date();
+  const cursor = App.page.calDate ? (parseLocalDate(App.page.calDate) || new Date()) : new Date();
   const year = cursor.getFullYear(), month = cursor.getMonth();
   const first = new Date(year, month, 1);
   const startDay = first.getDay();
@@ -3258,7 +3614,9 @@ ROUTES.calendar = function(c){
   let gridHtml = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){ return '<div class="cal-dow">'+d+'</div>'; }).join('');
   cells.forEach(function(cell){
     if(!cell.date){ gridHtml += '<div class="cal-day other"></div>'; return; }
-    const dstr = cell.date.toISOString().slice(0,10);
+    
+    const dstr = localDateKey(cell.date);
+    
     const evts = D.events.filter(function(e){ return e.date===dstr; });
     const isToday = dstr===todayISO();
     let evtsHtml = '';
@@ -3272,8 +3630,11 @@ ROUTES.calendar = function(c){
     '<button type="button" class="btn btn-primary" id="cal-add">'+icon('plus')+' Add Event</button></div></div>'+
     '<div style="margin-bottom:12px;font-size:15px;font-weight:700">'+cursor.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</div>'+
     '<div class="cal-grid">'+gridHtml+'</div>';
-  document.getElementById('cal-prev').onclick = function(){ cursor.setMonth(cursor.getMonth()-1); App.page.calDate = cursor.toISOString(); renderRoute(); };
-  document.getElementById('cal-next').onclick = function(){ cursor.setMonth(cursor.getMonth()+1); App.page.calDate = cursor.toISOString(); renderRoute(); };
+  
+  document.getElementById('cal-prev').onclick = function(){ App.page.calDate = localDateKey(new Date(cursor.getFullYear(), cursor.getMonth()-1, 1)); renderRoute(); };
+document.getElementById('cal-next').onclick = function(){ App.page.calDate = localDateKey(new Date(cursor.getFullYear(), cursor.getMonth()+1, 1)); renderRoute(); };
+  
+  
   document.getElementById('cal-today').onclick = function(){ App.page.calDate = null; renderRoute(); };
   document.getElementById('cal-add').onclick = function(){
     const body = '<div class="form-grid">'+
@@ -3614,8 +3975,30 @@ ROUTES.shop = function(c){
 ROUTES.settings = function(c){
   const st = Store.data.settings;
   c.innerHTML = '<div class="page-head"><div><h1>Settings</h1><p>Configure PADMA RMS</p></div></div>'+
-    '<div class="dash-grid">'+
-      '<div class="col-6"><div class="card"><div class="card-head"><h3>Appearance</h3></div><div class="card-body"><div class="setting-row"><div class="sr-label"><b>Dark Mode</b><small>Toggle between light and dark theme</small></div><div class="switch '+(st.theme==='dark'?'on':'')+'" id="set-theme"></div></div></div></div></div>'+
+
+'<div class="dash-grid">'+
+  /* ---- GST Section ---- */
+  '<div class="col-12"><div class="card"><div class="card-head"><h3>GST Configuration</h3><small>Applies to new bills only — historical invoices keep their original tax snapshot</small></div><div class="card-body">'+
+    '<div class="setting-row"><div class="sr-label"><b>GST Registration</b><small>Regular = Tax Invoice · Composition = Bill of Supply · Non-GST = Retail Invoice</small></div>'+
+      '<select id="set-gst-mode" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+        '<option value="regular"'+(st.gstMode==='regular'?' selected':'')+'>Regular GST</option>'+
+        '<option value="composition"'+(st.gstMode==='composition'?' selected':'')+'>Composition Scheme</option>'+
+        '<option value="none"'+(st.gstMode==='none'||!st.gstMode?' selected':'')+'>Non-GST</option>'+
+      '</select>'+
+    '</div>'+
+    '<div class="setting-row" id="set-gst-price-mode-row"><div class="sr-label"><b>Price Mode</b><small>Regular GST only — Inclusive = price already has GST · Exclusive = GST added on top</small></div>'+
+      '<select id="set-gst-price-mode" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+        '<option value="exclusive"'+(st.gstPriceMode==='exclusive'?' selected':'')+'>GST Exclusive</option>'+
+        '<option value="inclusive"'+(st.gstPriceMode==='inclusive'?' selected':'')+'>GST Inclusive</option>'+
+      '</select>'+
+    '</div>'+
+    '<div class="setting-row"><div class="sr-label"><b>Default Place of Supply State</b><small>For walk-in customers; overridden by customer state if set</small></div>'+
+      '<input type="text" id="set-gst-pos-state" value="'+esc(st.gstPlaceOfSupplyState||Store.data.shop.state||'')+'" style="width:180px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+    '</div>'+
+  '</div></div></div>'+
+  '<div class="col-6"><div class="card"><div class="card-head"><h3>Appearance</h3></div><div class="card-body"><div class="setting-row"><div class="sr-label"><b>Dark Mode</b><small>Toggle between light and dark theme</small></div><div class="switch '+(st.theme==='dark'?'on':'')+'" id="set-theme"></div></div></div></div></div>'+
+
+
       '<div class="col-6"><div class="card"><div class="card-head"><h3>POS</h3></div><div class="card-body"><div class="setting-row"><div class="sr-label"><b>Allow Negative Stock</b><small>Permit billing when stock is zero</small></div><div class="switch '+(st.allowNegativeStock?'on':'')+'" id="set-neg"></div></div></div></div></div>'+
       '<div class="col-6"><div class="card"><div class="card-head"><h3>Data</h3></div><div class="card-body">'+
         '<div class="setting-row"><div class="sr-label"><b>Export Backup</b><small>Download all data as JSON</small></div><button type="button" class="btn btn-ghost btn-sm" id="set-export">'+icon('download')+' Export</button></div>'+
@@ -3640,15 +4023,45 @@ ROUTES.settings = function(c){
       renderRoute();
     }).catch(function(e){ toast('Failed: '+e.message,'error'); });
   };
+  
+  document.getElementById('set-gst-mode').onchange = function(e){
+  const v = e.target.value;
+  API.updateSettings({}, { gstMode: v }).then(function(res){
+    if(res.settings) st.gstMode = res.settings.gstMode;
+    toast('GST mode: ' + v);
+    renderRoute();
+  }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+};
+document.getElementById('set-gst-price-mode').onchange = function(e){
+  const v = e.target.value;
+  API.updateSettings({}, { gstPriceMode: v }).then(function(res){
+    if(res.settings) st.gstPriceMode = res.settings.gstPriceMode;
+    toast('Price mode: ' + v);
+  }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+};
+document.getElementById('set-gst-pos-state').onchange = function(e){
+  const v = e.target.value.trim();
+  API.updateSettings({}, { gstPlaceOfSupplyState: v }).then(function(res){
+    if(res.settings) st.gstPlaceOfSupplyState = res.settings.gstPlaceOfSupplyState;
+    toast('Place of supply saved');
+  }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+};
+  
+  
   document.getElementById('set-export').onclick = function(){
     API.exportAll().then(function(data){
       downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}), 'padma-backup-'+todayISO()+'.json');
       toast('Backup exported');
     }).catch(function(e){ toast('Export failed: '+e.message,'error'); });
   };
-  document.getElementById('set-logout').onclick = function(){
+
+    document.getElementById('set-logout').onclick = function(){
     askConfirm('Logout from this device?', function(){ Auth.logout(); });
   };
+
+  /* ---- Hide Price Mode row when GST mode is not Regular ---- */
+  const pmRow = document.getElementById('set-gst-price-mode-row');
+  if (pmRow) pmRow.style.display = (st.gstMode === 'regular') ? '' : 'none';
 };
 
 /* ============================================================
