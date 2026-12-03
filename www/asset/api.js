@@ -1,9 +1,6 @@
 'use strict';
-const API_BASE = 'https://padma.cosmonika.com';
-const AUTH_URL = API_BASE + '/auth.php';
-
 const API = {
-  base: API_BASE + '/api.php',
+  base: 'api.php',
   token: null,
   loadToken(){ try{ this.token = localStorage.getItem('padma_token') || null; }catch(e){ this.token=null; } },
   saveToken(t){ this.token=t; try{ localStorage.setItem('padma_token', t); }catch(e){} },
@@ -30,15 +27,13 @@ const API = {
   },
 
   bootstrap(){ return this.call('bootstrap', {}); },
-  crud(entity, op, id, data){ return this.call('crud', {entity, op, id, data: data||{}}); },
   saveSale(sale){ return this.call('sale.create', {sale}); },
   cancelSale(id){ return this.call('sale.cancel', {id}); },
   savePurchase(purchase){ return this.call('purchase.create', {purchase}); },
+  crud(entity, op, id, data){ return this.call('crud', {entity, op, id, data: data||{}}); },
   purchasePayment(id, amount, method, reference){ return this.call('purchase.payment', {id, amount, method, reference}); },
   attendanceBulk(records){ return this.call('attendance.bulk', {records}); },
-
 payrollGenerate(month, year, recoverAdvances, rows){ return this.call('payroll.generate', {month, year, recoverAdvances: recoverAdvances||[], rows: rows||[]}); },
-
   payrollPay(id){ return this.call('payroll.pay', {id}); },
   updateSettings(shop, settings){ return this.call('settings.update', {shop: shop||{}, settings: settings||{}}); },
   upload(file, purpose){ const fd = new FormData(); fd.append('file', file); fd.append('purpose', purpose||'logo'); return this.call('upload', fd, {form:true}); },
@@ -66,7 +61,7 @@ const Auth = {
     if (!sid || !em || !pw){ err.textContent='Please fill all fields'; return; }
     btn.disabled = true; const orig = btn.textContent; btn.textContent = 'Signing in...';
     try {
-      const r = await fetch(AUTH_URL + '?action=login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid, email:em, password:pw}) });
+      const r = await fetch('auth.php?action=login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid, email:em, password:pw}) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.message || 'Login failed');
       API.saveToken(j.data.token);
@@ -80,13 +75,13 @@ const Auth = {
     const sid = prompt('Enter your Shop ID (e.g. PAD-100001):'); if (!sid) return;
     const em = prompt('Enter the registered email:'); if (!em) return;
     try {
-      const r = await fetch(AUTH_URL + '?action=forgot', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid.trim(), email:em.trim()}) });
+      const r = await fetch('auth.php?action=forgot', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid.trim(), email:em.trim()}) });
       const j = await r.json();
       alert(j.ok ? j.data.message : (j.message || 'Request failed'));
     } catch(e){ alert('Network error'); }
   },
   async logout(){
-    try { await fetch(AUTH_URL + '?action=logout', {method:'POST', headers:{'Authorization':'Bearer '+(API.token||'')}}); } catch(e){}
+    try { await fetch('auth.php?action=logout', {method:'POST', headers:{'Authorization':'Bearer '+(API.token||'')}}); } catch(e){}
     API.clearToken();
     if (window.__padma_sync_timer){ clearInterval(window.__padma_sync_timer); window.__padma_sync_timer = null; }
     this.showOverlay();
@@ -130,7 +125,7 @@ const Auth = {
       const err = document.getElementById('reg-err'); err.textContent='';
       if (!sid){ err.textContent='Enter your Shop ID'; return; }
       try {
-        const r = await fetch(AUTH_URL + '?action=check-shop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid})});
+        const r = await fetch('auth.php?action=check-shop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid})});
         const j = await r.json();
         if (!j.ok) throw new Error(j.message || 'Invalid Shop ID');
         if (j.data.has_password) { err.textContent = 'Password already set. Use login or Forgot password.'; return; }
@@ -148,7 +143,7 @@ const Auth = {
       if (p1.length < 8){ err.textContent='Password must be at least 8 characters'; return; }
       if (p1 !== p2){ err.textContent='Passwords do not match'; return; }
       try {
-        const r = await fetch(AUTH_URL + '?action=set-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid, password:p1, password2:p2})});
+        const r = await fetch('auth.php?action=set-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid, password:p1, password2:p2})});
         const j = await r.json();
         if (!j.ok) throw new Error(j.message || 'Failed');
         this.closeRegister();
