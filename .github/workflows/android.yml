@@ -79,7 +79,7 @@ jobs:
           config.setdefault("plugins", {})
 
           config["plugins"]["SplashScreen"] = {
-              "launchShowDuration": 5000,
+              "launchShowDuration": 3000,
               "launchAutoHide": True,
               "backgroundColor": "#ffffff",
               "showSpinner": False
