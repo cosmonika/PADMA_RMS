@@ -646,6 +646,14 @@ html, body, * {
 .inv-size-pills button.active{background:var(--primary);color:#fff}
 .btn-wa{background:#25D366;color:#fff;border:none}
 .btn-wa:hover{background:#1ebe5d;color:#fff}
+.btn-wa.is-disabled{background:var(--surface-3);color:var(--text-3);border:1px solid var(--border);cursor:not-allowed;opacity:.85}
+.btn-wa.is-disabled:hover{background:var(--surface-3);color:var(--text-3)}
+.wa-notice-bg{position:fixed;inset:0;background:rgba(15,20,30,.5);backdrop-filter:blur(2px);z-index:2200;display:flex;align-items:center;justify-content:center;padding:16px}
+.wa-notice-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);max-width:360px;width:100%;padding:22px 20px;text-align:center;animation:pop .16s ease}
+.wa-notice-icon{width:46px;height:46px;border-radius:12px;background:var(--warning-soft);color:var(--warning);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.wa-notice-box h4{font-size:16px;font-weight:700;margin-bottom:6px;color:var(--text)}
+.wa-notice-box p{font-size:13px;color:var(--text-2);line-height:1.55;margin-bottom:18px}
+
 .inv-wa-prompt{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
 .inv-wa-prompt.open{display:flex}
 .inv-wa-prompt input{flex:1;min-width:160px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;outline:none}
@@ -684,7 +692,7 @@ html, body, * {
 <div id="auth-overlay">
   <div class="auth-card">
     <div class="auth-brand">
-      <img src="padma.png" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <img src="padma.ico" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
       <div class="auth-brand-mark" style="display:none">P</div>
       <div class="auth-brand-text"><b>PADMA RMS</b><span>Retail Manager</span></div>
     </div>
@@ -740,7 +748,7 @@ html, body, * {
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <picture>
-        <source srcset="padma.png" type="image/png">
+        <source srcset="padma.ico" type="image/png">
         <img src="padma.ico" alt="P" id="brand-img" onerror="this.onerror=null;this.src='padma.png';this.onerror=function(){this.style.display='none';var m=document.getElementById('brand-mark');if(m)m.style.display='flex';}">
       </picture>
       <div class="brand-mark" id="brand-mark" style="display:none">P</div>
@@ -2150,117 +2158,14 @@ function formatWhatsAppPhone(raw){
   return digits.length >= 11 ? digits : '';
 }
 
-function isAndroidDevice(){
-  return /Android/i.test(navigator.userAgent || '');
-}
-
-function hasNativeAndroidPrint(){
-  return !!(window.PadmaNativePrint && typeof window.PadmaNativePrint.printEscPos === 'function');
-}
-
-function buildThermalReceiptText(sale, cols){
-  cols = cols || 32;
-  const shop = Store.data.shop || {};
-  const isGST = (sale.gstMode || 'none') === 'regular';
-  const sym = shop.currencySymbol || 'Rs.';
-  const sep = '-'.repeat(cols);
-
-  function fmtAmt(n){
-    return sym + Number(n || 0).toFixed(2);
-  }
-  function center(str){
-    str = String(str || '').trim();
-    if (str.length >= cols) return str.slice(0, cols);
-    const pad = Math.floor((cols - str.length) / 2);
-    return ' '.repeat(pad) + str;
-  }
-  function lr(left, right){
-    left = String(left || '');
-    right = String(right || '');
-    const space = cols - left.length - right.length;
-    if (space >= 1) return left + ' '.repeat(space) + right;
-    return left.slice(0, Math.max(1, cols - right.length - 1)) + ' ' + right;
-  }
-
-  const out = [];
-  out.push(center((shop.name || 'PADMA STORE').toUpperCase()));
-  if (shop.address) out.push(center(shop.address));
-  if (shop.city || shop.state) out.push(center([shop.city, shop.state].filter(Boolean).join(', ')));
-  if (shop.phone) out.push(center('Ph: ' + shop.phone));
-  if (isGST && shop.gstin) out.push(center('GSTIN: ' + shop.gstin));
-  out.push(sep);
-  out.push(center(isGST ? 'TAX INVOICE' : 'RETAIL INVOICE'));
-  out.push(lr('No: ' + (sale.invoiceNo || ''), fmtDate(sale.date)));
-  if (sale.customerName && sale.customerName !== 'Walk-in'){
-    out.push('To: ' + sale.customerName);
-  }
-  out.push(sep);
-  out.push(lr('Item  Qty x Rate', 'Amount'));
-  out.push(sep);
-
-  (sale.items || []).forEach(function(it){
-    const amt = fmtAmt(it.lineTotal || (it.price * it.qty));
-    out.push(String(it.name || '').slice(0, cols));
-    out.push(lr('  ' + it.qty + ' x ' + Number(it.price || 0).toFixed(2), amt));
-  });
-
-  out.push(sep);
-  if (isGST){
-    const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
-    const gstVal = Number(sale.totalGST || sale.tax || 0);
-    out.push(lr('Taxable Value', fmtAmt(taxableVal)));
-    if (gstVal > 0) out.push(lr('GST', fmtAmt(gstVal)));
-    if (Number(sale.totalCGST) > 0) out.push(lr('CGST', fmtAmt(sale.totalCGST)));
-    if (Number(sale.totalSGST) > 0) out.push(lr('SGST', fmtAmt(sale.totalSGST)));
-    if (Number(sale.totalIGST) > 0) out.push(lr('IGST', fmtAmt(sale.totalIGST)));
-  } else {
-    out.push(lr('Subtotal', fmtAmt(sale.subtotal || 0)));
-  }
-  if (Number(sale.discount) > 0) out.push(lr('Discount', '-' + fmtAmt(sale.discount)));
-  if (Number(sale.additionalCharges) > 0) out.push(lr('Additional', fmtAmt(sale.additionalCharges)));
-  out.push(sep);
-  out.push(lr('TOTAL', fmtAmt(sale.total || 0)));
-  out.push(sep);
-  out.push(lr('Paid', fmtAmt(sale.amountPaid || 0)));
-  if (Number(sale.balance) > 0) out.push(lr('Balance Due', fmtAmt(sale.balance)));
-  out.push(sep);
-  out.push(center(Store.data.settings.invoiceFooter || 'Thank you! Visit Again!'));
-  return out.join('\n');
-}
-
-function utf8ToBase64(str){
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-
-window.__padmaPrintDone = function(ok, message){
-  const btn = document.getElementById('modal-save');
-  if (btn){
-    btn.disabled = false;
-    btn.textContent = 'Print';
-  }
-  toast(message || (ok ? 'Printed' : 'Print failed'), ok ? 'success' : 'warning');
-};
-
 function launchWhatsAppShare(sale, rawPhone){
   const text = buildWhatsAppReceiptText(sale);
   const phone = formatWhatsAppPhone(rawPhone);
-  const encoded = encodeURIComponent(text);
-
-  if (isAndroidDevice()){
-    window.location.href = phone
-      ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
-      : 'whatsapp://send?text=' + encoded;
-    return;
-  }
-
-  const webUrl = phone
-    ? 'https://wa.me/' + phone + '?text=' + encoded
-    : 'https://wa.me/?text=' + encoded;
+  const url = phone
+    ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text)
+    : 'https://wa.me/?text=' + encodeURIComponent(text);
   const a = document.createElement('a');
-  a.href = webUrl;
+  a.href = url;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   document.body.appendChild(a);
@@ -2268,22 +2173,7 @@ function launchWhatsAppShare(sale, rawPhone){
   document.body.removeChild(a);
 }
 
-function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
-  /* Native Android APK Thermal Print (Direct Bluetooth SPP or USB Host — zero third-party app) */
-  if (hasNativeAndroidPrint() && (paperSize === '58mm' || paperSize === '80mm') && sale){
-    const cols = paperSize === '58mm' ? 32 : 48;
-    const b64 = utf8ToBase64(buildThermalReceiptText(sale, cols));
-    const mode = (printerCfg && printerCfg.mode) || 'bluetooth';
-    const targetId = (printerCfg && printerCfg.targetId) || '';
-    const saveBtn = document.getElementById('modal-save');
-    if (saveBtn){
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Printing...';
-    }
-    window.PadmaNativePrint.printEscPos(mode, targetId, b64);
-    return;
-  }
-
+function printInvoiceHtml(invoiceEl, paperSize){
   const pageCSS = paperSize === '80mm'
     ? '@page{size:80mm auto;margin:0}body{width:76mm;margin:0 auto;padding:3mm 2mm;font-family:"Courier New",Consolas,monospace;font-size:11.5px;color:#000}'
     : paperSize === '58mm'
@@ -2310,33 +2200,80 @@ function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
     '.invoice.thermal-80 .totals .row.grand,.invoice.thermal-58 .totals .row.grand{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;font-size:13px}' +
     '</style></head><body>' + invoiceEl.outerHTML + '</body></html>';
 
-  /* Native Android A4 PrintManager */
-  if (window.PadmaNativePrint && typeof window.PadmaNativePrint.printHtml === 'function'){
-    window.PadmaNativePrint.printHtml(docHtml, (sale && sale.invoiceNo) || 'PADMA Invoice');
-    return;
-  }
-
-  /* Desktop Browser / Windows App Print */
   const win = window.open('', '_blank');
   if (win){
     win.document.open();
     win.document.write(docHtml);
     win.document.close();
     setTimeout(function(){ win.focus(); win.print(); }, 350);
+    return;
+  }
+
+  /* Hidden iframe fallback for Android WebView / Mobile Apps where popups are blocked */
+  let frame = document.getElementById('padma-print-frame');
+  if (frame) frame.remove();
+  frame = document.createElement('iframe');
+  frame.id = 'padma-print-frame';
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(frame);
+  const fdoc = frame.contentWindow.document;
+  fdoc.open();
+  fdoc.write(docHtml);
+  fdoc.close();
+  setTimeout(function(){
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch(e){
+      toast('Print not supported in this viewer — open in browser', 'warning');
+    }
+  }, 350);
+}
+
+function isAndroidApp(){
+  if (typeof hasNativeAndroidPrint === 'function' && hasNativeAndroidPrint()) return true;
+  if (window.Capacitor && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android') return true;
+  return false;
+}
+
+function showWhatsAppAndroidOnlyPopup(){
+  const existing = document.getElementById('wa-android-only-popup');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'wa-android-only-popup';
+  overlay.className = 'wa-notice-bg';
+  overlay.innerHTML =
+    '<div class="wa-notice-box" role="alertdialog" aria-modal="true">' +
+      '<div class="wa-notice-icon">' + icon('info', 22) + '</div>' +
+      '<h4>Android App Only</h4>' +
+      '<p>WhatsApp bill sharing is only available in the Android app.</p>' +
+      '<button type="button" class="btn btn-primary" id="wa-notice-ok" style="width:100%">OK</button>' +
+    '</div>';
+
+  document.body.appendChild(overlay);
+
+  function closePopup(){
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+  }
+  overlay.onclick = function(e){
+    if (e.target === overlay) closePopup();
+  };
+  const okBtn = document.getElementById('wa-notice-ok');
+  if (okBtn){
+    okBtn.onclick = closePopup;
+    okBtn.focus();
   }
 }
 
+
+
 function showInvoice(sale){
   const shop = Store.data.shop;
-  let paperSize = hasNativeAndroidPrint() ? '58mm' : 'a4';
-  let printerMode = 'bluetooth';
-  let savedBtAddr = '';
+  let paperSize = 'a4';
   try {
-    const sSize = localStorage.getItem('padma_print_size');
-    if (sSize === '80mm' || sSize === '58mm' || sSize === 'a4') paperSize = sSize;
-    const sMode = localStorage.getItem('padma_printer_mode');
-    if (sMode === 'bluetooth' || sMode === 'usb') printerMode = sMode;
-    savedBtAddr = localStorage.getItem('padma_bt_printer') || '';
+    const savedSize = localStorage.getItem('padma_print_size');
+    if (savedSize === '80mm' || savedSize === '58mm' || savedSize === 'a4') paperSize = savedSize;
   } catch(e){}
 
   const customer = sale.customerId ? Store.find('customers', sale.customerId) : null;
@@ -2406,18 +2343,8 @@ function showInvoice(sale){
       '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
 
   const waSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
-  const sizeClass = paperSize === '80mm' ? ' thermal-80' : (paperSize === '58mm' ? ' thermal-58' : '');
 
-  const nativePrinterBar = hasNativeAndroidPrint()
-    ? '<div id="inv-native-printer" style="display:'+(paperSize==='a4'?'none':'flex')+';align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px">'+
-        '<div class="inv-size-pills" id="inv-pmode-pills">'+
-          '<button type="button" data-pmode="bluetooth" class="'+(printerMode==='bluetooth'?'active':'')+'">Bluetooth</button>'+
-          '<button type="button" data-pmode="usb" class="'+(printerMode==='usb'?'active':'')+'">USB</button>'+
-        '</div>'+
-        '<select id="inv-printer-select" style="flex:1;min-width:160px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:12.5px"></select>'+
-        '<button type="button" class="btn btn-sm btn-ghost" id="inv-printer-refresh" title="Refresh printers">'+icon('refresh',14)+'</button>'+
-      '</div>'
-    : '';
+  const sizeClass = paperSize === '80mm' ? ' thermal-80' : (paperSize === '58mm' ? ' thermal-58' : '');
 
   const body =
     '<div class="inv-toolbar">'+
@@ -2426,9 +2353,11 @@ function showInvoice(sale){
         '<button type="button" data-psize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
         '<button type="button" data-psize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
-      '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-btn">'+waSvg+' Share on WhatsApp</button>'+
+
+      '<button type="button" class="btn btn-sm btn-wa'+(isAndroidApp()?'':' is-disabled')+'" id="inv-wa-btn" aria-disabled="'+(!isAndroidApp())+'">'+waSvg+' Share on WhatsApp</button>'+
+
+
     '</div>'+
-    nativePrinterBar+
     '<div class="inv-wa-prompt" id="inv-wa-prompt">'+
       '<input type="tel" id="inv-wa-phone" placeholder="Customer WhatsApp # (10 digits)" inputmode="numeric" maxlength="15" value="'+esc(savedMobile)+'"/>'+
       '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-send">Send</button>'+
@@ -2457,9 +2386,7 @@ function showInvoice(sale){
     saveText:'Print',
     onSave:function(){
       const invEl = document.getElementById('invoice-print');
-      const sel = document.getElementById('inv-printer-select');
-      const targetId = sel ? sel.value : savedBtAddr;
-      if (invEl) printInvoiceHtml(invEl, paperSize, sale, { mode: printerMode, targetId: targetId });
+      if (invEl) printInvoiceHtml(invEl, paperSize);
       return false;
     }
   });
@@ -2467,81 +2394,6 @@ function showInvoice(sale){
   setTimeout(function(){
     const cancelBtn = document.getElementById('modal-cancel');
     if (cancelBtn) cancelBtn.textContent = 'Close';
-
-    function populateNativePrinters(){
-      if (!hasNativeAndroidPrint()) return;
-      const sel = document.getElementById('inv-printer-select');
-      if (!sel) return;
-      let info = { btPermission:true, btEnabled:true, bluetooth:[], usb:[] };
-      try { info = JSON.parse(window.PadmaNativePrint.getPrinters() || '{}'); } catch(e){}
-
-      if (printerMode === 'usb'){
-        const list = info.usb || [];
-        if (!list.length){
-          sel.innerHTML = '<option value="">No USB printer detected</option>';
-        } else {
-          sel.innerHTML = list.map(function(u){
-            return '<option value="'+esc(String(u.deviceId))+'">'+esc(u.name)+'</option>';
-          }).join('');
-        }
-      } else {
-        if (!info.btPermission){
-          sel.innerHTML = '<option value="__perm__">Tap Refresh to allow Bluetooth</option>';
-        } else if (!info.btEnabled){
-          sel.innerHTML = '<option value="">Bluetooth is OFF</option>';
-        } else {
-          const list = info.bluetooth || [];
-          if (!list.length){
-            sel.innerHTML = '<option value="">No paired Bluetooth printers</option>';
-          } else {
-            sel.innerHTML = list.map(function(b){
-              const selected = b.address === savedBtAddr ? ' selected' : '';
-              return '<option value="'+esc(b.address)+'"'+selected+'>'+esc(b.name)+'</option>';
-            }).join('');
-            if (!savedBtAddr && list[0]){
-              savedBtAddr = list[0].address;
-              try { localStorage.setItem('padma_bt_printer', savedBtAddr); } catch(e){}
-            }
-          }
-        }
-      }
-    }
-
-    populateNativePrinters();
-    window.addEventListener('padma-printers-updated', populateNativePrinters);
-
-    const sel = document.getElementById('inv-printer-select');
-    if (sel){
-      sel.onchange = function(){
-        if (sel.value === '__perm__' && window.PadmaNativePrint){
-          window.PadmaNativePrint.requestBluetoothPermission();
-          return;
-        }
-        if (printerMode === 'bluetooth' && sel.value){
-          savedBtAddr = sel.value;
-          try { localStorage.setItem('padma_bt_printer', savedBtAddr); } catch(e){}
-        }
-      };
-    }
-
-    const refBtn = document.getElementById('inv-printer-refresh');
-    if (refBtn){
-      refBtn.onclick = function(){
-        if (printerMode === 'bluetooth' && window.PadmaNativePrint){
-          window.PadmaNativePrint.requestBluetoothPermission();
-        }
-        populateNativePrinters();
-      };
-    }
-
-    $$('[data-pmode]').forEach(function(btn){
-      btn.onclick = function(){
-        printerMode = btn.dataset.pmode;
-        try { localStorage.setItem('padma_printer_mode', printerMode); } catch(e){}
-        $$('[data-pmode]').forEach(function(b){ b.classList.toggle('active', b.dataset.pmode === printerMode); });
-        populateNativePrinters();
-      };
-    });
 
     /* Paper size toggle (A4 / 80mm / 58mm) */
     $$('[data-psize]').forEach(function(btn){
@@ -2555,8 +2407,6 @@ function showInvoice(sale){
           if (paperSize === '80mm') invEl.classList.add('thermal-80');
           if (paperSize === '58mm') invEl.classList.add('thermal-58');
         }
-        const npBar = document.getElementById('inv-native-printer');
-        if (npBar) npBar.style.display = (paperSize === 'a4') ? 'none' : 'flex';
       };
     });
 
@@ -2569,6 +2419,10 @@ function showInvoice(sale){
 
     if (waBtn){
       waBtn.onclick = function(){
+        if (!isAndroidApp()){
+          showWhatsAppAndroidOnlyPopup();
+          return;
+        }
         if (savedMobile && formatWhatsAppPhone(savedMobile)){
           launchWhatsAppShare(sale, savedMobile);
         } else if (waPrompt){
@@ -2577,6 +2431,8 @@ function showInvoice(sale){
         }
       };
     }
+
+
     if (waSend){
       waSend.onclick = function(){
         const num = waPhoneIn ? waPhoneIn.value.trim() : '';
@@ -2595,7 +2451,6 @@ function showInvoice(sale){
     }
   }, 60);
 }
-
 
 
 
