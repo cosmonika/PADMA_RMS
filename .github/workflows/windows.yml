@@ -1,4 +1,3 @@
-
 name: Build PADMA RMS Windows EXE
 
 on:
@@ -102,9 +101,10 @@ jobs:
           const path = require("path");
 
           const preloadPath = path.join(__dirname, "preload.cjs");
+          let mainWin = null;
 
           function createWindow() {
-            const win = new BrowserWindow({
+            mainWin = new BrowserWindow({
               width: 1400,
               height: 900,
               autoHideMenuBar: true,
@@ -116,13 +116,18 @@ jobs:
               }
             });
 
-            win.webContents.setWindowOpenHandler(({ url }) => {
+            mainWin.on("closed", () => {
+              mainWin = null;
+            });
+
+            mainWin.webContents.setWindowOpenHandler(({ url }) => {
               if (url === "about:blank") {
                 return {
                   action: "allow",
                   overrideBrowserWindowOptions: {
-                    width: 900,
-                    height: 800,
+                    width: 800,
+                    height: 600,
+                    show: false,
                     autoHideMenuBar: true,
                     webPreferences: {
                       preload: preloadPath,
@@ -142,13 +147,14 @@ jobs:
               return { action: "deny" };
             });
 
-            win.loadFile(path.join(__dirname, "index.html"));
+            mainWin.loadFile(path.join(__dirname, "index.html"));
           }
 
-          // Print silently using the Windows default printer.
+          // Print silently using the Windows default printer and auto-close popup.
           ipcMain.handle("padma:silent-print", async (event) => {
             return new Promise((resolve) => {
               const contents = event.sender;
+              const printWin = BrowserWindow.fromWebContents(contents);
 
               if (contents.isDestroyed()) {
                 resolve({
@@ -161,9 +167,22 @@ jobs:
               contents.print(
                 {
                   silent: true,
-                  printBackground: true
+                  printBackground: true,
+                  margins: { marginType: "none" }
                 },
                 (success, failureReason) => {
+                  try {
+                    if (
+                      printWin &&
+                      !printWin.isDestroyed() &&
+                      printWin !== mainWin
+                    ) {
+                      printWin.close();
+                    }
+                  } catch (err) {
+                    console.error("Failed to close print window:", err);
+                  }
+
                   resolve({
                     success,
                     error: success ? null : failureReason
