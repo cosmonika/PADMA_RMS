@@ -685,6 +685,42 @@ html, body, * {
 }
 
 
+
+/* ============================================================
+   SKELETON LOADING SCREEN — Smooth Shimmer State
+   ============================================================ */
+@keyframes padmaShimmer{
+  0%{background-position:-400px 0}
+  100%{background-position:400px 0}
+}
+.sk{
+  background:linear-gradient(90deg,var(--surface-2) 25%,var(--surface-3) 50%,var(--surface-2) 75%);
+  background-size:800px 100%;
+  animation:padmaShimmer 1.35s ease-in-out infinite;
+  border-radius:8px;
+}
+.sk-nav-group{height:10px;width:72px;margin:16px 12px 8px;border-radius:4px}
+.sk-nav-item{height:34px;margin:4px 6px;border-radius:8px}
+.sk-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.sk-title{height:26px;width:180px}
+.sk-sub{height:13px;width:240px;margin-top:6px}
+.sk-btn{height:36px;width:116px;border-radius:9px}
+.sk-kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:20px}
+.sk-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.sk-kpi-ico{width:38px;height:38px;border-radius:10px;margin-bottom:12px}
+.sk-kpi-lbl{height:11px;width:84px;margin-bottom:8px}
+.sk-kpi-val{height:22px;width:120px;margin-bottom:6px}
+.sk-kpi-sub{height:10px;width:96px}
+.sk-charts{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.sk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;min-height:240px;display:flex;flex-direction:column;gap:12px}
+.sk-chart-area{flex:1;min-height:170px;border-radius:10px}
+@media (max-width:1024px){
+  .sk-charts{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .sk-kpi-grid{grid-template-columns:1fr 1fr}
+}
+
 </style>
 </head>
 <body>
@@ -754,7 +790,20 @@ html, body, * {
       <div class="brand-mark" id="brand-mark" style="display:none">P</div>
       <div class="brand-text"><b>PADMA RMS</b><span>Retail Manager</span></div>
     </div>
-    <nav class="nav" id="nav"></nav>
+    <nav class="nav" id="nav">
+      <div class="sk sk-nav-group"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-group"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-group"></div>
+      <div class="sk sk-nav-item"></div>
+      <div class="sk sk-nav-item"></div>
+    </nav>
     <div class="sidebar-foot" id="sidebar-foot">v1.3 · Cloud Edition</div>
   </aside>
   <div class="main">
@@ -781,7 +830,24 @@ html, body, * {
         </div>
       </div>
     </header>
-    <main class="content" id="page-content"></main>
+    <main class="content" id="page-content">
+      <div class="sk-head">
+        <div><div class="sk sk-title"></div><div class="sk sk-sub"></div></div>
+        <div style="display:flex;gap:8px"><div class="sk sk-btn"></div><div class="sk sk-btn"></div></div>
+      </div>
+      <div class="sk-kpi-grid">
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+        <div class="sk-kpi"><div class="sk sk-kpi-ico"></div><div class="sk sk-kpi-lbl"></div><div class="sk sk-kpi-val"></div><div class="sk sk-kpi-sub"></div></div>
+      </div>
+      <div class="sk-charts">
+        <div class="sk-card"><div class="sk sk-kpi-val"></div><div class="sk sk-chart-area"></div></div>
+        <div class="sk-card"><div class="sk sk-kpi-val"></div><div class="sk sk-chart-area"></div></div>
+      </div>
+    </main>
   </div>
 </div>
 <div id="modal-root"></div>
@@ -888,8 +954,140 @@ function moneyK(n){ const num=Number(n||0); const s=Store.data.shop.currencySymb
 }
 function sum(arr,fn){ let s=0; for(let i=0;i<arr.length;i++) s += Number(fn?fn(arr[i],i):arr[i])||0; return s; }
 function byDateDesc(a,b){ return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0); }
-function downloadBlob(blob,filename){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},1000); }
-function exportCSV(rows,filename){ if(!rows.length){ toast('No data','warning'); return; } const headers=Object.keys(rows[0]); const csv=[headers.join(',')].concat(rows.map(function(r){ return headers.map(function(h){ return '"'+String(r[h]==null?'':r[h]).replace(/"/g,'""')+'"'; }).join(','); })).join('\n'); downloadBlob(new Blob([csv],{type:'text/csv'}),filename); }
+window.__padmaFileSaved = function(ok, savedName, uriStr, mimeType){
+  if (!ok){
+    toast(savedName || 'Export failed', 'error');
+    return;
+  }
+  const label = savedName || 'File';
+  toast('Saved to Downloads: ' + label);
+  if (typeof window.PadmaNotify === 'function'){
+    window.PadmaNotify(
+      'Export Downloaded',
+      label + ' saved to Downloads. Tap View to open.',
+      { action: 'open_file', uri: uriStr || '', mimeType: mimeType || 'text/csv', filename: label }
+    );
+  }
+};
+
+function downloadBlob(blob, filename){
+  filename = filename || ('padma-export-' + todayISO() + '.dat');
+  const mime = blob.type || 'application/octet-stream';
+
+  /* Native Android APK: save directly to public Downloads via MediaStore */
+  if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
+    const reader = new FileReader();
+    reader.onload = function(){
+      const res = String(reader.result || '');
+      const comma = res.indexOf(',');
+      const b64 = comma > -1 ? res.slice(comma + 1) : res;
+      window.PadmaNativePrint.saveFile(b64, filename, mime);
+    };
+    reader.onerror = function(){
+      toast('Could not prepare file for export', 'error');
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
+
+  /* Desktop Browser / Windows Electron */
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  toast('Downloaded: ' + filename);
+}
+
+function csvCell(val){
+  const s = String(val == null ? '' : val).replace(/\r?\n/g, ' ').trim();
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+function exportCSV(rows, filename){
+  if (!rows || !rows.length){
+    toast('No data to export', 'warning');
+    return;
+  }
+  const headers = Object.keys(rows[0]);
+  const lines = [headers.map(csvCell).join(',')];
+  for (let i = 0; i < rows.length; i++){
+    const r = rows[i];
+    lines.push(headers.map(function(h){ return csvCell(r[h]); }).join(','));
+  }
+  /* UTF-8 BOM + CRLF ensures Excel, Google Sheets & WPS Office open cleanly */
+  const csvContent = '\uFEFF' + lines.join('\r\n') + '\r\n';
+  downloadBlob(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }), filename);
+}
+
+function downloadDailySalesReport(dateKey){
+  if (!dateKey){
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    dateKey = localDateKey(y);
+  }
+  const sales = (Store.data.sales || []).filter(function(s){
+    if (!s.date || s.status === 'cancelled') return false;
+    return localDateKey(new Date(s.date)) === dateKey;
+  });
+
+  const rows = sales.map(function(s){
+    const payMethods = (s.payments || []).map(function(p){ return p.method; }).filter(Boolean).join(' + ') || 'Cash';
+    const itemSummary = (s.items || []).map(function(it){ return it.name + ' x' + it.qty; }).join('; ');
+    return {
+      Date: dateKey,
+      Time: fmtDateTime(s.date),
+      InvoiceNo: s.invoiceNo || '',
+      Customer: s.customerName || 'Walk-in',
+      Items: itemSummary,
+      PaymentMethod: payMethods,
+      Subtotal: Number(s.subtotal || 0).toFixed(2),
+      Discount: Number(s.discount || 0).toFixed(2),
+      TaxGST: Number(s.totalGST || s.tax || 0).toFixed(2),
+      Total: Number(s.total || 0).toFixed(2),
+      Paid: Number(s.amountPaid || 0).toFixed(2),
+      BalanceDue: Number(s.balance || 0).toFixed(2)
+    };
+  });
+
+  if (!rows.length){
+    rows.push({
+      Date: dateKey,
+      Time: '-',
+      InvoiceNo: 'NO SALES',
+      Customer: '-',
+      Items: 'No completed sales recorded on ' + dateKey,
+      PaymentMethod: '-',
+      Subtotal: '0.00',
+      Discount: '0.00',
+      TaxGST: '0.00',
+      Total: '0.00',
+      Paid: '0.00',
+      BalanceDue: '0.00'
+    });
+  } else {
+    rows.push({
+      Date: dateKey,
+      Time: 'TOTAL',
+      InvoiceNo: sales.length + ' Invoices',
+      Customer: '',
+      Items: '',
+      PaymentMethod: '',
+      Subtotal: sum(sales, function(s){ return Number(s.subtotal || 0); }).toFixed(2),
+      Discount: sum(sales, function(s){ return Number(s.discount || 0); }).toFixed(2),
+      TaxGST: sum(sales, function(s){ return Number(s.totalGST || s.tax || 0); }).toFixed(2),
+      Total: sum(sales, function(s){ return Number(s.total || 0); }).toFixed(2),
+      Paid: sum(sales, function(s){ return Number(s.amountPaid || 0); }).toFixed(2),
+      BalanceDue: sum(sales, function(s){ return Number(s.balance || 0); }).toFixed(2)
+    });
+  }
+
+  exportCSV(rows, 'padma-daily-sales-' + dateKey + '.csv');
+}
+window.downloadDailySalesReport = downloadDailySalesReport;
 function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
 
 /* ------------------------------------------------------------
@@ -5203,8 +5401,9 @@ ROUTES.backup = function(c){
     '<div class="dash-grid">'+
       '<div class="col-6"><div class="card"><div class="card-head"><h3>Export Backup</h3></div><div class="card-body"><p style="font-size:13px;color:var(--text-2);line-height:1.7;margin-bottom:14px">Download a complete JSON backup containing all shop data, products, sales, customers, staff, and settings.</p><button type="button" class="btn btn-primary" id="bk-export">'+icon('download')+' Export Backup</button></div></div></div>'+
       '<div class="col-6"><div class="card"><div class="card-head"><h3>Quick CSV Exports</h3></div><div class="card-body" style="display:flex;flex-direction:column;gap:8px">'+
+        '<button type="button" class="btn btn-ghost" id="bk-csv-daily">'+icon('download')+' Yesterday\'s Daily Sales CSV</button>'+
         '<button type="button" class="btn btn-ghost" id="bk-csv-products">'+icon('download')+' Products CSV</button>'+
-        '<button type="button" class="btn btn-ghost" id="bk-csv-sales">'+icon('download')+' Sales CSV</button>'+
+        '<button type="button" class="btn btn-ghost" id="bk-csv-sales">'+icon('download')+' All Sales CSV</button>'+
         '<button type="button" class="btn btn-ghost" id="bk-csv-customers">'+icon('download')+' Customers CSV</button>'+
       '</div></div></div>'+
       '<div class="col-12"><div class="card"><div class="card-head"><h3>Data Statistics</h3></div><div class="card-body"><div class="grid-3">'+
@@ -5222,6 +5421,7 @@ ROUTES.backup = function(c){
       toast('Backup exported');
     }).catch(function(e){ toast('Export failed: '+e.message,'error'); });
   };
+  document.getElementById('bk-csv-daily').onclick = function(){ downloadDailySalesReport(); };
   document.getElementById('bk-csv-products').onclick = function(){
     exportCSV(Store.data.products.map(function(p){ return { Name:p.name, SKU:p.sku, Stock:p.stock, Sell:p.sellingPrice, Buy:p.purchasePrice }; }), 'products.csv');
   };
@@ -5481,6 +5681,7 @@ function syncNow(showToast){
       if (App.route !== 'pos') renderRoute();
       else if (document.getElementById('pos-grid')) renderRoute();
       updateAvatarDisplay();
+      window.dispatchEvent(new Event('padma-data-synced'));
       if (showToast) toast('Synced');
     } else {
       __lastSync = res.serverTime || nowISO();
@@ -5498,10 +5699,30 @@ function startSync(){
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) syncNow(false); });
 }
 
+function showBootErrorScreen(err){
+  const c = document.getElementById('page-content');
+  if (!c) return;
+  c.innerHTML =
+    '<div class="card" style="max-width:440px;margin:60px auto;padding:28px 24px;text-align:center">' +
+      '<div style="width:48px;height:48px;border-radius:12px;background:var(--danger-soft);color:var(--danger);display:flex;align-items:center;justify-content:center;margin:0 auto 14px">' + icon('alert', 24) + '</div>' +
+      '<h3 style="font-size:17px;font-weight:700;margin-bottom:6px">Unable to Load Shop Data</h3>' +
+      '<p style="color:var(--text-2);font-size:13px;line-height:1.6;margin-bottom:18px">' + esc((err && err.message) || 'Check your internet connection and try again.') + '</p>' +
+      '<div style="display:flex;gap:10px;justify-content:center">' +
+        '<button type="button" class="btn btn-primary" id="boot-retry-btn">' + icon('refresh', 15) + ' Retry</button>' +
+        '<button type="button" class="btn btn-ghost" id="boot-logout-btn">' + icon('logout', 15) + ' Sign Out</button>' +
+      '</div>' +
+    '</div>';
+  const rBtn = document.getElementById('boot-retry-btn');
+  const lBtn = document.getElementById('boot-logout-btn');
+  if (rBtn) rBtn.onclick = function(){ location.reload(); };
+  if (lBtn) lBtn.onclick = function(){ Auth.logout(); };
+}
+
 async function bootApp(){
   const boot = await API.bootstrap();
   Store.setFromBootstrap(boot);
   __lastSync = boot.serverTime || nowISO();
+  window.__padmaBootReady = true;
 
   let theme = (Store.data.settings && Store.data.settings.theme) || 'light';
   try { const saved = localStorage.getItem('padma_theme'); if(saved) theme = saved; } catch(e){}
@@ -5516,6 +5737,19 @@ async function bootApp(){
   refreshBranding();
   navigate('dashboard');
   startSync();
+  window.dispatchEvent(new Event('padma-boot-ready'));
+
+  if (window.__padmaPendingNotif){
+    const pending = window.__padmaPendingNotif;
+    window.__padmaPendingNotif = null;
+    if (pending.action === 'daily_report'){
+      navigate('analytics');
+      setTimeout(function(){ downloadDailySalesReport(pending.reportDate || ''); }, 250);
+    } else if (pending.route){
+      navigate(pending.route);
+    }
+  }
+
   if(typeof needsOnboarding === 'function' && needsOnboarding()){
     setTimeout(function(){ try { runOnboarding(); } catch(e){ console.error(e); } }, 400);
   }
@@ -5538,8 +5772,14 @@ function init(){
   }
   bootApp().catch(function(e){
     console.error('Boot failed:', e);
-    API.clearToken();
-    Auth.showOverlay();
+    const msg = String((e && e.message) || '');
+    if (msg.indexOf('401') > -1 || msg.indexOf('Session expired') > -1 || msg.indexOf('Unauthorized') > -1){
+      API.clearToken();
+      Auth.showOverlay();
+    } else {
+      Auth.hideOverlay();
+      showBootErrorScreen(e);
+    }
   });
 }
 
