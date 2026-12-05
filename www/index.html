@@ -721,6 +721,27 @@ html, body, * {
   .sk-kpi-grid{grid-template-columns:1fr 1fr}
 }
 
+
+/* ============================================================
+   OFFLINE / SYNC STATUS PILL IN TOPBAR
+   ============================================================ */
+.net-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);white-space:nowrap;cursor:pointer;transition:all .15s}
+.net-pill:hover{border-color:var(--border-2);background:var(--surface-3)}
+.net-pill .np-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.net-pill.online .np-dot{background:var(--success)}
+.net-pill.offline{background:var(--warning-soft);border-color:var(--warning);color:#a16207}
+[data-theme="dark"] .net-pill.offline{color:var(--warning)}
+.net-pill.offline .np-dot{background:var(--warning)}
+.net-pill.syncing{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-2)}
+[data-theme="dark"] .net-pill.syncing{color:var(--primary)}
+.net-pill.syncing .np-dot{background:var(--primary);animation:npPulse 1s infinite}
+@keyframes npPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+@media (max-width:600px){
+  .net-pill .np-text{display:none}
+  .net-pill.offline .np-text,.net-pill.syncing .np-text{display:inline}
+  .net-pill{padding:0 8px;height:28px;font-size:11px}
+}
+
 </style>
 </head>
 <body>
@@ -817,6 +838,7 @@ html, body, * {
         </div>
       </div>
       <div class="topbar-right">
+        <button type="button" class="net-pill online" id="net-status-pill" title="Connection & Sync Status"><span class="np-dot"></span><span class="np-text">Online</span></button>
         <button type="button" class="icon-btn" id="theme-toggle" title="Toggle theme"></button>
         <button type="button" class="icon-btn" id="sync-btn" title="Sync now"></button>
         <button type="button" class="icon-btn" id="notif-btn" title="Notifications"><span class="notif-dot"></span></button>
@@ -1139,7 +1161,7 @@ document.addEventListener('contextmenu', function(e){
 }, { passive: false });
 
 /* ============================================================
-   4. STORE — mirrors server, API-backed mutations
+   4. OFFLINE-FIRST STORAGE & AUTO-SYNC ENGINE
    ============================================================ */
 function DEFAULTS(){
   return {
@@ -1153,14 +1175,322 @@ function DEFAULTS(){
   };
 }
 
-/* Map any collection name to its canonical camelCase key */
 function normKey(c){
   if (!c) return c;
-  if (c === 'cash_txns')     return 'cashTxns';
+  if (c === 'cash_txns')       return 'cashTxns';
   if (c === 'stock_movements') return 'stockMovements';
-  if (c === 'held_bills')    return 'heldBills';
+  if (c === 'held_bills')      return 'heldBills';
   return c;
 }
+
+function isNetworkError(err){
+  if (!navigator.onLine) return true;
+  if (!err) return false;
+  const msg = String(err.message || err || '').toLowerCase();
+  return (
+    err.name === 'TypeError' ||
+    msg.indexOf('failed to fetch') > -1 ||
+    msg.indexOf('network') > -1 ||
+    msg.indexOf('offline') > -1 ||
+    msg.indexOf('load failed') > -1 ||
+    msg.indexOf('timeout') > -1 ||
+    msg.indexOf('aborted') > -1 ||
+    msg.indexOf('internet') > -1 ||
+    msg.indexOf('502') > -1 ||
+    msg.indexOf('503') > -1 ||
+    msg.indexOf('504') > -1
+  );
+}
+
+const OfflineDB = (function(){
+  const DB_NAME = 'padma_rms_offline_v1';
+  const STORE_NAME = 'kv';
+  let dbPromise = null;
+
+  function open(){
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve){
+      if (!window.indexedDB){ resolve(null); return; }
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function(ev){
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)){
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ resolve(null); };
+      } catch(e){ resolve(null); }
+    });
+    return dbPromise;
+  }
+
+  function get(key){
+    return open().then(function(db){
+      if (!db){
+        try {
+          const raw = localStorage.getItem('padma_idb_' + key);
+          return raw ? JSON.parse(raw) : null;
+        } catch(e){ return null; }
+      }
+      return new Promise(function(resolve){
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(key);
+          req.onsuccess = function(){ resolve(req.result || null); };
+          req.onerror = function(){ resolve(null); };
+        } catch(e){ resolve(null); }
+      });
+    });
+  }
+
+  function set(key, val){
+    try {
+      const serialized = JSON.stringify(val);
+      if (serialized.length < 2500000){
+        localStorage.setItem('padma_idb_' + key, serialized);
+      }
+    } catch(e){}
+    return open().then(function(db){
+      if (!db) return;
+      return new Promise(function(resolve){
+        try {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(val, key);
+          tx.oncomplete = function(){ resolve(); };
+          tx.onerror = function(){ resolve(); };
+        } catch(e){ resolve(); }
+      });
+    });
+  }
+
+  return { get: get, set: set };
+})();
+
+const OfflineSync = {
+  queue: [],
+  flushing: false,
+  lastOnlineState: navigator.onLine !== false,
+
+  scopeKey: function(){
+    const tok = (window.API && API.token) ? String(API.token).slice(0, 16) : 'default';
+    return tok;
+  },
+
+  queueStorageKey: function(){
+    return 'padma_sync_queue_' + this.scopeKey();
+  },
+
+  snapshotStorageKey: function(){
+    return 'padma_snapshot_' + this.scopeKey();
+  },
+
+  loadQueue: function(){
+    try {
+      const raw = localStorage.getItem(this.queueStorageKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      this.queue = Array.isArray(arr) ? arr : [];
+    } catch(e){
+      this.queue = [];
+    }
+    this.updateBadge();
+  },
+
+  saveQueue: function(){
+    try {
+      localStorage.setItem(this.queueStorageKey(), JSON.stringify(this.queue));
+    } catch(e){}
+    OfflineDB.set(this.queueStorageKey(), this.queue);
+    this.updateBadge();
+  },
+
+  saveSnapshot: function(){
+    if (!Store || !Store.data) return;
+    OfflineDB.set(this.snapshotStorageKey(), Store.data);
+  },
+
+  loadSnapshot: function(){
+    return OfflineDB.get(this.snapshotStorageKey());
+  },
+
+  enqueue: function(item){
+    item.qid = uid('q');
+    item.queuedAt = nowISO();
+
+    /* Smart queue compaction for CRUD operations on the same entity + id */
+    if (item.op === 'crud' && item.id){
+      if (item.crudOp === 'update'){
+        const createIdx = this.queue.findIndex(function(q){
+          return q.op === 'crud' && q.entity === item.entity && q.id === item.id && q.crudOp === 'create';
+        });
+        if (createIdx > -1){
+          this.queue[createIdx].data = Object.assign({}, this.queue[createIdx].data, item.data);
+          this.saveQueue();
+          this.saveSnapshot();
+          return;
+        }
+        const updIdx = this.queue.findIndex(function(q){
+          return q.op === 'crud' && q.entity === item.entity && q.id === item.id && q.crudOp === 'update';
+        });
+        if (updIdx > -1){
+          this.queue[updIdx].data = Object.assign({}, this.queue[updIdx].data, item.data);
+          this.saveQueue();
+          this.saveSnapshot();
+          return;
+        }
+      } else if (item.crudOp === 'delete'){
+        const createIdx = this.queue.findIndex(function(q){
+          return q.op === 'crud' && q.entity === item.entity && q.id === item.id && q.crudOp === 'create';
+        });
+        if (createIdx > -1){
+          this.queue.splice(createIdx, 1);
+          this.queue = this.queue.filter(function(q){
+            return !(q.op === 'crud' && q.entity === item.entity && q.id === item.id);
+          });
+          this.saveQueue();
+          this.saveSnapshot();
+          return;
+        }
+      }
+    }
+
+    this.queue.push(item);
+    this.saveQueue();
+    this.saveSnapshot();
+  },
+
+  updateBadge: function(){
+    const pill = document.getElementById('net-status-pill');
+    if (!pill) return;
+    const textEl = pill.querySelector('.np-text');
+    const online = navigator.onLine !== false;
+    const count = this.queue.length;
+
+    pill.classList.remove('online', 'offline', 'syncing');
+    if (this.flushing){
+      pill.classList.add('syncing');
+      if (textEl) textEl.textContent = 'Syncing' + (count ? ' (' + count + ')' : '...');
+      pill.title = 'Syncing offline changes to server...';
+    } else if (!online){
+      pill.classList.add('offline');
+      if (textEl) textEl.textContent = 'Offline' + (count ? ' · ' + count : '');
+      pill.title = 'Offline mode — changes are saved locally and will auto-sync when internet returns';
+    } else if (count > 0){
+      pill.classList.add('offline');
+      if (textEl) textEl.textContent = count + ' Pending';
+      pill.title = count + ' offline change(s) waiting to sync — tap to sync now';
+    } else {
+      pill.classList.add('online');
+      if (textEl) textEl.textContent = 'Online';
+      pill.title = 'Connected & synced with cloud database';
+    }
+  },
+
+  executeItem: function(item){
+    if (item.op === 'crud'){
+      return API.crud(item.entity, item.crudOp, item.id, item.data);
+    }
+    if (item.op === 'sale.create'){
+      return API.saveSale(item.sale);
+    }
+    if (item.op === 'sale.cancel'){
+      return API.cancelSale(item.id);
+    }
+    if (item.op === 'purchase.create'){
+      return API.savePurchase(item.purchase);
+    }
+    if (item.op === 'purchase.payment'){
+      return API.purchasePayment(item.id, item.amount, item.method, item.reference);
+    }
+    if (item.op === 'attendance.bulk'){
+      return API.attendanceBulk(item.records);
+    }
+    if (item.op === 'payroll.generate'){
+      return API.payrollGenerate(item.month, item.year, item.recoverAdvances, item.rows);
+    }
+    if (item.op === 'payroll.pay'){
+      return API.payrollPay(item.id);
+    }
+    if (item.op === 'settings.update'){
+      return API.updateSettings(item.shop || {}, item.settings || {});
+    }
+    return Promise.resolve();
+  },
+
+  flush: async function(showToast){
+    if (this.flushing) return 0;
+    if (!API.token) return 0;
+    if (navigator.onLine === false){
+      this.updateBadge();
+      return 0;
+    }
+    if (!this.queue.length){
+      this.updateBadge();
+      return 0;
+    }
+
+    this.flushing = true;
+    this.updateBadge();
+    let syncedCount = 0;
+
+    try {
+      while (this.queue.length > 0){
+        const next = this.queue[0];
+        try {
+          await this.executeItem(next);
+          this.queue.shift();
+          this.saveQueue();
+          syncedCount++;
+        } catch(err){
+          if (isNetworkError(err)){
+            /* Still offline or unreachable — pause flush and keep remaining items safe */
+            break;
+          }
+          /* Non-network server rejection (e.g. duplicate/already cancelled/deleted): drop stale item so queue never jams */
+          console.warn('Dropping non-retryable offline queue item:', next, err.message);
+          this.queue.shift();
+          this.saveQueue();
+        }
+      }
+    } finally {
+      this.flushing = false;
+      this.updateBadge();
+    }
+
+    if (syncedCount > 0){
+      try {
+        const boot = await API.bootstrap();
+        Store.setFromBootstrap(boot);
+        __lastSync = boot.serverTime || nowISO();
+        if (App.route !== 'pos') renderRoute();
+        else if (document.getElementById('pos-grid')) renderRoute();
+        updateAvatarDisplay();
+        window.dispatchEvent(new Event('padma-data-synced'));
+      } catch(e){}
+      toast('Synced ' + syncedCount + ' offline change' + (syncedCount === 1 ? '' : 's') + ' to database');
+    } else if (showToast && this.queue.length > 0){
+      toast('Still offline — ' + this.queue.length + ' change(s) queued', 'warning');
+    }
+
+    return syncedCount;
+  }
+};
+window.OfflineSync = OfflineSync;
+
+window.addEventListener('online', function(){
+  OfflineSync.updateBadge();
+  setTimeout(function(){
+    OfflineSync.flush(true).then(function(count){
+      if (!count) syncNow(false);
+    });
+  }, 600);
+});
+
+window.addEventListener('offline', function(){
+  OfflineSync.updateBadge();
+  toast('You are offline — changes will save locally and auto-sync later', 'warning');
+});
 
 const Store = {
   data: DEFAULTS(),
@@ -1184,9 +1514,12 @@ const Store = {
     });
     d.serverTime = boot.serverTime || nowISO();
     this.data = d;
+    OfflineSync.saveSnapshot();
   },
 
-  save: function(){ /* server is source of truth */ },
+  save: function(){
+    OfflineSync.saveSnapshot();
+  },
 
   add: function(collection, rec){
     const key = normKey(collection);
@@ -1194,17 +1527,30 @@ const Store = {
     if(!rec.id) rec.id = uid(collection.slice(0,4));
     if(!rec.createdAt) rec.createdAt = nowISO();
     this.data[key].unshift(rec);
+    OfflineSync.saveSnapshot();
+
+    if (navigator.onLine === false){
+      OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'create', id: rec.id, data: JSON.parse(JSON.stringify(rec)) });
+      return rec;
+    }
+
     API.crud(collection, 'create', rec.id, rec).then(function(res){
       if(res && res.record){
         const arr = Store.data[key];
         for(let i=0;i<arr.length;i++) if(arr[i].id===rec.id){ Object.assign(arr[i], res.record); break; }
+        OfflineSync.saveSnapshot();
       }
     }).catch(function(e){
+      if (isNetworkError(e)){
+        OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'create', id: rec.id, data: JSON.parse(JSON.stringify(rec)) });
+        return;
+      }
       console.error('add failed:', e);
       toast('Save failed: ' + e.message, 'error');
       const arr = Store.data[key];
       const idx = arr.findIndex(function(x){ return x.id === rec.id; });
       if(idx > -1) arr.splice(idx, 1);
+      OfflineSync.saveSnapshot();
       renderRoute();
     });
     return rec;
@@ -1219,16 +1565,29 @@ const Store = {
         const old = JSON.parse(JSON.stringify(arr[i]));
         for(const k in patch) arr[i][k] = patch[k];
         arr[i].updatedAt = nowISO();
+        OfflineSync.saveSnapshot();
+
+        if (navigator.onLine === false){
+          OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'update', id: id, data: JSON.parse(JSON.stringify(patch)) });
+          return arr[i];
+        }
+
         API.crud(collection, 'update', id, patch).then(function(res){
           if(res && res.record){
             const idx = arr.findIndex(function(x){ return x.id===id; });
             if(idx>-1) Object.assign(arr[idx], res.record);
+            OfflineSync.saveSnapshot();
           }
         }).catch(function(e){
+          if (isNetworkError(e)){
+            OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'update', id: id, data: JSON.parse(JSON.stringify(patch)) });
+            return;
+          }
           console.error('update failed:', e);
           toast('Update failed: ' + e.message, 'error');
           const idx = arr.findIndex(function(x){ return x.id===id; });
           if(idx>-1) Object.assign(arr[idx], old);
+          OfflineSync.saveSnapshot();
           renderRoute();
         });
         return arr[i];
@@ -1245,10 +1604,22 @@ const Store = {
       if(arr[i].id===id){
         const rec = arr[i];
         arr.splice(i,1);
+        OfflineSync.saveSnapshot();
+
+        if (navigator.onLine === false){
+          OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'delete', id: id, data: null });
+          return true;
+        }
+
         API.crud(collection, 'delete', id).catch(function(e){
+          if (isNetworkError(e)){
+            OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'delete', id: id, data: null });
+            return;
+          }
           console.error('delete failed:', e);
           toast('Delete failed: ' + e.message, 'error');
           arr.splice(i, 0, rec);
+          OfflineSync.saveSnapshot();
           renderRoute();
         });
         return true;
@@ -2249,32 +2620,87 @@ ROUTES.pos = function(c){
         notes: data.notes||''
       };
 
+      sale.id = uid('sale');
+      sale.date = nowISO();
+
+      function finalizeLocalSale(saleRecord, stocksMap, nextInv){
+        Store.data.sales.unshift(saleRecord);
+        if (stocksMap){
+          for (const pid in stocksMap){
+            const p = Store.find('products', pid);
+            if (p) p.stock = stocksMap[pid];
+          }
+        } else {
+          (saleRecord.items || []).forEach(function(it){
+            if (!it.productId) return;
+            const p = Store.find('products', it.productId);
+            if (p){
+              const prev = Number(p.stock) || 0;
+              const next = prev - (Number(it.qty) || 0);
+              p.stock = next;
+              Store.data.stockMovements.unshift({
+                id: uid('mov'), productId: p.id, productName: p.name, type: 'sale',
+                qty: -(Number(it.qty) || 0), prev: prev, next: next,
+                reference: saleRecord.invoiceNo, reason: 'Sale (Offline)', date: saleRecord.date
+              });
+            }
+          });
+        }
+        if (nextInv) Store.data.shop.invoiceNext = nextInv;
+        if (method === 'Cash' && saleRecord.amountPaid > 0){
+          Store.data.cashTxns.unshift({
+            id: uid('cash'), type: 'in',
+            amount: Math.min(Number(saleRecord.amountPaid) || 0, Number(saleRecord.total) || 0),
+            method: 'Cash', category: 'Sale', reference: saleRecord.invoiceNo,
+            description: 'Sale ' + saleRecord.invoiceNo, date: saleRecord.date
+          });
+        }
+        if (customer){
+          customer.totalPurchases = (customer.totalPurchases || 0) + total;
+          customer.transactions = (customer.transactions || 0) + 1;
+          customer.lastPurchaseAt = saleRecord.date;
+          if (method === 'Credit') customer.balance = (customer.balance || 0) + total;
+        }
+        OfflineSync.saveSnapshot();
+        App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
+        renderCart(); renderGrid();
+        const custEl = document.getElementById('pos-cust'); if (custEl) custEl.value = '';
+        closeModal();
+      }
+
+      function saveSaleOffline(){
+        const prefix = Store.data.shop.invoicePrefix || 'INV';
+        const invNum = Number(Store.data.shop.invoiceNext) || 1;
+        const offlineInvNo = prefix + '-OFF-' + String(invNum).padStart(5, '0');
+        const localSale = Object.assign({}, sale, {
+          invoiceNo: offlineInvNo,
+          status: 'completed',
+          offlinePending: true
+        });
+        finalizeLocalSale(localSale, null, invNum + 1);
+        OfflineSync.enqueue({ op: 'sale.create', sale: JSON.parse(JSON.stringify(localSale)) });
+        toast('Sale saved offline: ' + offlineInvNo + ' (will sync automatically)', 'warning');
+        setTimeout(function(){ showInvoice(localSale); }, 120);
+      }
+
+      if (navigator.onLine === false){
+        saveSaleOffline();
+        return false;
+      }
+
       const btn = form.querySelector('#modal-save');
       btn.disabled = true; btn.textContent = 'Processing...';
 
       API.saveSale(sale).then(function(res){
         const s = res.sale;
-        Store.data.sales.unshift(s);
-        if (res.productStocks){
-          for (const pid in res.productStocks){
-            const p = Store.find('products', pid);
-            if (p) p.stock = res.productStocks[pid];
-          }
-        }
-        if (res.invoiceNext) Store.data.shop.invoiceNext = res.invoiceNext;
-        if (customer){
-          customer.totalPurchases = (customer.totalPurchases||0) + total;
-          customer.transactions = (customer.transactions||0) + 1;
-          customer.lastPurchaseAt = nowISO();
-          if (method==='Credit') customer.balance = (customer.balance||0) + total;
-        }
-        App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
-        renderCart(); renderGrid();
-        const custEl = document.getElementById('pos-cust'); if(custEl) custEl.value='';
-        closeModal();
-        toast('Sale completed: '+s.invoiceNo);
+        finalizeLocalSale(s, res.productStocks || null, res.invoiceNext || null);
+        toast('Sale completed: ' + s.invoiceNo);
         setTimeout(function(){ showInvoice(s); }, 120);
       }).catch(function(e){
+        if (isNetworkError(e)){
+          saveSaleOffline();
+          return;
+        }
         btn.disabled = false; btn.textContent = 'Complete Sale';
         toast(e.message, 'error');
       });
@@ -3451,11 +3877,33 @@ ROUTES.sales = function(c){
     const s = Store.find('sales', b.dataset.cancel);
     if(!s) return;
     askConfirm('Cancel sale '+s.invoiceNo+'? Stock will be returned.', function(){
-      API.cancelSale(s.id).then(function(){
+      function applyLocalCancel(offline){
         s.status = 'cancelled';
-        (s.items||[]).forEach(function(it){ const p = Store.find('products',it.productId); if(p) p.stock = (Number(p.stock)||0)+it.qty; });
-        toast('Sale cancelled'); renderRoute();
-      }).catch(function(e){ toast('Cancel failed: '+e.message,'error'); });
+        (s.items||[]).forEach(function(it){
+          const p = Store.find('products',it.productId);
+          if(p) p.stock = (Number(p.stock)||0)+it.qty;
+        });
+        if (s.customerId){
+          const cu = Store.find('customers', s.customerId);
+          if (cu){
+            cu.totalPurchases = Math.max(0, (Number(cu.totalPurchases)||0) - (Number(s.total)||0));
+            cu.transactions = Math.max(0, (Number(cu.transactions)||0) - 1);
+            const wasCredit = (s.payments||[]).some(function(p){ return p.method === 'Credit'; });
+            if (wasCredit) cu.balance = Math.max(0, (Number(cu.balance)||0) - (Number(s.total)||0));
+          }
+        }
+        OfflineSync.saveSnapshot();
+        if (offline) OfflineSync.enqueue({ op: 'sale.cancel', id: s.id });
+        toast(offline ? 'Sale cancelled offline (queued to sync)' : 'Sale cancelled', offline ? 'warning' : 'success');
+        renderRoute();
+      }
+      if (navigator.onLine === false){ applyLocalCancel(true); return; }
+      API.cancelSale(s.id).then(function(){
+        applyLocalCancel(false);
+      }).catch(function(e){
+        if (isNetworkError(e)) applyLocalCancel(true);
+        else toast('Cancel failed: '+e.message,'error');
+      });
     });
   }; });
 };
@@ -3575,10 +4023,10 @@ function openPurchasePayment(purchase){
       if(amt <= 0){ toast('Enter amount greater than 0','error'); return false; }
       if(amt > pending + 0.01){ toast('Amount exceeds pending balance','error'); return false; }
 
-      API.purchasePayment(purchase.id, amt, data.method, data.reference||'').then(function(res){
-        purchase.amountPaid = res.amountPaid;
-        purchase.paid = res.amountPaid;
-        purchase.balance = res.balance;
+      function applyLocalPurPay(newPaid, newBal, offline){
+        purchase.amountPaid = newPaid;
+        purchase.paid = newPaid;
+        purchase.balance = newBal;
         if(!purchase.payments) purchase.payments = [];
         purchase.payments.unshift({date:nowISO(), amount:amt, method:data.method, reference:data.reference||''});
         if(supplier) supplier.balance = Math.max(0, (supplier.balance||0) - amt);
@@ -3589,9 +4037,23 @@ function openPurchasePayment(purchase){
             description: 'Payment for '+purchase.invoiceNo
           });
         }
-        toast('Payment recorded: '+money(amt));
+        OfflineSync.saveSnapshot();
+        if (offline) OfflineSync.enqueue({ op: 'purchase.payment', id: purchase.id, amount: amt, method: data.method, reference: data.reference || '' });
+        toast(offline ? 'Payment saved offline: '+money(amt) : 'Payment recorded: '+money(amt), offline ? 'warning' : 'success');
         setTimeout(function(){ showPurchaseDetail(purchase); }, 200);
-      }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+      }
+
+      const calcPaid = ((purchase.amountPaid!=null?purchase.amountPaid:purchase.paid)||0) + amt;
+      const calcBal = Math.max(0, (purchase.total||0) - calcPaid);
+
+      if (navigator.onLine === false){ applyLocalPurPay(calcPaid, calcBal, true); return false; }
+
+      API.purchasePayment(purchase.id, amt, data.method, data.reference||'').then(function(res){
+        applyLocalPurPay(res.amountPaid, res.balance, false);
+      }).catch(function(e){
+        if (isNetworkError(e)) applyLocalPurPay(calcPaid, calcBal, true);
+        else toast('Failed: '+e.message,'error');
+      });
 
       return false;
     }
@@ -3649,20 +4111,30 @@ function openPurchaseModal(){
       const pending = total - amountPaid;
 
       const purchase = {
+        id: uid('pur'),
+        date: data.date ? (data.date + 'T12:00:00') : nowISO(),
         invoiceNo: data.invoiceNo,
         supplierId: data.supplierId,
         supplierName: supplier ? supplier.businessName : '',
         items: items,
         total: total,
         amountPaid: amountPaid,
+        paid: amountPaid,
+        balance: pending,
         paymentMethod: data.paymentMethod,
-        status: 'received'
+        status: 'received',
+        payments: amountPaid > 0 ? [{ date: nowISO(), amount: amountPaid, method: data.paymentMethod, reference: 'Initial payment' }] : []
       };
 
-      API.savePurchase(purchase).then(function(res){
-        const p = res.purchase;
-        Store.data.purchases.unshift(p);
-        items.forEach(function(it){ const pr = Store.find('products', it.productId); if(pr) pr.stock = (Number(pr.stock)||0) + it.qty; });
+      function applyLocalPurchase(rec, offline){
+        Store.data.purchases.unshift(rec);
+        items.forEach(function(it){
+          const pr = Store.find('products', it.productId);
+          if(pr){
+            pr.stock = (Number(pr.stock)||0) + it.qty;
+            pr.purchasePrice = it.cost;
+          }
+        });
         if(pending > 0.01 && supplier) supplier.balance = (Number(supplier.balance)||0) + pending;
         if(data.paymentMethod === 'Cash' && amountPaid > 0){
           Store.data.cashTxns.unshift({
@@ -3670,10 +4142,21 @@ function openPurchaseModal(){
             category: 'Purchase', reference: data.invoiceNo, description: 'Purchase payment '+data.invoiceNo
           });
         }
-        toast('Purchase recorded'+(pending>0.01?' — '+money(pending)+' pending':''));
+        OfflineSync.saveSnapshot();
+        if (offline) OfflineSync.enqueue({ op: 'purchase.create', purchase: JSON.parse(JSON.stringify(purchase)) });
+        toast((offline ? 'Purchase saved offline' : 'Purchase recorded') + (pending>0.01?' — '+money(pending)+' pending':''), offline ? 'warning' : 'success');
         closeModal();
-        setTimeout(function(){ showPurchaseDetail(p); }, 200);
-      }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+        setTimeout(function(){ showPurchaseDetail(rec); }, 200);
+      }
+
+      if (navigator.onLine === false){ applyLocalPurchase(purchase, true); return false; }
+
+      API.savePurchase(purchase).then(function(res){
+        applyLocalPurchase(res.purchase, false);
+      }).catch(function(e){
+        if (isNetworkError(e)) applyLocalPurchase(purchase, true);
+        else toast('Failed: '+e.message,'error');
+      });
 
       return false;
     }
@@ -3790,13 +4273,22 @@ ROUTES.attendance = function(c){
   $$('[data-st]').forEach(function(b){ b.onclick = function(){
     const staffId = b.dataset.st, status = b.dataset.s;
     const record = { staffId: staffId, date: date, status: status, notes: '' };
-    API.attendanceBulk([record]).then(function(){
+    function applyLocalAtt(offline){
       let existing = null;
       for(let i=0;i<Store.data.attendance.length;i++) if(Store.data.attendance[i].date===date && Store.data.attendance[i].staffId===staffId){ existing = Store.data.attendance[i]; break; }
       if(existing) existing.status = status;
       else Store.data.attendance.unshift({id:uid('att'), date:date, staffId:staffId, status:status, markedAt:nowISO()});
+      OfflineSync.saveSnapshot();
+      if (offline) OfflineSync.enqueue({ op: 'attendance.bulk', records: [record] });
       renderRoute();
-    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+    }
+    if (navigator.onLine === false){ applyLocalAtt(true); return; }
+    API.attendanceBulk([record]).then(function(){
+      applyLocalAtt(false);
+    }).catch(function(e){
+      if (isNetworkError(e)) applyLocalAtt(true);
+      else toast('Failed: '+e.message,'error');
+    });
   }; });
 };
 
@@ -4122,7 +4614,7 @@ ROUTES.payroll = function(c){
       b.disabled = true;
       b.textContent = 'Settling…';
 
-      API.payrollPay(row.id).then(function(){
+      function applyLocalPayrollPay(offline){
         row.status = 'paid';
         row.paidAt = nowISO();
 
@@ -4152,9 +4644,18 @@ ROUTES.payroll = function(c){
           description: 'Salary ' + staffName + ' (' + periodStr + ')'
         });
 
-        toast('Salary settled: ' + money(amt));
+        OfflineSync.saveSnapshot();
+        if (offline) OfflineSync.enqueue({ op: 'payroll.pay', id: row.id });
+        toast((offline ? 'Salary settled offline: ' : 'Salary settled: ') + money(amt), offline ? 'warning' : 'success');
         renderRoute();
+      }
+
+      if (navigator.onLine === false){ applyLocalPayrollPay(true); return; }
+
+      API.payrollPay(row.id).then(function(){
+        applyLocalPayrollPay(false);
       }).catch(function(e){
+        if (isNetworkError(e)){ applyLocalPayrollPay(true); return; }
         b.disabled = false;
         b.textContent = oldText || 'Settle';
         toast('Failed: ' + e.message, 'error');
@@ -4310,6 +4811,33 @@ function showPayrollPreview(ref, calculations){
         });
       });
 
+      function applyLocalPayrollGen(){
+        rows.forEach(function(r){
+          Store.data.payroll.unshift(Object.assign({}, r, {
+            id: uid('pay'),
+            month: ref.monthOneBased,
+            year: ref.year,
+            status: 'pending',
+            createdAt: nowISO()
+          }));
+        });
+        recoverAdvances.forEach(function(ra){
+          const exp = Store.find('expenses', ra.expenseId);
+          if (exp){
+            exp.recoveredAmount = (Number(exp.recoveredAmount) || 0) + Number(ra.amount || 0);
+            if (exp.recoveredAmount >= (Number(exp.amount) || 0) - 0.01) exp.recovered = 1;
+          }
+        });
+        OfflineSync.saveSnapshot();
+        OfflineSync.enqueue({ op: 'payroll.generate', month: ref.monthOneBased, year: ref.year, recoverAdvances: recoverAdvances, rows: rows });
+        App.page.payPeriod = ref.periodStr;
+        toast('Payroll generated offline for ' + ref.periodStr, 'warning');
+        closeModal();
+        renderRoute();
+      }
+
+      if (navigator.onLine === false){ applyLocalPayrollGen(); return false; }
+
       API.payrollGenerate(ref.monthOneBased, ref.year, recoverAdvances, rows)
         .then(function(){ return API.bootstrap(); })
         .then(function(boot){
@@ -4318,7 +4846,10 @@ function showPayrollPreview(ref, calculations){
           toast('Payroll generated for ' + ref.periodStr);
           renderRoute();
         })
-        .catch(function(e){ toast('Failed: ' + e.message, 'error'); });
+        .catch(function(e){
+          if (isNetworkError(e)) applyLocalPayrollGen();
+          else toast('Failed: ' + e.message, 'error');
+        });
       return false;
     }
   });
@@ -5381,7 +5912,10 @@ document.getElementById('set-gst-pos-state').onchange = function(e){
     API.exportAll().then(function(data){
       downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}), 'padma-backup-'+todayISO()+'.json');
       toast('Backup exported');
-    }).catch(function(e){ toast('Export failed: '+e.message,'error'); });
+    }).catch(function(){
+      downloadBlob(new Blob([JSON.stringify(Store.data,null,2)],{type:'application/json'}), 'padma-offline-backup-'+todayISO()+'.json');
+      toast('Offline backup exported');
+    });
   };
 
     document.getElementById('set-logout').onclick = function(){
@@ -5419,7 +5953,10 @@ ROUTES.backup = function(c){
     API.exportAll().then(function(data){
       downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}), 'padma-backup-'+todayISO()+'.json');
       toast('Backup exported');
-    }).catch(function(e){ toast('Export failed: '+e.message,'error'); });
+    }).catch(function(){
+      downloadBlob(new Blob([JSON.stringify(Store.data,null,2)],{type:'application/json'}), 'padma-offline-backup-'+todayISO()+'.json');
+      toast('Offline backup exported');
+    });
   };
   document.getElementById('bk-csv-daily').onclick = function(){ downloadDailySalesReport(); };
   document.getElementById('bk-csv-products').onclick = function(){
@@ -5671,10 +6208,22 @@ function setupTopbar(){
    34. SYNC + BOOT
    ============================================================ */
 let __lastSync = null;
-function syncNow(showToast){
+async function syncNow(showToast){
   if (!API.token) return;
+  OfflineSync.updateBadge();
+
+  if (navigator.onLine === false){
+    if (showToast) toast('Offline — ' + OfflineSync.queue.length + ' change(s) queued locally', 'warning');
+    return;
+  }
+
+  /* 1. Flush any queued offline mutations to the database FIRST */
+  const pushed = await OfflineSync.flush(false);
+
+  /* 2. Pull any remote updates from the server */
   const since = __lastSync || Store.data.serverTime || null;
-  API.syncChanges(since).then(function(res){
+  try {
+    const res = await API.syncChanges(since);
     if (res.changed && res.bootstrap){
       Store.setFromBootstrap(res.bootstrap);
       __lastSync = res.serverTime || nowISO();
@@ -5682,21 +6231,27 @@ function syncNow(showToast){
       else if (document.getElementById('pos-grid')) renderRoute();
       updateAvatarDisplay();
       window.dispatchEvent(new Event('padma-data-synced'));
-      if (showToast) toast('Synced');
+      if (showToast && !pushed) toast('Synced');
     } else {
       __lastSync = res.serverTime || nowISO();
-      if (showToast) toast('Up to date','info');
+      if (showToast && !pushed) toast('Up to date', 'info');
     }
-  }).catch(function(e){
-    if (e.message.indexOf('Session expired') === -1 && showToast) toast('Sync failed: '+e.message, 'error');
-  });
+    OfflineSync.updateBadge();
+  } catch(e){
+    OfflineSync.updateBadge();
+    if (e.message && e.message.indexOf('Session expired') === -1 && showToast && !isNetworkError(e)){
+      toast('Sync failed: ' + e.message, 'error');
+    }
+  }
 }
 window.syncNow = syncNow;
 
 function startSync(){
   if (window.__padma_sync_timer) clearInterval(window.__padma_sync_timer);
-  window.__padma_sync_timer = setInterval(function(){ syncNow(false); }, 30000);
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) syncNow(false); });
+  window.__padma_sync_timer = setInterval(function(){ syncNow(false); }, 15000);
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) syncNow(false);
+  });
 }
 
 function showBootErrorScreen(err){
@@ -5706,7 +6261,7 @@ function showBootErrorScreen(err){
     '<div class="card" style="max-width:440px;margin:60px auto;padding:28px 24px;text-align:center">' +
       '<div style="width:48px;height:48px;border-radius:12px;background:var(--danger-soft);color:var(--danger);display:flex;align-items:center;justify-content:center;margin:0 auto 14px">' + icon('alert', 24) + '</div>' +
       '<h3 style="font-size:17px;font-weight:700;margin-bottom:6px">Unable to Load Shop Data</h3>' +
-      '<p style="color:var(--text-2);font-size:13px;line-height:1.6;margin-bottom:18px">' + esc((err && err.message) || 'Check your internet connection and try again.') + '</p>' +
+      '<p style="color:var(--text-2);font-size:13px;line-height:1.6;margin-bottom:18px">' + esc((err && err.message) || 'Connect to the internet once to download your shop data for offline use.') + '</p>' +
       '<div style="display:flex;gap:10px;justify-content:center">' +
         '<button type="button" class="btn btn-primary" id="boot-retry-btn">' + icon('refresh', 15) + ' Retry</button>' +
         '<button type="button" class="btn btn-ghost" id="boot-logout-btn">' + icon('logout', 15) + ' Sign Out</button>' +
@@ -5718,10 +6273,7 @@ function showBootErrorScreen(err){
   if (lBtn) lBtn.onclick = function(){ Auth.logout(); };
 }
 
-async function bootApp(){
-  const boot = await API.bootstrap();
-  Store.setFromBootstrap(boot);
-  __lastSync = boot.serverTime || nowISO();
+function finishAppStartup(isOfflineBoot){
   window.__padmaBootReady = true;
 
   let theme = (Store.data.settings && Store.data.settings.theme) || 'light';
@@ -5734,10 +6286,19 @@ async function bootApp(){
   if(tt) tt.innerHTML = theme==='dark'?icon('sun'):icon('moon');
   renderNav();
   setupTopbar();
+  const netPill = document.getElementById('net-status-pill');
+  if (netPill) netPill.onclick = function(){ syncNow(true); };
+  OfflineSync.updateBadge();
   refreshBranding();
   navigate('dashboard');
   startSync();
   window.dispatchEvent(new Event('padma-boot-ready'));
+
+  if (isOfflineBoot){
+    toast('Offline mode active — changes will auto-sync when internet returns', 'warning');
+  } else if (OfflineSync.queue.length > 0){
+    setTimeout(function(){ OfflineSync.flush(true); }, 500);
+  }
 
   if (window.__padmaPendingNotif){
     const pending = window.__padmaPendingNotif;
@@ -5750,8 +6311,48 @@ async function bootApp(){
     }
   }
 
-  if(typeof needsOnboarding === 'function' && needsOnboarding()){
+  if(!isOfflineBoot && typeof needsOnboarding === 'function' && needsOnboarding()){
     setTimeout(function(){ try { runOnboarding(); } catch(e){ console.error(e); } }, 400);
+  }
+}
+
+async function bootApp(){
+  OfflineSync.loadQueue();
+
+  /* Fast-path: if completely offline, boot straight from local IndexedDB snapshot */
+  if (navigator.onLine === false){
+    const cached = await OfflineSync.loadSnapshot();
+    if (cached && cached.shop){
+      Store.data = Object.assign(DEFAULTS(), cached);
+      __lastSync = Store.data.serverTime || null;
+      finishAppStartup(true);
+      return;
+    }
+  }
+
+  try {
+    /* If there are unsynced offline items from an earlier session, flush them BEFORE overwriting with bootstrap */
+    if (OfflineSync.queue.length > 0){
+      await OfflineSync.flush(false);
+    }
+    const boot = await API.bootstrap();
+    Store.setFromBootstrap(boot);
+    __lastSync = boot.serverTime || nowISO();
+    finishAppStartup(false);
+  } catch(e){
+    const msg = String((e && e.message) || '');
+    if (msg.indexOf('401') > -1 || msg.indexOf('Session expired') > -1 || msg.indexOf('Unauthorized') > -1){
+      throw e;
+    }
+    /* Network failed during startup — fall back to saved offline shop database */
+    const cached = await OfflineSync.loadSnapshot();
+    if (cached && cached.shop){
+      Store.data = Object.assign(DEFAULTS(), cached);
+      __lastSync = Store.data.serverTime || null;
+      finishAppStartup(true);
+      return;
+    }
+    throw e;
   }
 }
 window.bootApp = bootApp;
@@ -5762,6 +6363,7 @@ function init(){
   }
   Auth.init();
   API.loadToken();
+  OfflineSync.loadQueue();
   try {
     const saved = localStorage.getItem('padma_theme');
     if (saved) document.documentElement.dataset.theme = saved;
