@@ -1,23 +1,26 @@
 'use strict';
 
 /**
- * PADMA RMS — Local Notifications (no Firebase, no server push)
+ * PADMA RMS — Smart Local Notifications & Daily 9:00 AM Report
  *
- * - Requests Android notification permission once on first launch
- * - Exposes window.PadmaNotify(title, body, data) for the app to call
- * - Listens for app-visible events (via polling of Store.data) and fires
- *   notifications for:
- *     • New sales (from sync)
- *     • Low stock items
- *     • Overdue tasks
- *
- * Runs ONLY inside the Android app (Capacitor native).
- * Does nothing on the web version.
+ * - Requests Android 13+ notification permission once
+ * - Registers "View" and "Close" action buttons on EVERY notification
+ * - Seeds baseline on first launch so historical sales never spam
+ * - Deduplicates across sessions & devices (Windows <-> Android)
+ * - Notifies on:
+ *     • New Sales (single or batch summary)
+ *     • Low Stock & Out of Stock alerts (auto-resets on restock)
+ *     • Overdue & Due-Today Tasks (local timezone)
+ *     • Salary / Payroll Settlements & Generation
+ *     • New Expenses & Salary Advances
+ *     • New Purchases
+ *     • File Exports / Backups (tap View to open file)
+ *     • Daily 9:00 AM Yesterday's Sales Report (tap View to download CSV)
  */
 
 (function () {
   const isNative = window.Capacitor &&
-                   window.Capacitor.isNativePlatform &&
+                   typeof window.Capacitor.isNativePlatform === 'function' &&
                    window.Capacitor.isNativePlatform();
   if (!isNative) return;
 
@@ -25,6 +28,27 @@
   if (!LN) {
     console.warn('[notify] LocalNotifications plugin not available');
     return;
+  }
+
+  const CHANNEL_ID = 'padma_default';
+  const ACTION_TYPE_ID = 'PADMA_ACTIONS';
+  const DAILY_REPORT_ID = 9000900;
+  const SEED_FLAG = 'padma_notif_seeded_v2';
+
+  // ---- Local Date Helpers (never UTC) ----
+  function localDateStr(d) {
+    if (!(d instanceof Date)) d = new Date(d);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function yesterdayDateStr() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return localDateStr(d);
   }
 
   // ---- Permission ----
@@ -40,146 +64,417 @@
     }
   }
 
-  // ---- Track which events we've already notified ----
-  // Stored in localStorage so notifications don't repeat on every reload.
+  // ---- Action Buttons ("View" and "Close") ----
+  async function registerActions() {
+    try {
+      await LN.registerActionTypes({
+        types: [
+          {
+            id: ACTION_TYPE_ID,
+            actions: [
+              { id: 'view', title: 'View', foreground: true },
+              { id: 'close', title: 'Close', destructive: true }
+            ]
+          }
+        ]
+      });
+    } catch (e) {
+      console.warn('[notify] registerActionTypes failed:', e.message);
+    }
+  }
+
+  // ---- Persistent Seen Tracking (merges into existing map, never wipes) ----
   function seen(key) {
     try {
       const raw = localStorage.getItem('padma_seen_' + key);
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) { return {}; }
-  }
-  function markSeen(key, ids) {
-    const m = {};
-    ids.forEach(id => { m[id] = Date.now(); });
-    // Keep only last 500 seen ids per bucket
-    const arr = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 500);
-    const trimmed = Object.fromEntries(arr);
-    try { localStorage.setItem('padma_seen_' + key, JSON.stringify(trimmed)); } catch (e) {}
-  }
-  function isNew(key, id) {
-    const s = seen(key);
-    return !s[id];
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (e) {
+      return {};
+    }
   }
 
-  // Convert a string to a stable positive 31-bit integer (Android notification id)
+  function saveSeenMap(key, map) {
+    try {
+      const entries = Object.entries(map)
+        .sort(function (a, b) { return (b[1] || 0) - (a[1] || 0); })
+        .slice(0, 1500);
+      localStorage.setItem('padma_seen_' + key, JSON.stringify(Object.fromEntries(entries)));
+    } catch (e) {}
+  }
+
+  function markSeen(key, ids) {
+    if (!ids || !ids.length) return;
+    const m = seen(key);
+    const now = Date.now();
+    ids.forEach(function (id) {
+      if (id != null && id !== '') m[String(id)] = now;
+    });
+    saveSeenMap(key, m);
+  }
+
+  function unmarkSeen(key, ids) {
+    if (!ids || !ids.length) return;
+    const m = seen(key);
+    let changed = false;
+    ids.forEach(function (id) {
+      if (m[String(id)]) {
+        delete m[String(id)];
+        changed = true;
+      }
+    });
+    if (changed) saveSeenMap(key, m);
+  }
+
+  // Stable positive 31-bit integer ID for Android NotificationManager
   function hashId(str) {
     let h = 0;
-    for (let i = 0; i < str.length; i++) {
-      h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h = ((h << 5) - h + s.charCodeAt(i)) | 0;
     }
-    // Force into [1 .. 2^31-1] — Android rejects ids outside signed-int32
     return (h & 0x7fffffff) || 1;
   }
 
-  // Small util (mirrors the one in index.html, safe to duplicate here)
   function money(n) {
     const num = Number(n || 0);
     const sym = (window.Store && Store.data && Store.data.shop && Store.data.shop.currencySymbol) || '₹';
     return sym + num.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
   }
 
-  // ---- Notify one alert ----
-  async function notify(id, title, body, data) {
+  // ---- Fire a Single Notification with View & Close Buttons ----
+  async function notify(title, body, data, customId) {
+    // Support legacy 4-arg call signature: notify(id, title, body, data)
+    let id;
+    if (typeof title === 'number') {
+      id = title;
+      title = body;
+      body = data;
+      data = customId || {};
+    } else {
+      id = customId || hashId(title + '|' + body + '|' + Math.floor(Date.now() / 2000));
+    }
+
     try {
       await LN.schedule({
-        notifications: [{
-          id: id,
-          title: title,
-          body: body,
-          smallIcon: 'ic_stat_padma',
-          largeIcon: 'padma_notification',
-          iconColor: '#B8860B',
-          schedule: { at: new Date(Date.now() + 100) },
-          extra: data || {},
-          channelId: 'padma_default',
-        }],
+        notifications: [
+          {
+            id: id,
+            title: String(title || 'PADMA RMS'),
+            body: String(body || ''),
+            smallIcon: 'ic_stat_padma',
+            iconColor: '#6366f1',
+            actionTypeId: ACTION_TYPE_ID,
+            schedule: { at: new Date(Date.now() + 150) },
+            extra: data || {},
+            channelId: CHANNEL_ID
+          }
+        ]
       });
     } catch (e) {
       console.warn('[notify] schedule failed:', e.message);
     }
   }
 
-  // ---- Create Android channel (needed for Android 8+) ----
+  // ---- Android 8+ Notification Channel ----
   async function ensureChannel() {
     try {
       await LN.createChannel({
-        id: 'padma_default',
+        id: CHANNEL_ID,
         name: 'PADMA Alerts',
-        description: 'Sales, stock, and task notifications',
-        importance: 4,       // HIGH
-        visibility: 1,       // PUBLIC
+        description: 'Sales, stock, payroll, expenses, tasks & daily reports',
+        importance: 4,
+        visibility: 1,
         vibration: true,
         lights: true,
-        lightColor: '#6366f1',
+        lightColor: '#6366f1'
+      });
+    } catch (e) {}
+  }
+
+  // ---- Schedule Next-Day 9:00 AM Daily Sales Report ----
+  async function scheduleDaily9AMReport() {
+    try {
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1);
+      }
+
+      try {
+        await LN.cancel({ notifications: [{ id: DAILY_REPORT_ID }] });
+      } catch (e) {}
+
+      await LN.schedule({
+        notifications: [
+          {
+            id: DAILY_REPORT_ID,
+            title: 'Daily Sales Report Ready',
+            body: "Yesterday's sales & profit report is ready. Tap View to download CSV.",
+            smallIcon: 'ic_stat_padma',
+            iconColor: '#6366f1',
+            actionTypeId: ACTION_TYPE_ID,
+            schedule: {
+              at: target,
+              repeats: true,
+              every: 'day',
+              allowWhileIdle: true
+            },
+            extra: {
+              action: 'daily_report',
+              route: 'analytics'
+            },
+            channelId: CHANNEL_ID
+          }
+        ]
       });
     } catch (e) {
-      // Channel already exists or older Android — not fatal
+      console.warn('[notify] daily 9AM schedule failed:', e.message);
     }
   }
 
-  // ---- Scan for new alerts ----
-  function scanAndNotify() {
-    if (!window.Store || !Store.data) return;
+  // ---- Seed Baseline Once So Existing History Never Spams ----
+  function seedBaselineIfNeeded() {
+    if (!window.Store || !Store.data || !Store.data.serverTime) return false;
+    try {
+      if (localStorage.getItem(SEED_FLAG) === '1') return true;
+    } catch (e) {}
+
     const D = Store.data;
+    markSeen('sales', (D.sales || []).map(function (s) { return s.id; }));
+    markSeen('purchases', (D.purchases || []).map(function (p) { return p.id; }));
+    markSeen('expenses', (D.expenses || []).map(function (e) { return e.id; }));
 
-    // 1. New sales
-    const seenSales = seen('sales');
-    const newSales = (D.sales || []).filter(s => s.invoiceNo && !seenSales[s.id]);
-    newSales.slice(0, 3).forEach(s => {
-      notify(
-        hashId('sale_' + s.id),
-        'New Sale  ' + s.invoiceNo,
-        (s.customerName || 'Walk-in') + '  ' + money(s.total),
-        { route: 'sales', id: s.id }
-      );
-    });
-    if (newSales.length) markSeen('sales', newSales.map(s => s.id));
+    const paidPayroll = (D.payroll || []).filter(function (p) { return p.status === 'paid'; });
+    const genPayroll = (D.payroll || []).filter(function (p) { return p.status !== 'paid'; });
+    markSeen('payroll_paid', paidPayroll.map(function (p) { return p.id; }));
+    markSeen('payroll_gen', genPayroll.map(function (p) { return p.id; }));
 
-    // 2. Low stock
-    const seenLow = seen('lowstock');
-    const lowItems = (D.products || []).filter(p =>
-      p.status !== 'archived' &&
-      Number(p.stock || 0) <= Number(p.minStock || 0) &&
-      !seenLow[p.id]
-    );
-    lowItems.slice(0, 3).forEach(p => {
-      notify(
-        hashId('low_' + p.id),
-        'Low Stock',
-        p.name + '  ' + (p.stock || 0) + ' left',
-        { route: 'inventory', id: p.id }
-      );
+    const lowItems = (D.products || []).filter(function (p) {
+      return p.status !== 'archived' && Number(p.stock || 0) <= Number(p.minStock || 0);
     });
-    if (lowItems.length) markSeen('lowstock', lowItems.map(p => p.id));
+    markSeen('lowstock', lowItems.map(function (p) { return p.id; }));
 
-    // 3. Overdue tasks
-    const today = new Date().toISOString().slice(0, 10);
-    const seenTasks = seen('tasks');
-    const overdue = (D.tasks || []).filter(t =>
-      t.status !== 'Completed' &&
-      t.status !== 'Cancelled' &&
-      t.dueDate && t.dueDate < today &&
-      !seenTasks[t.id]
-    );
-    overdue.slice(0, 3).forEach(t => {
-      notify(
-        hashId('task_' + t.id),
-        'Task Overdue',
-        t.title,
-        { route: 'tasks', id: t.id }
-      );
+    const today = localDateStr(new Date());
+    const taskAlerts = (D.tasks || []).filter(function (t) {
+      return t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate && t.dueDate <= today;
     });
-    if (overdue.length) markSeen('tasks', overdue.map(t => t.id));
+    markSeen('tasks', taskAlerts.map(function (t) { return t.id + '_' + t.dueDate; }));
+
+    try {
+      localStorage.setItem(SEED_FLAG, '1');
+    } catch (e) {}
+    return true;
   }
 
-  // ---- Handle taps ----
-  LN.addListener('localNotificationActionPerformed', (ev) => {
-    const data = (ev.notification && ev.notification.extra) || {};
-    if (data.route && typeof window.navigate === 'function') {
-      window.navigate(data.route);
+  // ---- Scan for New Events (Only Unseen Items) ----
+  let scanning = false;
+  function scanAndNotify() {
+    if (scanning) return;
+    if (!window.Store || !Store.data || !Store.data.serverTime) return;
+    if (!seedBaselineIfNeeded()) return;
+
+    scanning = true;
+    try {
+      const D = Store.data;
+
+      // 1. New Sales (e.g. synced from Windows or another device)
+      const seenSales = seen('sales');
+      const newSales = (D.sales || []).filter(function (s) {
+        return s.id && s.invoiceNo && s.status !== 'cancelled' && !seenSales[String(s.id)];
+      });
+      if (newSales.length) {
+        markSeen('sales', newSales.map(function (s) { return s.id; }));
+        if (newSales.length <= 3) {
+          newSales.forEach(function (s) {
+            notify(
+              'New Sale · ' + s.invoiceNo,
+              (s.customerName || 'Walk-in') + ' · ' + money(s.total),
+              { route: 'sales', saleId: s.id },
+              hashId('sale_' + s.id)
+            );
+          });
+        } else {
+          const batchTotal = newSales.reduce(function (acc, s) { return acc + (Number(s.total) || 0); }, 0);
+          notify(
+            newSales.length + ' New Sales Synced',
+            'Total revenue: ' + money(batchTotal),
+            { route: 'sales' },
+            hashId('sales_batch_' + newSales[0].id)
+          );
+        }
+      }
+
+      // 2. Low Stock & Out of Stock (auto-clears if restocked)
+      const seenLow = seen('lowstock');
+      const restockedIds = [];
+      const newLow = [];
+      (D.products || []).forEach(function (p) {
+        if (!p.id || p.status === 'archived') return;
+        const stock = Number(p.stock || 0);
+        const min = Number(p.minStock || 0);
+        if (stock <= min) {
+          if (!seenLow[String(p.id)]) newLow.push(p);
+        } else if (seenLow[String(p.id)]) {
+          restockedIds.push(p.id);
+        }
+      });
+      if (restockedIds.length) unmarkSeen('lowstock', restockedIds);
+      if (newLow.length) {
+        markSeen('lowstock', newLow.map(function (p) { return p.id; }));
+        newLow.slice(0, 3).forEach(function (p) {
+          const stock = Number(p.stock || 0);
+          notify(
+            stock <= 0 ? 'Out of Stock Alert' : 'Low Stock Alert',
+            p.name + ' · ' + stock + ' ' + (p.unit || 'pcs') + ' left',
+            { route: 'inventory', id: p.id },
+            hashId('low_' + p.id)
+          );
+        });
+      }
+
+      // 3. Overdue & Due-Today Tasks (local date)
+      const today = localDateStr(new Date());
+      const seenTasks = seen('tasks');
+      const alertTasks = (D.tasks || []).filter(function (t) {
+        if (!t.id || t.status === 'Completed' || t.status === 'Cancelled' || !t.dueDate) return false;
+        const key = String(t.id) + '_' + t.dueDate;
+        return t.dueDate <= today && !seenTasks[key];
+      });
+      if (alertTasks.length) {
+        markSeen('tasks', alertTasks.map(function (t) { return String(t.id) + '_' + t.dueDate; }));
+        alertTasks.slice(0, 3).forEach(function (t) {
+          const isOverdue = t.dueDate < today;
+          notify(
+            isOverdue ? 'Task Overdue' : 'Task Due Today',
+            t.title + (t.priority ? ' · ' + t.priority : ''),
+            { route: 'tasks', id: t.id },
+            hashId('task_' + t.id + '_' + t.dueDate)
+          );
+        });
+      }
+
+      // 4. Salary / Payroll Settled & Generated
+      const seenPaid = seen('payroll_paid');
+      const newlyPaid = (D.payroll || []).filter(function (p) {
+        return p.id && p.status === 'paid' && !seenPaid[String(p.id)];
+      });
+      if (newlyPaid.length) {
+        markSeen('payroll_paid', newlyPaid.map(function (p) { return p.id; }));
+        newlyPaid.slice(0, 3).forEach(function (p) {
+          const staffObj = (D.staff || []).find(function (s) { return String(s.id) === String(p.staffId); });
+          const name = staffObj ? staffObj.name : (p.staffName || 'Employee');
+          const amt = Number(p.netPay || p.net || 0);
+          notify(
+            'Salary Settled · ' + name,
+            money(amt) + ' paid',
+            { route: 'payroll', id: p.id },
+            hashId('pay_paid_' + p.id)
+          );
+        });
+      }
+
+      const seenGen = seen('payroll_gen');
+      const newlyGen = (D.payroll || []).filter(function (p) {
+        return p.id && p.status !== 'paid' && !seenGen[String(p.id)];
+      });
+      if (newlyGen.length) {
+        markSeen('payroll_gen', newlyGen.map(function (p) { return p.id; }));
+        const totalNet = newlyGen.reduce(function (acc, p) { return acc + (Number(p.netPay || p.net || 0)); }, 0);
+        notify(
+          'Payroll Generated',
+          newlyGen.length + ' staff salary pending · ' + money(totalNet),
+          { route: 'payroll' },
+          hashId('pay_gen_' + newlyGen[0].id)
+        );
+      }
+
+      // 5. New Expenses & Salary Advances
+      const seenExp = seen('expenses');
+      const newExp = (D.expenses || []).filter(function (e) {
+        return e.id && e.category !== 'Salary' && !seenExp[String(e.id)];
+      });
+      if (newExp.length) {
+        markSeen('expenses', newExp.map(function (e) { return e.id; }));
+        newExp.slice(0, 3).forEach(function (e) {
+          notify(
+            'New Expense · ' + (e.category || 'General'),
+            (e.description || e.category || 'Expense') + ' · ' + money(e.amount),
+            { route: 'expenses', id: e.id },
+            hashId('exp_' + e.id)
+          );
+        });
+      }
+
+      // 6. New Purchases
+      const seenPur = seen('purchases');
+      const newPur = (D.purchases || []).filter(function (p) {
+        return p.id && !seenPur[String(p.id)];
+      });
+      if (newPur.length) {
+        markSeen('purchases', newPur.map(function (p) { return p.id; }));
+        newPur.slice(0, 3).forEach(function (p) {
+          notify(
+            'New Purchase · ' + (p.invoiceNo || ''),
+            (p.supplierName || 'Supplier') + ' · ' + money(p.total),
+            { route: 'purchases', id: p.id },
+            hashId('pur_' + p.id)
+          );
+        });
+      }
+    } finally {
+      scanning = false;
+    }
+  }
+
+  // ---- Handle "View" & "Close" Button Taps ----
+  LN.addListener('localNotificationActionPerformed', async function (ev) {
+    const actionId = ev.actionId || 'tap';
+    const notif = ev.notification || {};
+    const extra = notif.extra || {};
+
+    // Always dismiss the tapped notification cleanly
+    if (notif.id != null) {
+      try {
+        await LN.removeDeliveredNotifications({ notifications: [{ id: notif.id }] });
+      } catch (e) {}
+    }
+
+    // "Close" button: just dismiss, do nothing else
+    if (actionId === 'close') {
+      return;
+    }
+
+    // "View" button or notification body tap:
+    if (extra.action === 'open_file') {
+      if (extra.uri && window.PadmaNativePrint && typeof window.PadmaNativePrint.openSavedFile === 'function') {
+        window.PadmaNativePrint.openSavedFile(extra.uri, extra.mimeType || 'text/csv');
+      }
+      return;
+    }
+
+    if (extra.action === 'daily_report') {
+      const reportDate = extra.reportDate || yesterdayDateStr();
+      if (window.__padmaBootReady && typeof window.downloadDailySalesReport === 'function') {
+        if (typeof window.navigate === 'function') window.navigate('analytics');
+        setTimeout(function () {
+          window.downloadDailySalesReport(reportDate);
+        }, 200);
+      } else {
+        window.__padmaPendingNotif = { action: 'daily_report', reportDate: reportDate, route: 'analytics' };
+      }
+      return;
+    }
+
+    if (extra.route) {
+      if (window.__padmaBootReady && typeof window.navigate === 'function') {
+        window.navigate(extra.route);
+      } else {
+        window.__padmaPendingNotif = { route: extra.route, id: extra.id };
+      }
     }
   });
 
@@ -191,14 +486,18 @@
       return;
     }
     await ensureChannel();
+    await registerActions();
+    await scheduleDaily9AMReport();
 
-    // Expose a helper so other parts of the app can trigger notifications
     window.PadmaNotify = notify;
 
-    // First scan after the app loads data
-    setTimeout(scanAndNotify, 3000);
+    // Scan once app finishes initial bootstrap and after every 30s delta sync
+    window.addEventListener('padma-boot-ready', scanAndNotify);
+    window.addEventListener('padma-data-synced', scanAndNotify);
 
-    // Re-scan every 30 seconds (matches the app's sync loop)
+    if (window.__padmaBootReady) {
+      scanAndNotify();
+    }
     setInterval(scanAndNotify, 30000);
   }
 
