@@ -722,25 +722,6 @@ html, body, * {
 }
 
 
-/* ============================================================
-   OFFLINE / SYNC STATUS PILL IN TOPBAR
-   ============================================================ */
-.net-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);white-space:nowrap;cursor:pointer;transition:all .15s}
-.net-pill:hover{border-color:var(--border-2);background:var(--surface-3)}
-.net-pill .np-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-.net-pill.online .np-dot{background:var(--success)}
-.net-pill.offline{background:var(--warning-soft);border-color:var(--warning);color:#a16207}
-[data-theme="dark"] .net-pill.offline{color:var(--warning)}
-.net-pill.offline .np-dot{background:var(--warning)}
-.net-pill.syncing{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-2)}
-[data-theme="dark"] .net-pill.syncing{color:var(--primary)}
-.net-pill.syncing .np-dot{background:var(--primary);animation:npPulse 1s infinite}
-@keyframes npPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
-@media (max-width:600px){
-  .net-pill .np-text{display:none}
-  .net-pill.offline .np-text,.net-pill.syncing .np-text{display:inline}
-  .net-pill{padding:0 8px;height:28px;font-size:11px}
-}
 
 </style>
 </head>
@@ -838,10 +819,9 @@ html, body, * {
         </div>
       </div>
       <div class="topbar-right">
-        <button type="button" class="net-pill online" id="net-status-pill" title="Connection & Sync Status"><span class="np-dot"></span><span class="np-text">Online</span></button>
         <button type="button" class="icon-btn" id="theme-toggle" title="Toggle theme"></button>
-        <button type="button" class="icon-btn" id="sync-btn" title="Sync now"></button>
-        <button type="button" class="icon-btn" id="notif-btn" title="Notifications"><span class="notif-dot"></span></button>
+        <button type="button" class="icon-btn" id="cloud-sync-btn" title="Cloud Sync Status" style="color:#10b981"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud preview-icon"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/></svg></button>
+        <button type="button" class="icon-btn" id="notif-btn" title="Notifications"></button>
         <button type="button" class="icon-btn" id="quick-add-btn" title="Quick add"></button>
         <div class="avatar" id="avatar" title="Profile">
           <div class="dropdown-menu" id="avatar-menu">
@@ -1361,29 +1341,31 @@ const OfflineSync = {
   },
 
   updateBadge: function(){
-    const pill = document.getElementById('net-status-pill');
-    if (!pill) return;
-    const textEl = pill.querySelector('.np-text');
+    const btn = document.getElementById('cloud-sync-btn');
+    if (!btn) return;
     const online = navigator.onLine !== false;
     const count = this.queue.length;
 
-    pill.classList.remove('online', 'offline', 'syncing');
+    const cloudGreenSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud preview-icon"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/></svg>';
+    const cloudSyncYellowSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud-sync preview-icon"><path d="m17 18-1.535 1.605a5 5 0 0 1-8-1.5"/><path d="M17 22v-4h-4"/><path d="M20.996 15.251A4.5 4.5 0 0 0 17.495 8h-1.79a7 7 0 1 0-12.709 5.607"/><path d="M7 10v4h4"/><path d="m7 14 1.535-1.605a5 5 0 0 1 8 1.5"/></svg>';
+    const cloudOffRedSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud-off preview-icon"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/></svg>';
+
     if (this.flushing){
-      pill.classList.add('syncing');
-      if (textEl) textEl.textContent = 'Syncing' + (count ? ' (' + count + ')' : '...');
-      pill.title = 'Syncing offline changes to server...';
+      btn.innerHTML = cloudSyncYellowSvg;
+      btn.style.color = '#eab308';
+      btn.title = 'Syncing' + (count ? ' (' + count + ')' : '...');
     } else if (!online){
-      pill.classList.add('offline');
-      if (textEl) textEl.textContent = 'Offline' + (count ? ' · ' + count : '');
-      pill.title = 'Offline mode — changes are saved locally and will auto-sync when internet returns';
+      btn.innerHTML = cloudOffRedSvg;
+      btn.style.color = '#ef4444';
+      btn.title = 'Offline' + (count ? ' · ' + count + ' pending' : '');
     } else if (count > 0){
-      pill.classList.add('offline');
-      if (textEl) textEl.textContent = count + ' Pending';
-      pill.title = count + ' offline change(s) waiting to sync — tap to sync now';
+      btn.innerHTML = cloudSyncYellowSvg;
+      btn.style.color = '#eab308';
+      btn.title = count + ' pending to sync — tap to sync now';
     } else {
-      pill.classList.add('online');
-      if (textEl) textEl.textContent = 'Online';
-      pill.title = 'Connected & synced with cloud database';
+      btn.innerHTML = cloudGreenSvg;
+      btn.style.color = '#10b981';
+      btn.title = 'Online & synced';
     }
   },
 
@@ -6109,7 +6091,6 @@ function setupTopbar(){
   const hamburger = document.getElementById('hamburger');
   const avatar = document.getElementById('avatar');
   const searchInput = document.getElementById('global-search');
-  const syncBtn = document.getElementById('sync-btn');
 
   function updateThemeIcon(){ if(themeToggle) themeToggle.innerHTML = Store.data.settings.theme==='dark'?icon('sun'):icon('moon'); }
   updateThemeIcon();
@@ -6123,8 +6104,8 @@ function setupTopbar(){
     if(App.route==='settings') renderRoute();
   };
 
-  if(syncBtn) syncBtn.innerHTML = icon('refresh');
-  if(syncBtn) syncBtn.onclick = function(){ syncNow(true); };
+  const cloudBtn = document.getElementById('cloud-sync-btn');
+  if(cloudBtn) cloudBtn.onclick = function(){ syncNow(true); };
 
   if(notifBtn) notifBtn.innerHTML = icon('bell');
   if(notifBtn) notifBtn.onclick = function(){
@@ -6286,8 +6267,6 @@ function finishAppStartup(isOfflineBoot){
   if(tt) tt.innerHTML = theme==='dark'?icon('sun'):icon('moon');
   renderNav();
   setupTopbar();
-  const netPill = document.getElementById('net-status-pill');
-  if (netPill) netPill.onclick = function(){ syncNow(true); };
   OfflineSync.updateBadge();
   refreshBranding();
   navigate('dashboard');
