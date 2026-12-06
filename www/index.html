@@ -1248,10 +1248,41 @@ const OfflineDB = (function(){
   return { get: get, set: set };
 })();
 
+function checkDeviceOnline(){
+  if (window.PadmaNativePrint && typeof window.PadmaNativePrint.isOnline === 'function'){
+    try {
+      return !!window.PadmaNativePrint.isOnline();
+    } catch(e){}
+  }
+  return navigator.onLine !== false;
+}
+
 const OfflineSync = {
   queue: [],
   flushing: false,
-  lastOnlineState: navigator.onLine !== false,
+  serverReachable: true,
+
+  isOnline: function(){
+    return checkDeviceOnline() && this.serverReachable;
+  },
+
+  markOffline: function(){
+    const wasOnline = this.serverReachable;
+    this.serverReachable = false;
+    this.updateBadge();
+    if (wasOnline){
+      toast('You are offline — changes will save locally and auto-sync later', 'warning');
+    }
+  },
+
+  markOnline: function(){
+    const wasOffline = !this.serverReachable;
+    this.serverReachable = true;
+    this.updateBadge();
+    if (wasOffline && this.queue.length > 0){
+      setTimeout(function(){ OfflineSync.flush(true); }, 400);
+    }
+  },
 
   scopeKey: function(){
     const tok = (window.API && API.token) ? String(API.token).slice(0, 16) : 'default';
@@ -1343,7 +1374,9 @@ const OfflineSync = {
   updateBadge: function(){
     const btn = document.getElementById('cloud-sync-btn');
     if (!btn) return;
-    const online = navigator.onLine !== false;
+    const hwOnline = checkDeviceOnline();
+    if (!hwOnline) this.serverReachable = false;
+    const online = hwOnline && this.serverReachable;
     const count = this.queue.length;
 
     const cloudGreenSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cloud preview-icon"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/></svg>';
@@ -1370,40 +1403,23 @@ const OfflineSync = {
   },
 
   executeItem: function(item){
-    if (item.op === 'crud'){
-      return API.crud(item.entity, item.crudOp, item.id, item.data);
-    }
-    if (item.op === 'sale.create'){
-      return API.saveSale(item.sale);
-    }
-    if (item.op === 'sale.cancel'){
-      return API.cancelSale(item.id);
-    }
-    if (item.op === 'purchase.create'){
-      return API.savePurchase(item.purchase);
-    }
-    if (item.op === 'purchase.payment'){
-      return API.purchasePayment(item.id, item.amount, item.method, item.reference);
-    }
-    if (item.op === 'attendance.bulk'){
-      return API.attendanceBulk(item.records);
-    }
-    if (item.op === 'payroll.generate'){
-      return API.payrollGenerate(item.month, item.year, item.recoverAdvances, item.rows);
-    }
-    if (item.op === 'payroll.pay'){
-      return API.payrollPay(item.id);
-    }
-    if (item.op === 'settings.update'){
-      return API.updateSettings(item.shop || {}, item.settings || {});
-    }
+    if (item.op === 'crud')             return API.crud(item.entity, item.crudOp, item.id, item.data);
+    if (item.op === 'sale.create')      return API.saveSale(item.sale);
+    if (item.op === 'sale.cancel')      return API.cancelSale(item.id);
+    if (item.op === 'purchase.create')  return API.savePurchase(item.purchase);
+    if (item.op === 'purchase.payment') return API.purchasePayment(item.id, item.amount, item.method, item.reference);
+    if (item.op === 'attendance.bulk')  return API.attendanceBulk(item.records);
+    if (item.op === 'payroll.generate') return API.payrollGenerate(item.month, item.year, item.recoverAdvances, item.rows);
+    if (item.op === 'payroll.pay')      return API.payrollPay(item.id);
+    if (item.op === 'settings.update')  return API.updateSettings(item.shop || {}, item.settings || {});
     return Promise.resolve();
   },
 
   flush: async function(showToast){
     if (this.flushing) return 0;
     if (!API.token) return 0;
-    if (navigator.onLine === false){
+    if (!checkDeviceOnline()){
+      this.serverReachable = false;
       this.updateBadge();
       return 0;
     }
@@ -1421,15 +1437,15 @@ const OfflineSync = {
         const next = this.queue[0];
         try {
           await this.executeItem(next);
+          this.serverReachable = true;
           this.queue.shift();
           this.saveQueue();
           syncedCount++;
         } catch(err){
           if (isNetworkError(err)){
-            /* Still offline or unreachable — pause flush and keep remaining items safe */
+            this.serverReachable = false;
             break;
           }
-          /* Non-network server rejection (e.g. duplicate/already cancelled/deleted): drop stale item so queue never jams */
           console.warn('Dropping non-retryable offline queue item:', next, err.message);
           this.queue.shift();
           this.saveQueue();
@@ -1460,19 +1476,23 @@ const OfflineSync = {
 };
 window.OfflineSync = OfflineSync;
 
-window.addEventListener('online', function(){
-  OfflineSync.updateBadge();
-  setTimeout(function(){
-    OfflineSync.flush(true).then(function(count){
-      if (!count) syncNow(false);
-    });
-  }, 600);
-});
+function handleConnectivityChange(){
+  if (checkDeviceOnline()){
+    OfflineSync.serverReachable = true;
+    OfflineSync.updateBadge();
+    setTimeout(function(){
+      OfflineSync.flush(true).then(function(count){
+        if (!count) syncNow(false);
+      });
+    }, 500);
+  } else {
+    OfflineSync.markOffline();
+  }
+}
 
-window.addEventListener('offline', function(){
-  OfflineSync.updateBadge();
-  toast('You are offline — changes will save locally and auto-sync later', 'warning');
-});
+window.addEventListener('online', handleConnectivityChange);
+window.addEventListener('offline', handleConnectivityChange);
+window.addEventListener('padma-net-changed', handleConnectivityChange);
 
 const Store = {
   data: DEFAULTS(),
@@ -1511,7 +1531,7 @@ const Store = {
     this.data[key].unshift(rec);
     OfflineSync.saveSnapshot();
 
-    if (navigator.onLine === false){
+    if (!checkDeviceOnline()){
       OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'create', id: rec.id, data: JSON.parse(JSON.stringify(rec)) });
       return rec;
     }
@@ -1524,6 +1544,7 @@ const Store = {
       }
     }).catch(function(e){
       if (isNetworkError(e)){
+        OfflineSync.markOffline();
         OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'create', id: rec.id, data: JSON.parse(JSON.stringify(rec)) });
         return;
       }
@@ -1549,7 +1570,7 @@ const Store = {
         arr[i].updatedAt = nowISO();
         OfflineSync.saveSnapshot();
 
-        if (navigator.onLine === false){
+        if (!checkDeviceOnline()){
           OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'update', id: id, data: JSON.parse(JSON.stringify(patch)) });
           return arr[i];
         }
@@ -1588,7 +1609,7 @@ const Store = {
         arr.splice(i,1);
         OfflineSync.saveSnapshot();
 
-        if (navigator.onLine === false){
+        if (!checkDeviceOnline()){
           OfflineSync.enqueue({ op: 'crud', entity: collection, crudOp: 'delete', id: id, data: null });
           return true;
         }
@@ -2665,7 +2686,7 @@ ROUTES.pos = function(c){
         setTimeout(function(){ showInvoice(localSale); }, 120);
       }
 
-      if (navigator.onLine === false){
+      if (!checkDeviceOnline()){
         saveSaleOffline();
         return false;
       }
@@ -3879,7 +3900,7 @@ ROUTES.sales = function(c){
         toast(offline ? 'Sale cancelled offline (queued to sync)' : 'Sale cancelled', offline ? 'warning' : 'success');
         renderRoute();
       }
-      if (navigator.onLine === false){ applyLocalCancel(true); return; }
+      if (!checkDeviceOnline()){ applyLocalCancel(true); return; }
       API.cancelSale(s.id).then(function(){
         applyLocalCancel(false);
       }).catch(function(e){
@@ -4028,7 +4049,7 @@ function openPurchasePayment(purchase){
       const calcPaid = ((purchase.amountPaid!=null?purchase.amountPaid:purchase.paid)||0) + amt;
       const calcBal = Math.max(0, (purchase.total||0) - calcPaid);
 
-      if (navigator.onLine === false){ applyLocalPurPay(calcPaid, calcBal, true); return false; }
+      if (!checkDeviceOnline()){ applyLocalPurPay(calcPaid, calcBal, true); return false; }
 
       API.purchasePayment(purchase.id, amt, data.method, data.reference||'').then(function(res){
         applyLocalPurPay(res.amountPaid, res.balance, false);
@@ -4131,7 +4152,7 @@ function openPurchaseModal(){
         setTimeout(function(){ showPurchaseDetail(rec); }, 200);
       }
 
-      if (navigator.onLine === false){ applyLocalPurchase(purchase, true); return false; }
+      if (!checkDeviceOnline()){ applyLocalPurchase(purchase, true); return false; }
 
       API.savePurchase(purchase).then(function(res){
         applyLocalPurchase(res.purchase, false);
@@ -4264,7 +4285,7 @@ ROUTES.attendance = function(c){
       if (offline) OfflineSync.enqueue({ op: 'attendance.bulk', records: [record] });
       renderRoute();
     }
-    if (navigator.onLine === false){ applyLocalAtt(true); return; }
+    if (!checkDeviceOnline()){ applyLocalAtt(true); return; }
     API.attendanceBulk([record]).then(function(){
       applyLocalAtt(false);
     }).catch(function(e){
@@ -4632,7 +4653,7 @@ ROUTES.payroll = function(c){
         renderRoute();
       }
 
-      if (navigator.onLine === false){ applyLocalPayrollPay(true); return; }
+      if (!checkDeviceOnline()){ applyLocalPayrollPay(true); return; }
 
       API.payrollPay(row.id).then(function(){
         applyLocalPayrollPay(false);
@@ -4818,7 +4839,7 @@ function showPayrollPreview(ref, calculations){
         renderRoute();
       }
 
-      if (navigator.onLine === false){ applyLocalPayrollGen(); return false; }
+      if (!checkDeviceOnline()){ applyLocalPayrollGen(); return false; }
 
       API.payrollGenerate(ref.monthOneBased, ref.year, recoverAdvances, rows)
         .then(function(){ return API.bootstrap(); })
@@ -6191,9 +6212,8 @@ function setupTopbar(){
 let __lastSync = null;
 async function syncNow(showToast){
   if (!API.token) return;
-  OfflineSync.updateBadge();
-
-  if (navigator.onLine === false){
+  if (!checkDeviceOnline()){
+    OfflineSync.markOffline();
     if (showToast) toast('Offline — ' + OfflineSync.queue.length + ' change(s) queued locally', 'warning');
     return;
   }
@@ -6205,6 +6225,7 @@ async function syncNow(showToast){
   const since = __lastSync || Store.data.serverTime || null;
   try {
     const res = await API.syncChanges(since);
+    OfflineSync.serverReachable = true;
     if (res.changed && res.bootstrap){
       Store.setFromBootstrap(res.bootstrap);
       __lastSync = res.serverTime || nowISO();
@@ -6219,9 +6240,14 @@ async function syncNow(showToast){
     }
     OfflineSync.updateBadge();
   } catch(e){
-    OfflineSync.updateBadge();
-    if (e.message && e.message.indexOf('Session expired') === -1 && showToast && !isNetworkError(e)){
-      toast('Sync failed: ' + e.message, 'error');
+    if (isNetworkError(e)){
+      OfflineSync.markOffline();
+      if (showToast) toast('Offline — ' + OfflineSync.queue.length + ' change(s) queued', 'warning');
+    } else {
+      OfflineSync.updateBadge();
+      if (e.message && e.message.indexOf('Session expired') === -1 && showToast){
+        toast('Sync failed: ' + e.message, 'error');
+      }
     }
   }
 }
@@ -6256,6 +6282,7 @@ function showBootErrorScreen(err){
 
 function finishAppStartup(isOfflineBoot){
   window.__padmaBootReady = true;
+  OfflineSync.serverReachable = !isOfflineBoot && checkDeviceOnline();
 
   let theme = (Store.data.settings && Store.data.settings.theme) || 'light';
   try { const saved = localStorage.getItem('padma_theme'); if(saved) theme = saved; } catch(e){}
@@ -6290,6 +6317,12 @@ function finishAppStartup(isOfflineBoot){
     }
   }
 
+  if (typeof window.__padmaPendingDeepLink === 'function'){
+    const runLink = window.__padmaPendingDeepLink;
+    window.__padmaPendingDeepLink = null;
+    setTimeout(runLink, 150);
+  }
+
   if(!isOfflineBoot && typeof needsOnboarding === 'function' && needsOnboarding()){
     setTimeout(function(){ try { runOnboarding(); } catch(e){ console.error(e); } }, 400);
   }
@@ -6299,11 +6332,12 @@ async function bootApp(){
   OfflineSync.loadQueue();
 
   /* Fast-path: if completely offline, boot straight from local IndexedDB snapshot */
-  if (navigator.onLine === false){
+  if (!checkDeviceOnline()){
     const cached = await OfflineSync.loadSnapshot();
     if (cached && cached.shop){
       Store.data = Object.assign(DEFAULTS(), cached);
       __lastSync = Store.data.serverTime || null;
+      OfflineSync.serverReachable = false;
       finishAppStartup(true);
       return;
     }
@@ -6328,6 +6362,7 @@ async function bootApp(){
     if (cached && cached.shop){
       Store.data = Object.assign(DEFAULTS(), cached);
       __lastSync = Store.data.serverTime || null;
+      OfflineSync.serverReachable = false;
       finishAppStartup(true);
       return;
     }
@@ -6335,6 +6370,85 @@ async function bootApp(){
   }
 }
 window.bootApp = bootApp;
+
+/* ============================================================
+   35. UNIVERSAL DEEP LINK ROUTER (Android, Windows & Web)
+   ============================================================ */
+function handleDeepLinkUrl(rawUrl){
+  if (!rawUrl || typeof rawUrl !== 'string') return;
+  let route = '';
+  const params = {};
+
+  try {
+    const normalized = rawUrl.replace(/^padma:\/\//i, 'https://padma.local/');
+    const u = new URL(normalized);
+    u.searchParams.forEach(function(v, k){ params[k] = v; });
+
+    if (params.route){
+      route = params.route.toLowerCase();
+    } else if (u.hash && u.hash.length > 1){
+      route = u.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+    } else {
+      const segs = u.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+      if (segs.length && segs[0] !== 'index.html'){
+        route = segs[0].toLowerCase();
+        if (segs[1] && !params.id) params.id = segs[1];
+      }
+    }
+  } catch(e){
+    return;
+  }
+
+  const validRoutes = [
+    'dashboard','pos','products','inventory','categories',
+    'customers','suppliers','sales','purchases',
+    'staff','attendance','payroll','tasks','calendar',
+    'cash','expenses','analytics','shop','settings','backup'
+  ];
+  if (!route || validRoutes.indexOf(route) === -1) return;
+
+  function applyDeepLink(){
+    navigate(route);
+    if (route === 'sales' && (params.invoice || params.id)){
+      const needle = String(params.invoice || params.id).toLowerCase();
+      const match = (Store.data.sales || []).find(function(s){
+        return String(s.id).toLowerCase() === needle || String(s.invoiceNo || '').toLowerCase() === needle;
+      });
+      if (match) setTimeout(function(){ showInvoice(match); }, 150);
+    } else if (route === 'products' && params.q){
+      App.productFilter.q = params.q;
+      renderRoute();
+    }
+  }
+
+  if (window.__padmaBootReady){
+    applyDeepLink();
+  } else {
+    window.__padmaPendingDeepLink = applyDeepLink;
+  }
+}
+window.handleDeepLinkUrl = handleDeepLinkUrl;
+
+(function bindCapacitorDeepLinks(){
+  const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (!capApp) return;
+
+  if (typeof capApp.addListener === 'function'){
+    capApp.addListener('appUrlOpen', function(ev){
+      if (ev && ev.url) handleDeepLinkUrl(ev.url);
+    });
+  }
+
+  if (typeof capApp.getLaunchUrl === 'function'){
+    capApp.getLaunchUrl().then(function(res){
+      if (res && res.url) handleDeepLinkUrl(res.url);
+    }).catch(function(){});
+  }
+})();
+
+if (location.search || (location.hash && location.hash.length > 1)){
+  handleDeepLinkUrl(location.href);
+}
 
 function init(){
   if (!document.getElementById('auth-overlay')) {
