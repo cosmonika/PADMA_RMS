@@ -432,9 +432,32 @@ body.pos-active{overflow:hidden;height:100vh;height:100dvh}
   .topbar{padding:0 12px}
   .content{padding:12px}
   .kpi-grid{grid-template-columns:1fr 1fr}
-  .search-box{display:none}
+  .topbar .search-box{display:none}
+  .pos-search{flex-wrap:wrap;gap:8px}
+  .pos-search .search-box{display:block;flex:1 1 180px;min-width:0}
+  .pos-search select{min-width:120px;flex:0 1 auto}
   .page-actions .btn{height:32px;font-size:12px;padding:0 10px}
 }
+
+/* POS Added-Quantity Square Badge (Green / Yellow / Red) */
+.prod-card .pc-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px}
+.pc-qty-box{min-width:22px;height:22px;padding:0 5px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;flex-shrink:0;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.pc-qty-box.ok{background:#10b981;color:#fff}
+.pc-qty-box.low{background:#f59e0b;color:#111827}
+.pc-qty-box.out{background:#ef4444;color:#fff}
+
+/* Universal Header Search Dropdown */
+.topbar-left .search-box{position:relative}
+.gsearch-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:300px;max-width:440px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);max-height:380px;overflow-y:auto;z-index:300;padding:6px;display:none}
+.gsearch-drop.open{display:block}
+.gs-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--text-3);padding:6px 10px 4px}
+.gs-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12.5px}
+.gs-item:hover,.gs-item.active{background:var(--surface-2)}
+.gs-item-main{min-width:0;flex:1}
+.gs-item-main b{display:block;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gs-item-main small{display:block;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gs-item-right{font-size:12px;font-weight:700;color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gs-empty{padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
 
 /* POS scroll insurance — placed last so it always wins */
 body.pos-active #page-content.pos-active .product-grid{
@@ -813,9 +836,10 @@ html, body, * {
       <div class="topbar-left">
         <button type="button" class="icon-btn hamburger" id="hamburger" aria-label="Menu"></button>
         <div class="breadcrumb" id="breadcrumb"><span>PADMA</span><span>/</span><b>Dashboard</b></div>
-        <div class="search-box">
+        <div class="search-box" id="global-search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="global-search" placeholder="Search products, customers..." />
+          <input id="global-search" placeholder="Search products, invoices, customers, pages..." autocomplete="off" />
+          <div class="gsearch-drop" id="global-search-drop"></div>
         </div>
       </div>
       <div class="topbar-right">
@@ -2298,49 +2322,88 @@ ROUTES.pos = function(c){
   let search = '', catFilter = '';
 
   /* ---------------- Product grid ---------------- */
+  function getCartQtyMap(){
+    const map = {};
+    (App.pos.cart || []).forEach(function(it){
+      map[it.productId] = (map[it.productId] || 0) + (Number(it.qty) || 0);
+    });
+    return map;
+  }
+
   function renderGrid(){
     const grid = document.getElementById('pos-grid');
     if (!grid) return;
     let list = D.products.filter(function(p){ return p.status!=='archived'; });
     if(catFilter) list = list.filter(function(p){ return p.categoryId===catFilter; });
-    
-    
-    if(search){ const q = search.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(q)>-1; }); }); }
-    
-    
-    
+    if(search){
+      const q = search.toLowerCase();
+      list = list.filter(function(p){
+        return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(q)>-1; });
+      });
+    }
     if(!list.length){
       grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">'+icon('package')+'<p>No products match.</p><button type="button" class="btn btn-primary" id="pos-add-prod">'+icon('plus')+' Add Product</button></div>';
       const ap = document.getElementById('pos-add-prod');
       if(ap) ap.onclick = function(){ navigate('products'); };
       return;
     }
+    const qtyMap = getCartQtyMap();
     let html = '';
     list.slice(0,200).forEach(function(p){
       const col = pc(p.colorIdx||0);
       const stock = Number(p.stock)||0;
+      const minStock = Number(p.minStock)||0;
+      const addedQty = qtyMap[p.id] || 0;
+      const remaining = stock - addedQty;
       const isOut = stock<=0 && !D.settings.allowNegativeStock;
+
+      let qtyBadgeHtml = '';
+      if (addedQty > 0){
+        let badgeCls = 'ok';
+        if (remaining <= 0){
+          badgeCls = 'out';
+        } else if (remaining <= minStock){
+          badgeCls = 'low';
+        }
+        qtyBadgeHtml = '<span class="pc-qty-box ' + badgeCls + '" title="Added: ' + addedQty + ' · Remaining: ' + remaining + '">' + addedQty + '</span>';
+      }
+
       const imgHtml = p.imageUrl
         ? '<div class="pc-img" style="background:#fff"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
         : '<div class="pc-img" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',24)+'</div>';
-      html += '<div class="prod-card'+(isOut?' out':'')+'" data-pid="'+p.id+'">'+imgHtml+'<div class="pc-name">'+esc(p.name)+'</div><div class="pc-meta"><span class="pc-price num">'+money(p.sellingPrice)+'</span><span class="pc-stock">'+stock+' '+esc(p.unit||'pcs')+'</span></div></div>';
+      html += '<div class="prod-card'+(isOut?' out':'')+'" data-pid="'+p.id+'">'+
+        imgHtml+
+        '<div class="pc-name">'+esc(p.name)+'</div>'+
+        '<div class="pc-meta">'+
+          '<span class="pc-price num">'+money(p.sellingPrice)+'</span>'+
+          qtyBadgeHtml+
+          '<span class="pc-stock">'+stock+' '+esc(p.unit||'pcs')+'</span>'+
+        '</div>'+
+      '</div>';
     });
     grid.innerHTML = html;
     $$('[data-pid]', grid).forEach(function(el){
       el.onclick = function(){
         const p = Store.find('products', el.dataset.pid);
         if(!p) return;
-        if((Number(p.stock)||0)<=0 && !D.settings.allowNegativeStock){ toast('Out of stock','warning'); return; }
         addToCart(p);
       };
     });
   }
 
   function addToCart(p){
+    const stock = Number(p.stock) || 0;
+    const allowNeg = !!(D.settings && D.settings.allowNegativeStock);
     let ex = null;
     for(let i=0;i<App.pos.cart.length;i++) if(App.pos.cart[i].productId===p.id) ex = App.pos.cart[i];
+    const currentQty = ex ? (Number(ex.qty) || 0) : 0;
+
+    if (!allowNeg && (stock <= 0 || (currentQty + 1) > stock)){
+      toast('Out of stock: ' + p.name, 'warning');
+      return;
+    }
+
     if(ex){
-      if((ex.qty+1)>(Number(p.stock)||0) && !D.settings.allowNegativeStock){ toast('Not enough stock','warning'); return; }
       ex.qty++;
     } else {
       App.pos.cart.push({productId:p.id,name:p.name,price:Number(p.sellingPrice)||0,cost:Number(p.purchasePrice)||0,tax:Number(p.tax)||0,qty:1,discount:0});
@@ -2424,7 +2487,7 @@ ROUTES.pos = function(c){
     /* wire events */
     $$('[data-inc]', target).forEach(function(b){ b.onclick = function(){
       const i=+b.dataset.inc; const p=Store.find('products',cart[i].productId);
-      if(cart[i].qty+1>(Number(p.stock)||0) && !D.settings.allowNegativeStock){ toast('Not enough stock','warning'); return; }
+      if(p && cart[i].qty+1>(Number(p.stock)||0) && !D.settings.allowNegativeStock){ toast('Out of stock: '+p.name,'warning'); return; }
       cart[i].qty++; renderCart();
     }; });
     $$('[data-dec]', target).forEach(function(b){ b.onclick = function(){
@@ -2432,7 +2495,14 @@ ROUTES.pos = function(c){
     }; });
     $$('[data-del]', target).forEach(function(b){ b.onclick = function(){ cart.splice(+b.dataset.del,1); renderCart(); }; });
     $$('[data-qty]', target).forEach(function(inp){ inp.onchange = function(){
-      const i=+inp.dataset.qty; cart[i].qty=Math.max(1,+inp.value||1); renderCart();
+      const i=+inp.dataset.qty; const p=Store.find('products',cart[i].productId);
+      let nextQty = Math.max(1,+inp.value||1);
+      if(p && !D.settings.allowNegativeStock && nextQty > (Number(p.stock)||0)){
+        toast('Out of stock: '+p.name,'warning');
+        nextQty = Math.max(1, Number(p.stock)||1);
+      }
+      cart[i].qty = nextQty;
+      renderCart();
     }; });
 
     const discEl = target.querySelector('[data-disc]');
@@ -2515,6 +2585,7 @@ ROUTES.pos = function(c){
   function renderCart(){
     renderCartInto(document.getElementById('pos-cart-panel'));
     updateMobileBar();
+    renderGrid();
     const drawer = document.getElementById('pos-cart-drawer');
     if(drawer && drawer.classList.contains('open')){
       renderCartInto(document.getElementById('pos-cart-drawer-body'));
@@ -6188,20 +6259,241 @@ function setupTopbar(){
     });
   }
 
-  let searchTimer;
-  if(searchInput) searchInput.oninput = function(e){
-    clearTimeout(searchTimer);
-    const q = e.target.value.trim();
-    if(!q) return;
-    searchTimer = setTimeout(function(){
-      const ql = q.toLowerCase();
-      const prods = Store.data.products.filter(function(p){ return (p.name||'').toLowerCase().indexOf(ql)>-1; });
-      const custs = Store.data.customers.filter(function(c){ return (c.name||'').toLowerCase().indexOf(ql)>-1; });
-      if(prods.length){ App.productFilter.q = q; navigate('products'); }
-      else if(custs.length){ navigate('customers'); }
-      if(searchInput) searchInput.value='';
-    }, 500);
-  };
+  (function setupUniversalSearch(){
+    const drop = document.getElementById('global-search-drop');
+    const wrap = document.getElementById('global-search-wrap');
+    if (!searchInput || !drop || !wrap) return;
+
+    let items = [];
+    let activeIdx = -1;
+
+    function closeDrop(){
+      drop.classList.remove('open');
+      drop.innerHTML = '';
+      items = [];
+      activeIdx = -1;
+    }
+
+    function runSearch(raw){
+      const q = (raw || '').trim().toLowerCase();
+      if (!q){
+        closeDrop();
+        return;
+      }
+
+      const D = Store.data;
+      const groups = [];
+      items = [];
+
+      function pushGroup(title, list){
+        if (!list.length) return;
+        groups.push({ title: title, list: list });
+        list.forEach(function(it){ items.push(it); });
+      }
+
+      /* 1. Navigation Pages */
+      const matchedPages = NAV.filter(function(n){
+        return !n.group && n.label.toLowerCase().indexOf(q) > -1;
+      }).slice(0, 3).map(function(n){
+        return {
+          title: n.label,
+          sub: 'Go to page',
+          right: 'Page',
+          action: function(){ navigate(n.route); }
+        };
+      });
+      pushGroup('Pages', matchedPages);
+
+      /* 2. Products */
+      const matchedProds = (D.products || []).filter(function(p){
+        return [p.name, p.sku, p.barcode, p.hsn, p.brand].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 5).map(function(p){
+        return {
+          title: p.name,
+          sub: (p.sku ? 'SKU: ' + p.sku + ' · ' : '') + 'Stock: ' + (Number(p.stock) || 0) + ' ' + (p.unit || 'pcs'),
+          right: money(p.sellingPrice),
+          action: function(){
+            App.productFilter.q = p.name;
+            navigate('products');
+          }
+        };
+      });
+      pushGroup('Products', matchedProds);
+
+      /* 3. Sales Invoices */
+      const matchedSales = (D.sales || []).filter(function(s){
+        return [s.invoiceNo, s.customerName].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 4).map(function(s){
+        return {
+          title: s.invoiceNo || 'Invoice',
+          sub: (s.customerName || 'Walk-in') + ' · ' + fmtDate(s.date),
+          right: money(s.total),
+          action: function(){
+            navigate('sales');
+            setTimeout(function(){ showInvoice(s); }, 120);
+          }
+        };
+      });
+      pushGroup('Sales Invoices', matchedSales);
+
+      /* 4. Customers */
+      const matchedCusts = (D.customers || []).filter(function(c){
+        return [c.name, c.mobile, c.email, c.city].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 4).map(function(c){
+        return {
+          title: c.name,
+          sub: c.mobile || c.email || c.city || 'Customer',
+          right: Number(c.balance) > 0 ? 'Due ' + money(c.balance) : 'Customer',
+          action: function(){
+            navigate('customers');
+            setTimeout(function(){
+              const cuInp = document.getElementById('cu-search');
+              if (cuInp){ cuInp.value = c.name; cuInp.dispatchEvent(new Event('input')); }
+            }, 80);
+          }
+        };
+      });
+      pushGroup('Customers', matchedCusts);
+
+      /* 5. Suppliers */
+      const matchedSups = (D.suppliers || []).filter(function(s){
+        return [s.businessName, s.contactPerson, s.mobile, s.phone].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 3).map(function(s){
+        return {
+          title: s.businessName,
+          sub: s.contactPerson || s.mobile || s.phone || 'Supplier',
+          right: Number(s.balance) > 0 ? 'Payable ' + money(s.balance) : 'Supplier',
+          action: function(){ navigate('suppliers'); }
+        };
+      });
+      pushGroup('Suppliers', matchedSups);
+
+      /* 6. Purchases */
+      const matchedPurs = (D.purchases || []).filter(function(p){
+        return [p.invoiceNo, p.supplierName].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 3).map(function(p){
+        return {
+          title: p.invoiceNo || 'Purchase',
+          sub: (p.supplierName || 'Supplier') + ' · ' + fmtDate(p.date),
+          right: money(p.total),
+          action: function(){
+            navigate('purchases');
+            setTimeout(function(){ showPurchaseDetail(p); }, 120);
+          }
+        };
+      });
+      pushGroup('Purchases', matchedPurs);
+
+      /* 7. Staff & Expenses & Tasks */
+      const matchedStaff = (D.staff || []).filter(function(st){
+        return [st.name, st.designation, st.role, st.mobile].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 3).map(function(st){
+        return {
+          title: st.name,
+          sub: st.designation || st.role || 'Staff',
+          right: money(st.salary),
+          action: function(){ navigate('staff'); }
+        };
+      });
+      pushGroup('Staff', matchedStaff);
+
+      const matchedExp = (D.expenses || []).filter(function(e){
+        return [e.category, e.description, e.staffName].some(function(v){
+          return (v || '').toLowerCase().indexOf(q) > -1;
+        });
+      }).slice(0, 3).map(function(e){
+        return {
+          title: e.description || e.category,
+          sub: e.category + ' · ' + fmtDate(e.date),
+          right: money(e.amount),
+          action: function(){ navigate('expenses'); }
+        };
+      });
+      pushGroup('Expenses', matchedExp);
+
+      if (!items.length){
+        drop.innerHTML = '<div class="gs-empty">No results for "' + esc(raw.trim()) + '"</div>';
+        drop.classList.add('open');
+        activeIdx = -1;
+        return;
+      }
+
+      let idxCounter = 0;
+      let html = '';
+      groups.forEach(function(g){
+        html += '<div class="gs-group">' + esc(g.title) + '</div>';
+        g.list.forEach(function(it){
+          const cur = idxCounter++;
+          html += '<div class="gs-item" data-gs-idx="' + cur + '">' +
+            '<div class="gs-item-main"><b>' + esc(it.title) + '</b><small>' + esc(it.sub) + '</small></div>' +
+            '<div class="gs-item-right">' + esc(it.right) + '</div>' +
+          '</div>';
+        });
+      });
+
+      drop.innerHTML = html;
+      drop.classList.add('open');
+      activeIdx = 0;
+      const firstEl = drop.querySelector('[data-gs-idx="0"]');
+      if (firstEl) firstEl.classList.add('active');
+
+      $$('.gs-item', drop).forEach(function(el){
+        el.onmousedown = function(ev){ ev.preventDefault(); };
+        el.onclick = function(){
+          const chosen = items[+el.dataset.gsIdx];
+          searchInput.value = '';
+          closeDrop();
+          if (chosen && chosen.action) chosen.action();
+        };
+      });
+    }
+
+    searchInput.oninput = function(e){ runSearch(e.target.value); };
+    searchInput.onfocus = function(){ if (searchInput.value.trim()) runSearch(searchInput.value); };
+    searchInput.onkeydown = function(e){
+      if (!drop.classList.contains('open') || !items.length) return;
+      if (e.key === 'ArrowDown'){
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % items.length;
+      } else if (e.key === 'ArrowUp'){
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+      } else if (e.key === 'Enter'){
+        e.preventDefault();
+        const chosen = items[activeIdx >= 0 ? activeIdx : 0];
+        searchInput.value = '';
+        closeDrop();
+        if (chosen && chosen.action) chosen.action();
+        return;
+      } else if (e.key === 'Escape'){
+        closeDrop();
+        return;
+      } else {
+        return;
+      }
+      $$('.gs-item', drop).forEach(function(el){
+        el.classList.toggle('active', +el.dataset.gsIdx === activeIdx);
+      });
+      const actEl = drop.querySelector('.gs-item.active');
+      if (actEl) actEl.scrollIntoView({ block: 'nearest' });
+    };
+
+    document.addEventListener('click', function(e){
+      if (!wrap.contains(e.target)) closeDrop();
+    });
+  })();
 
   updateAvatarDisplay();
 }
