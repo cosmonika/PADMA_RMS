@@ -104,8 +104,6 @@ svg{display:block}
 .btn-ghost:hover{background:var(--surface-2);color:var(--text)}
 .btn-danger{background:var(--danger);color:#fff}
 .btn-danger:hover{filter:brightness(.93)}
-.btn-success{background:#10b981;color:#fff}
-.btn-success:hover{background:#059669}
 .btn-sm{height:30px;padding:0 10px;font-size:12px}
 .btn-sm svg{width:13px;height:13px}
 .btn-icon{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-2)}
@@ -748,114 +746,6 @@ html, body, * {
 
 
 
-
-/* ============================================================
-   INDUSTRIAL POS CART ITEM (Card Layout — Mobile & Desktop Friendly)
-   ============================================================ */
-.pos-cart-drawer .cart-head h3{display:none}
-.pos-cart-drawer .cart-head{padding:10px 14px}
-
-.ind-cart-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow-sm)}
-.ind-cart-item:last-child{margin-bottom:0}
-
-.ind-ci-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ind-ci-title-wrap{flex:1;min-width:0}
-.ind-ci-title{font-size:13.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ind-ci-rate{font-size:11.5px;color:var(--text-3);font-weight:600;margin-top:1px}
-.ind-del-btn{width:28px;height:28px;border-radius:8px;background:var(--surface-2);color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,color .15s}
-.ind-del-btn:hover{background:var(--danger-soft);color:var(--danger)}
-
-.ind-ci-controls{display:flex;flex-direction:column;gap:8px}
-.ind-ctrl-row{display:grid;grid-template-columns:1fr 116px;gap:8px;align-items:end}
-.ind-field-grp{display:flex;flex-direction:column;gap:4px;min-width:0}
-.ind-field-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-3)}
-
-.ind-size-box{display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:4px 6px;height:38px}
-.ind-size-box input{width:100%;min-width:0;flex:1;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:center;font-size:13px;font-weight:700;outline:none;padding:0 4px}
-.ind-size-box input:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
-.ind-size-x{font-size:12px;font-weight:800;color:var(--text-3);flex-shrink:0}
-
-.ind-unit-toggle{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:3px;gap:3px;height:38px}
-.ind-unit-toggle button{height:100%;border-radius:6px;font-size:11.5px;font-weight:700;color:var(--text-2);transition:all .15s}
-.ind-unit-toggle button.active{background:var(--primary);color:#fff;box-shadow:0 1px 3px rgba(79,70,229,.3)}
-
-.ind-num-stepper{display:flex;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:3px;height:36px;gap:4px}
-.ind-num-stepper button{width:32px;height:28px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:15px;font-weight:700;color:var(--text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.ind-num-stepper button:active{background:var(--primary-soft);color:var(--primary)}
-.ind-num-stepper input{width:100%;min-width:0;flex:1;height:28px;border:none;background:transparent;color:var(--text);text-align:center;font-size:13px;font-weight:800;outline:none}
-
-.ind-ci-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--primary-soft);border:1px solid rgba(99,102,241,.18);padding:7px 11px;border-radius:9px;font-size:12px}
-.ind-ci-sqft{color:var(--text-2);font-weight:600;font-variant-numeric:tabular-nums}
-.ind-ci-sqft b{color:var(--primary-2);font-weight:800}
-[data-theme="dark"] .ind-ci-sqft b{color:var(--primary)}
-.ind-ci-total{font-size:14px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
-
-
-/* ============================================================
-   COLORFUL STRUCTURED BILL / INVOICE + HOURLY / MINUTE CONTROLS
-   ============================================================ */
-.ind-cust-addr-box{margin-top:8px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;font-size:11.5px;color:var(--text-2);line-height:1.45}
-.ind-cust-addr-box b{color:var(--text);display:block;font-size:12px}
-.ind-cust-quick-add{margin-top:6px;display:flex;justify-content:flex-end}
-
-.ind-time-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
-.ind-time-box{display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:4px 8px;height:38px}
-.ind-time-box input{width:100%;min-width:0;flex:1;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);text-align:center;font-size:13px;font-weight:700;outline:none;padding:0 4px}
-.ind-time-box input:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
-.ind-time-unit{font-size:11px;font-weight:800;color:var(--text-3);flex-shrink:0}
-
-/* Modern Color Invoice Styling */
-.ind-color-inv{background:#ffffff;color:#111827;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif}
-.ind-cinv-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 22px;background:linear-gradient(135deg,#eef2ff 0%,#f8fafc 100%);border-bottom:2px solid #4f46e5}
-.ind-cinv-company{display:flex;align-items:flex-start;gap:12px;max-width:64%}
-.ind-cinv-logo{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #e2e8f0;padding:3px;flex-shrink:0}
-.ind-cinv-company h2{font-size:19px;font-weight:800;color:#111827;margin:0 0 3px;line-height:1.2}
-.ind-cinv-company p{font-size:11.5px;color:#475569;margin:0;line-height:1.45}
-.ind-cinv-meta{text-align:right;flex-shrink:0}
-.ind-cinv-badge{display:inline-block;background:#4f46e5;color:#ffffff;font-size:11px;font-weight:800;letter-spacing:1.2px;padding:4px 11px;border-radius:6px;margin-bottom:7px;text-transform:uppercase}
-.ind-cinv-meta-table{font-size:11.5px;color:#334155;margin-left:auto}
-.ind-cinv-meta-table td{padding:1px 0 1px 8px;border:none;background:transparent !important;color:#334155}
-.ind-cinv-meta-table td:first-child{color:#64748b;font-weight:600;text-align:left;padding-left:0}
-.ind-cinv-meta-table td:last-child{font-weight:700;color:#0f172a;text-align:right}
-
-.ind-cinv-billto{margin:14px 20px;padding:11px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #4f46e5;border-radius:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.ind-cinv-billto-left small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#4f46e5;margin-bottom:2px}
-.ind-cinv-billto-left b{display:block;font-size:13.5px;color:#0f172a;margin-bottom:2px}
-.ind-cinv-billto-left span{display:block;font-size:11.5px;color:#475569;line-height:1.45}
-
-.ind-cinv-tbl-wrap{padding:0 20px}
-.ind-cinv-table{width:100%;border-collapse:collapse;font-size:12px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden}
-.ind-cinv-table th{background:#4f46e5;color:#ffffff;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:9px 10px;text-align:left;border:none}
-.ind-cinv-table th.num,.ind-cinv-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ind-cinv-table td{padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#1e293b;vertical-align:top}
-.ind-cinv-table tbody tr:nth-child(even){background:#f8fafc}
-.ind-cinv-table tfoot td{background:#eef2ff;color:#1e1b4b;font-weight:800;padding:8px 10px;border-top:1.5px solid #c7d2fe;border-bottom:none}
-
-.ind-cinv-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:14px 20px;flex-wrap:wrap}
-.ind-cinv-left-notes{flex:1;min-width:200px;font-size:11.5px;color:#475569}
-.ind-cinv-words-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 11px;font-size:11.5px;font-weight:700;color:#1e293b;margin-bottom:6px}
-.ind-cinv-eoe{font-size:10.5px;font-weight:700;color:#64748b}
-
-.ind-cinv-totals{width:100%;max-width:290px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:12px}
-.ind-cinv-trow{display:flex;justify-content:space-between;padding:3px 0;color:#475569;font-variant-numeric:tabular-nums}
-.ind-cinv-trow.net{margin-top:6px;padding-top:7px;border-top:2px solid #4f46e5;font-size:15px;font-weight:800;color:#111827}
-.ind-cinv-trow.net span:last-child{color:#4f46e5}
-
-.ind-cinv-footer{padding:11px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;font-weight:600;color:#475569}
-
-/* Thermal override keeps thermal clean */
-.invoice.thermal-80 .ind-color-inv,.invoice.thermal-58 .ind-color-inv{border:none;border-radius:0}
-.invoice.thermal-80 .ind-cinv-header,.invoice.thermal-58 .ind-cinv-header{flex-direction:column;text-align:center;background:none;border-bottom:1px dashed #000;padding:6px 2px}
-.invoice.thermal-80 .ind-cinv-company,.invoice.thermal-58 .ind-cinv-company{max-width:100%;flex-direction:column;align-items:center}
-.invoice.thermal-80 .ind-cinv-meta,.invoice.thermal-58 .ind-cinv-meta{text-align:center;width:100%}
-.invoice.thermal-80 .ind-cinv-badge,.invoice.thermal-58 .ind-cinv-badge{background:none;color:#000;border:1px dashed #000}
-.invoice.thermal-80 .ind-cinv-billto,.invoice.thermal-58 .ind-cinv-billto{margin:6px 0;padding:6px 4px;border:none;border-bottom:1px dashed #000;border-radius:0;background:none}
-.invoice.thermal-80 .ind-cinv-tbl-wrap,.invoice.thermal-58 .ind-cinv-tbl-wrap{padding:0}
-.invoice.thermal-80 .ind-cinv-table th,.invoice.thermal-58 .ind-cinv-table th{background:none;color:#000;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 2px}
-.invoice.thermal-80 .ind-cinv-table td,.invoice.thermal-58 .ind-cinv-table td{padding:3px 2px;border-bottom:1px dashed #999;background:none !important}
-.invoice.thermal-80 .ind-cinv-bottom,.invoice.thermal-58 .ind-cinv-bottom{padding:8px 0}
-.invoice.thermal-80 .ind-cinv-totals,.invoice.thermal-58 .ind-cinv-totals{max-width:100%;border:none;background:none;padding:0}
-
 </style>
 </head>
 <body>
@@ -863,7 +753,7 @@ html, body, * {
 <div id="auth-overlay">
   <div class="auth-card">
     <div class="auth-brand">
-      <img src="padma.ico" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <img src="padma.png" alt="P" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
       <div class="auth-brand-mark" style="display:none">P</div>
       <div class="auth-brand-text"><b>PADMA RMS</b><span>Retail Manager</span></div>
     </div>
@@ -919,7 +809,7 @@ html, body, * {
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <picture>
-        <source srcset="padma.ico" type="image/png">
+        <source srcset="padma.png" type="image/png">
         <img src="padma.ico" alt="P" id="brand-img" onerror="this.onerror=null;this.src='padma.png';this.onerror=function(){this.style.display='none';var m=document.getElementById('brand-mark');if(m)m.style.display='flex';}">
       </picture>
       <div class="brand-mark" id="brand-mark" style="display:none">P</div>
@@ -989,10 +879,8 @@ html, body, * {
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="asset/api.js"></script>
 <script>
-
 'use strict';
 
 /* ============================================================
@@ -1083,43 +971,6 @@ function nowISO(){ return new Date().toISOString(); }
 function fmtDate(d){ if(!d) return '—'; const dt=new Date(d); return dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
 function fmtDateTime(d){ if(!d) return '—'; const dt=new Date(d); return dt.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
 function fmtNum(n){ return Number(n||0).toLocaleString('en-IN'); }
-function numberToWordsINR(num){
-  num = Math.round(Math.max(0, Number(num) || 0));
-  if (num === 0) return 'Rupees Zero Only';
-  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten',
-    'Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-  function twoDigits(n){
-    if (n < 20) return a[n];
-    return b[Math.floor(n/10)] + (n%10 ? ' ' + a[n%10] : '');
-  }
-  function threeDigits(n){
-    let str = '';
-    if (Math.floor(n/100) > 0){
-      str += a[Math.floor(n/100)] + ' Hundred';
-      if (n % 100 > 0) str += ' And ';
-    }
-    if (n % 100 > 0) str += twoDigits(n % 100);
-    return str;
-  }
-  let out = '';
-  const crore = Math.floor(num / 10000000); num %= 10000000;
-  const lakh = Math.floor(num / 100000); num %= 100000;
-  const thousand = Math.floor(num / 1000); num %= 1000;
-  if (crore > 0) out += threeDigits(crore) + ' Crore ';
-  if (lakh > 0) out += threeDigits(lakh) + ' Lakh ';
-  if (thousand > 0) out += threeDigits(thousand) + ' Thousand ';
-  if (num > 0) out += threeDigits(num);
-  return 'Rupees ' + out.trim() + ' Only';
-}
-
-function calcRoundedTotals(rawTotal){
-  const gross = +(Number(rawTotal) || 0).toFixed(2);
-  const net = Math.round(gross);
-  const roundOff = +(net - gross).toFixed(2);
-  return { grossTotal: gross, roundOff: roundOff, netAmount: net };
-}
-
 function money(n){ const num=Number(n||0); return (Store.data.shop.currencySymbol||'₹')+num.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function moneyK(n){ const num=Number(n||0); const s=Store.data.shop.currencySymbol||'₹'; const a=Math.abs(num);
   if(a>=1e7) return s+(num/1e7).toFixed(2)+'Cr';
@@ -2415,234 +2266,34 @@ ROUTES.dashboard = function(c){
 };
 
 /* ============================================================
-   12. POS — Multi-Unit Billing (sqft, pcs, pack, hour/min) + Rounded Off + Color Invoice
+   12. POS — pinned layout, mobile cart drawer, searchable customer
    ============================================================ */
-/* ============================================================
-   INDUSTRIAL SALE METADATA CACHE & ENRICHER
-   Preserves size, numbers, sqft, pcs, pack, hr/min, customer GSTIN & round-off
-   across server reloads and Sales history views.
-   ============================================================ */
-const IndusMetaStore = {
-  key: function(){
-    const sid = (Store && Store.data && Store.data.shop && Store.data.shop.shopId) || 'default';
-    return 'padma_indus_meta_' + sid;
-  },
-  loadAll: function(){
-    try {
-      const raw = localStorage.getItem(this.key());
-      return raw ? JSON.parse(raw) : {};
-    } catch(e){ return {}; }
-  },
-  saveSaleMeta: function(sale){
-    if (!sale) return;
-    try {
-      const all = this.loadAll();
-      const entry = {
-        grossTotal: sale.grossTotal != null ? Number(sale.grossTotal) : null,
-        roundOff: sale.roundOff != null ? Number(sale.roundOff) : null,
-        customerAddress: sale.customerAddress || '',
-        customerCity: sale.customerCity || '',
-        customerState: sale.customerState || '',
-        customerPincode: sale.customerPincode || '',
-        customerGstin: sale.customerGstin || '',
-        customerMobile: sale.customerMobile || '',
-        items: (sale.items || []).map(function(it){
-          return {
-            productId: it.productId || '',
-            name: it.name || '',
-            unit: getNormUnit(it.unit),
-            size: it.size || '',
-            numbers: it.numbers || 1,
-            sqft: it.sqft != null ? Number(it.sqft) : Number(it.qty || 0),
-            totalMinutes: it.totalMinutes != null ? Number(it.totalMinutes) : 0
-          };
-        })
-      };
-      if (sale.invoiceNo) all[String(sale.invoiceNo)] = entry;
-      if (sale.id) all[String(sale.id)] = entry;
-      localStorage.setItem(this.key(), JSON.stringify(all));
-    } catch(e){}
-  },
-  getSaleMeta: function(sale){
-    if (!sale) return null;
-    const all = this.loadAll();
-    return (sale.invoiceNo && all[String(sale.invoiceNo)]) || (sale.id && all[String(sale.id)]) || null;
-  }
-};
-
-function resolveItemUnit(it){
-  if (it && (it.unit === 'sqft' || it.unit === 'pcs' || it.unit === 'pack' || it.unit === 'hour')){
-    return it.unit;
-  }
-  if (it && it.productId){
-    const prod = Store.find('products', it.productId);
-    if (prod && prod.unit) return getNormUnit(prod.unit);
-  }
-  if (it && it.name && Store.data && Array.isArray(Store.data.products)){
-    const nm = String(it.name).trim().toLowerCase();
-    const match = Store.data.products.find(function(p){ return String(p.name || '').trim().toLowerCase() === nm; });
-    if (match && match.unit) return getNormUnit(match.unit);
-  }
-  return 'sqft';
-}
-
-function enrichIndustrialSale(sale){
-  if (!sale) return sale;
-  const cached = IndusMetaStore.getSaleMeta(sale);
-  if (cached){
-    if (sale.grossTotal == null && cached.grossTotal != null) sale.grossTotal = cached.grossTotal;
-    if (sale.roundOff == null && cached.roundOff != null) sale.roundOff = cached.roundOff;
-    if (!sale.customerAddress && cached.customerAddress) sale.customerAddress = cached.customerAddress;
-    if (!sale.customerCity && cached.customerCity) sale.customerCity = cached.customerCity;
-    if (!sale.customerState && cached.customerState) sale.customerState = cached.customerState;
-    if (!sale.customerPincode && cached.customerPincode) sale.customerPincode = cached.customerPincode;
-    if (!sale.customerGstin && cached.customerGstin) sale.customerGstin = cached.customerGstin;
-    if (!sale.customerMobile && cached.customerMobile) sale.customerMobile = cached.customerMobile;
-  }
-  if (Array.isArray(sale.items)){
-    sale.items.forEach(function(it, idx){
-      const cIt = (cached && Array.isArray(cached.items)) ? cached.items[idx] : null;
-      if (cIt){
-        if (!it.unit && cIt.unit) it.unit = cIt.unit;
-        if (!it.size && cIt.size) it.size = cIt.size;
-        if (it.numbers == null && cIt.numbers != null) it.numbers = cIt.numbers;
-        if (it.sqft == null && cIt.sqft != null) it.sqft = cIt.sqft;
-        if (it.totalMinutes == null && cIt.totalMinutes != null) it.totalMinutes = cIt.totalMinutes;
-      }
-      it.unit = resolveItemUnit(it);
-    });
-  }
-  return sale;
-}
-
-function getNormUnit(raw){
-  if (raw === 'pcs' || raw === 'pack' || raw === 'hour') return raw;
-  return 'sqft';
-}
-
-function formatDurationLabel(totalMins){
-  totalMins = Math.max(0, Math.round(Number(totalMins) || 0));
-  const h = Math.floor(totalMins / 60);
-  const m = totalMins % 60;
-  if (h > 0 && m > 0) return h + ' hr ' + m + ' min';
-  if (h > 0) return h + ' hr' + (h === 1 ? '' : 's');
-  return m + ' min';
-}
-
-function calcIndustrialItem(it){
-  const unitType = getNormUnit(it.productUnit);
-  const nums = Math.max(1, parseInt(it.numbers, 10) || 1);
-  const rate = Math.max(0, Number(it.price) || 0);
-  const disc = Math.max(0, Number(it.discount) || 0);
-
-  /* Hourly / Minute-based service: rate is stored per minute, or user enters Hours + Minutes */
-  if (unitType === 'hour'){
-    const hrs = Math.max(0, Number(it.hoursVal) || 0);
-    const mins = Math.max(0, Number(it.minsVal) || 0);
-    const totalMinutes = +((hrs * 60) + mins).toFixed(2);
-    const effMinutes = totalMinutes > 0 ? totalMinutes : 0;
-    const gross = +(effMinutes * rate).toFixed(2);
-    const lineTotal = +Math.max(0, gross - disc).toFixed(2);
-    const durLabel = effMinutes > 0 ? formatDurationLabel(effMinutes) : '0 min';
-    return {
-      productUnit: 'hour',
-      hoursVal: hrs,
-      minsVal: mins,
-      totalMinutes: effMinutes,
-      lengthVal: 0,
-      widthVal: 0,
-      dimUnit: 'min',
-      numbers: 1,
-      singleSqft: 1,
-      sqft: effMinutes,
-      billQty: effMinutes,
-      rate: rate,
-      gross: gross,
-      lineTotal: lineTotal,
-      sizeLabel: durLabel + ' (' + effMinutes + ' min)'
-    };
-  }
-
-  /* Piece or Pack unit */
-  if (unitType === 'pcs' || unitType === 'pack'){
-    const gross = +(nums * rate).toFixed(2);
-    const lineTotal = +Math.max(0, gross - disc).toFixed(2);
-    return {
-      productUnit: unitType,
-      lengthVal: 0,
-      widthVal: 0,
-      dimUnit: unitType,
-      numbers: nums,
-      singleSqft: 1,
-      sqft: nums,
-      billQty: nums,
-      rate: rate,
-      gross: gross,
-      lineTotal: lineTotal,
-      sizeLabel: nums + ' ' + unitType
-    };
-  }
-
-  /* Square-feet unit (Inches or Feet + Numbers) */
-  const len = Math.max(0, Number(it.lengthVal) || 0);
-  const wid = Math.max(0, Number(it.widthVal) || 0);
-  const dimUnit = it.dimUnit === 'ft' ? 'ft' : 'in';
-
-  let singleSqft = 0;
-  if (len > 0 && wid > 0){
-    singleSqft = dimUnit === 'in' ? ((len * wid) / 144) : (len * wid);
-  } else if (len > 0 && wid === 0){
-    singleSqft = dimUnit === 'in' ? (len / 12) : len;
-  } else {
-    singleSqft = 1;
-  }
-
-  const totalSqft = +(singleSqft * nums).toFixed(2);
-  const gross = +(totalSqft * rate).toFixed(2);
-  const lineTotal = +Math.max(0, gross - disc).toFixed(2);
-  const sizeLabel = (len > 0 && wid > 0)
-    ? (len + ' × ' + wid + ' ' + dimUnit)
-    : (len > 0 ? (len + ' ' + dimUnit) : '1 sqft');
-
-  return {
-    productUnit: 'sqft',
-    lengthVal: len,
-    widthVal: wid,
-    dimUnit: dimUnit,
-    numbers: nums,
-    singleSqft: +singleSqft.toFixed(3),
-    sqft: totalSqft,
-    billQty: totalSqft,
-    rate: rate,
-    gross: gross,
-    lineTotal: lineTotal,
-    sizeLabel: sizeLabel
-  };
-}
-
 ROUTES.pos = function(c){
   const D = Store.data;
-  if(!App.pos) App.pos = { cart:[], customerId:'', discount:0, additionalCharges:0, focusLineIdx:-1 };
+  if(!App.pos) App.pos = { cart:[], customerId:'', discount:0, additionalCharges:0 };
 
+  /* activate fixed-height POS layout */
   document.body.classList.add('pos-active');
   c.classList.add('pos-active');
 
+  /* auto-clear customer if it was deleted */
   if (App.pos.customerId && !Store.find('customers', App.pos.customerId)){
     App.pos.customerId = '';
   }
 
   c.innerHTML =
-    '<div class="page-head"><div><h1>Billing / POS</h1><p>Supports sqft (in/ft), pcs, pack &amp; Hourly/Minute services · Auto Rounded Off</p></div></div>'+
+    '<div class="page-head"><div><h1>Billing / POS</h1><p>Fast counter billing · F2 search · F9 pay</p></div></div>'+
     '<div class="pos-layout">'+
       '<div class="pos-products">'+
         '<div class="pos-search">'+
-          '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="pos-search" placeholder="Search products &amp; hourly services..." autocomplete="off"></div>'+
+          '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="pos-search" placeholder="Search products, SKU, barcode..." autocomplete="off"></div>'+
           '<select id="pos-cat"><option value="">All Categories</option>'+D.categories.map(function(cat){ return '<option value="'+cat.id+'">'+esc(cat.name)+'</option>'; }).join('')+'</select>'+
         '</div>'+
         '<div class="product-grid" id="pos-grid"></div>'+
       '</div>'+
       '<div class="pos-cart" id="pos-cart-panel"></div>'+
     '</div>'+
+    /* Mobile floating cart bar */
     '<div class="pos-cart-bar" id="pos-cart-bar">'+
       '<div class="cb-info" id="pos-cart-bar-info">'+
         '<div class="cb-count" id="pos-cart-count">0 items · Tap to view</div>'+
@@ -2650,6 +2301,7 @@ ROUTES.pos = function(c){
       '</div>'+
       '<button type="button" class="btn btn-primary" id="pos-cart-bar-pay">'+icon('check')+' Pay</button>'+
     '</div>'+
+    /* Mobile cart drawer */
     '<div class="pos-cart-drawer" id="pos-cart-drawer">'+
       '<div class="pcd-backdrop" id="pos-cart-drawer-backdrop"></div>'+
       '<div class="pcd-panel">'+
@@ -2663,11 +2315,11 @@ ROUTES.pos = function(c){
 
   let search = '', catFilter = '';
 
-  function getCartCountMap(){
+  /* ---------------- Product grid ---------------- */
+  function getCartQtyMap(){
     const map = {};
     (App.pos.cart || []).forEach(function(it){
-      const calc = calcIndustrialItem(it);
-      map[it.productId] = (map[it.productId] || 0) + (calc.productUnit === 'hour' ? 1 : calc.numbers);
+      map[it.productId] = (map[it.productId] || 0) + (Number(it.qty) || 0);
     });
     return map;
   }
@@ -2684,32 +2336,42 @@ ROUTES.pos = function(c){
       });
     }
     if(!list.length){
-      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">'+icon('package')+'<p>No products or services match.</p><button type="button" class="btn btn-primary" id="pos-add-prod">'+icon('plus')+' Add Product / Service</button></div>';
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">'+icon('package')+'<p>No products match.</p><button type="button" class="btn btn-primary" id="pos-add-prod">'+icon('plus')+' Add Product</button></div>';
       const ap = document.getElementById('pos-add-prod');
       if(ap) ap.onclick = function(){ navigate('products'); };
       return;
     }
-    const countMap = getCartCountMap();
+    const qtyMap = getCartQtyMap();
     let html = '';
     list.slice(0,200).forEach(function(p){
       const col = pc(p.colorIdx||0);
-      const addedCount = countMap[p.id] || 0;
-      const uType = getNormUnit(p.unit);
-      const uLabel = uType === 'hour' ? 'per min' : uType;
-      const qtyBadgeHtml = addedCount > 0
-        ? '<span class="pc-qty-box ok" title="Added: ' + addedCount + '">' + addedCount + '</span>'
-        : '';
+      const stock = Number(p.stock)||0;
+      const minStock = Number(p.minStock)||0;
+      const addedQty = qtyMap[p.id] || 0;
+      const remaining = stock - addedQty;
+      const isOut = stock<=0 && !D.settings.allowNegativeStock;
+
+      let qtyBadgeHtml = '';
+      if (addedQty > 0){
+        let badgeCls = 'ok';
+        if (remaining <= 0){
+          badgeCls = 'out';
+        } else if (remaining <= minStock){
+          badgeCls = 'low';
+        }
+        qtyBadgeHtml = '<span class="pc-qty-box ' + badgeCls + '" title="Added: ' + addedQty + ' · Remaining: ' + remaining + '">' + addedQty + '</span>';
+      }
 
       const imgHtml = p.imageUrl
         ? '<div class="pc-img" style="background:#fff"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
-        : '<div class="pc-img" style="background:'+col.bg+';color:'+col.fg+'">'+icon(uType==='hour'?'clock':'package',24)+'</div>';
-      html += '<div class="prod-card" data-pid="'+p.id+'">'+
+        : '<div class="pc-img" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',24)+'</div>';
+      html += '<div class="prod-card'+(isOut?' out':'')+'" data-pid="'+p.id+'">'+
         imgHtml+
         '<div class="pc-name">'+esc(p.name)+'</div>'+
         '<div class="pc-meta">'+
           '<span class="pc-price num">'+money(p.sellingPrice)+'</span>'+
           qtyBadgeHtml+
-          '<span class="pc-stock">'+esc(uLabel)+'</span>'+
+          '<span class="pc-stock">'+stock+' '+esc(p.unit||'pcs')+'</span>'+
         '</div>'+
       '</div>';
     });
@@ -2724,258 +2386,88 @@ ROUTES.pos = function(c){
   }
 
   function addToCart(p){
-    const uType = getNormUnit(p.unit);
-    if (uType === 'pcs' || uType === 'pack'){
-      const existingIdx = App.pos.cart.findIndex(function(it){ return it.productId === p.id && it.productUnit === uType; });
-      if (existingIdx > -1){
-        App.pos.cart[existingIdx].numbers = (parseInt(App.pos.cart[existingIdx].numbers, 10) || 1) + 1;
-        renderCart();
-        return;
-      }
+    const stock = Number(p.stock) || 0;
+    const allowNeg = !!(D.settings && D.settings.allowNegativeStock);
+    let ex = null;
+    for(let i=0;i<App.pos.cart.length;i++) if(App.pos.cart[i].productId===p.id) ex = App.pos.cart[i];
+    const currentQty = ex ? (Number(ex.qty) || 0) : 0;
+
+    if (!allowNeg && (stock <= 0 || (currentQty + 1) > stock)){
+      toast('Out of stock: ' + p.name, 'warning');
+      return;
     }
 
-    const newItem = {
-      productId: p.id,
-      name: p.name,
-      productUnit: uType,
-      price: Number(p.sellingPrice) || 0,
-      cost: Number(p.purchasePrice) || 0,
-      tax: Number(p.tax) || 0,
-      lengthVal: '',
-      widthVal: '',
-      dimUnit: 'in',
-      hoursVal: '',
-      minsVal: '',
-      numbers: 1,
-      qty: 1,
-      discount: 0
-    };
-    App.pos.cart.push(newItem);
-    App.pos.focusLineIdx = App.pos.cart.length - 1;
+    if(ex){
+      ex.qty++;
+    } else {
+      App.pos.cart.push({productId:p.id,name:p.name,price:Number(p.sellingPrice)||0,cost:Number(p.purchasePrice)||0,tax:Number(p.tax)||0,qty:1,discount:0});
+    }
     renderCart();
-
-    if (window.innerWidth <= 1024 && drawer){
-      renderCartInto(document.getElementById('pos-cart-drawer-body'));
-      drawer.classList.add('open');
-    }
-
-    setTimeout(function(){
-      const idx = App.pos.focusLineIdx;
-      if (idx >= 0){
-        const container = (window.innerWidth <= 1024 && drawer && drawer.classList.contains('open'))
-          ? document.getElementById('pos-cart-drawer-body')
-          : document.getElementById('pos-cart-panel');
-        if (container){
-          const targetInp = container.querySelector('[data-len="' + idx + '"]')
-            || container.querySelector('[data-hrs="' + idx + '"]')
-            || container.querySelector('[data-nums="' + idx + '"]');
-          if (targetInp){ targetInp.focus(); targetInp.select(); }
-        }
-        App.pos.focusLineIdx = -1;
-      }
-    }, 60);
   }
 
+  /* ---------------- Totals helper ---------------- */
   function computeTotals(){
     const cart = App.pos.cart;
     const isGST = (Store.data.settings && Store.data.settings.gstMode) === 'regular';
-    let subtotal = 0;
-    let totalQtySum = 0;
-    let totalPieces = 0;
-    let tax = 0;
-
-    cart.forEach(function(it){
-      const calc = calcIndustrialItem(it);
-      it.qty = calc.billQty;
-      subtotal += calc.lineTotal;
-      totalQtySum += calc.billQty;
-      totalPieces += calc.numbers;
-      if (isGST){
-        tax += calc.lineTotal * ((Number(it.tax) || 0) / 100);
-      }
-    });
-
+    const subtotal = sum(cart, function(it){ return it.price*it.qty - (it.discount||0); });
     const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
+    const tax = isGST
+      ? sum(cart, function(it){ const line=it.price*it.qty-(it.discount||0); return line*((it.tax||0)/100); })
+      : 0;
     const charges = Math.max(0,+App.pos.additionalCharges||0);
-    const grossTotal = +(subtotal - discount + tax + charges).toFixed(2);
-    const rnd = calcRoundedTotals(grossTotal);
-
-    return {
-      subtotal: +subtotal.toFixed(2),
-      discount: +discount.toFixed(2),
-      tax: +tax.toFixed(2),
-      charges: +charges.toFixed(2),
-      grossTotal: rnd.grossTotal,
-      roundOff: rnd.roundOff,
-      total: rnd.netAmount,
-      totalQtySum: +totalQtySum.toFixed(2),
-      totalPieces: totalPieces,
-      lineCount: cart.length,
-      isGST: isGST
-    };
+    const total = subtotal - discount + tax + charges;
+    const qtyCount = sum(cart, function(it){ return it.qty; });
+    return { subtotal, discount, tax, charges, total, qtyCount, isGST };
   }
 
+
+  /* ---------------- Update mobile bar ---------------- */
   function updateMobileBar(){
     const t = computeTotals();
     const cEl = document.getElementById('pos-cart-count');
     const tEl = document.getElementById('pos-cart-total');
-    if (cEl) cEl.textContent = t.lineCount + ' item' + (t.lineCount===1?'':'s') + ' · Tap to edit';
+    if (cEl) cEl.textContent = t.qtyCount + ' item' + (t.qtyCount===1?'':'s') + ' · Tap to view';
     if (tEl) tEl.textContent = money(t.total);
   }
 
-  function formatCustomerAddressPreview(cu){
-    if (!cu) return '';
-    const lines = [];
-    lines.push('<b>To. ' + esc((cu.name || '').toUpperCase()) + '</b>');
-    if (cu.address) lines.push(esc(cu.address));
-    const cityState = [cu.city, cu.state].filter(Boolean).join(' ');
-    if (cityState) lines.push(esc(cityState.toUpperCase()));
-    if (cu.pincode) lines.push('Pin Code : ' + esc(cu.pincode));
-    if (cu.mobile) lines.push('Ph: ' + esc(cu.mobile));
-    if (cu.gstin) lines.push('GSTIN : ' + esc(cu.gstin.toUpperCase()));
-    return '<div class="ind-cust-addr-box">' + lines.join('<br>') + '</div>';
-  }
-
+  /* ---------------- Render cart into any container ---------------- */
   function renderCartInto(target){
     if (!target) return;
     const cart = App.pos.cart;
     const t = computeTotals();
 
+    /* customer search */
     const currentCust = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
     const custHtml =
-      '<div class="cart-cust">'+
-        '<div class="cust-picker">'+
-          '<input type="text" class="cust-picker-input" placeholder="Search customer (To.) by name or mobile..." autocomplete="off" value="'+(currentCust?esc(currentCust.name):'')+'">'+
-          '<input type="hidden" class="cust-picker-id" value="'+esc(App.pos.customerId||'')+'">'+
-          (currentCust ? '<button type="button" class="cust-picker-clear" aria-label="Clear">'+icon('x',14)+'</button>' : '')+
-          '<div class="cust-picker-suggest" style="display:none"></div>'+
-        '</div>'+
-        (currentCust
-          ? formatCustomerAddressPreview(currentCust)
-          : '<div class="ind-cust-quick-add"><button type="button" class="btn btn-sm btn-ghost" data-quick-cust>+ Add Customer &amp; Address</button></div>')+
-      '</div>';
+      '<div class="cart-cust"><div class="cust-picker">'+
+        '<input type="text" class="cust-picker-input" placeholder="Search customer by name or mobile..." autocomplete="off" value="'+(currentCust?esc(currentCust.name):'')+'">'+
+        '<input type="hidden" class="cust-picker-id" value="'+esc(App.pos.customerId||'')+'">'+
+        (currentCust ? '<button type="button" class="cust-picker-clear" aria-label="Clear">'+icon('x',14)+'</button>' : '')+
+        '<div class="cust-picker-suggest" style="display:none"></div>'+
+      '</div></div>';
 
+    /* items */
     let itemsHtml = '';
     if (!cart.length){
-      itemsHtml = '<div class="cart-empty">'+icon('cart',32)+'<p style="margin-top:8px">Tap a product or hourly service to add to the bill.</p></div>';
+      itemsHtml = '<div class="cart-empty">'+icon('cart',32)+'<p style="margin-top:8px">Cart is empty. Tap products to add.</p></div>';
     } else {
       cart.forEach(function(it, idx){
-        const calc = calcIndustrialItem(it);
-        const uType = calc.productUnit;
-        const unit = it.dimUnit === 'ft' ? 'ft' : 'in';
-
-        if (uType === 'hour'){
-          /* Hourly / Minute-based Service Card */
-          itemsHtml +=
-            '<div class="ind-cart-item" data-cidx="'+idx+'">'+
-              '<div class="ind-ci-top">'+
-                '<div class="ind-ci-title-wrap">'+
-                  '<div class="ind-ci-title">'+esc(it.name)+'</div>'+
-                  '<div class="ind-ci-rate">Rate: '+money(calc.rate)+' / min ('+money(calc.rate * 60)+'/hr)</div>'+
-                '</div>'+
-                '<button type="button" class="ind-del-btn" data-del="'+idx+'" title="Remove">'+icon('x',15)+'</button>'+
-              '</div>'+
-              '<div class="ind-time-row">'+
-                '<div class="ind-field-grp">'+
-                  '<span class="ind-field-lbl">Hours</span>'+
-                  '<div class="ind-time-box">'+
-                    '<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="'+esc(it.hoursVal)+'" data-hrs="'+idx+'" />'+
-                    '<span class="ind-time-unit">hr</span>'+
-                  '</div>'+
-                '</div>'+
-                '<div class="ind-field-grp">'+
-                  '<span class="ind-field-lbl">Minutes</span>'+
-                  '<div class="ind-time-box">'+
-                    '<input type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="'+esc(it.minsVal)+'" data-mins="'+idx+'" />'+
-                    '<span class="ind-time-unit">min</span>'+
-                  '</div>'+
-                '</div>'+
-              '</div>'+
-              '<div class="ind-ci-bottom">'+
-                '<span class="ind-ci-sqft" data-sqft-lbl="'+idx+'">'+esc(calc.sizeLabel)+' × '+money(calc.rate)+'/min</span>'+
-                '<span class="ind-ci-total" data-tot-lbl="'+idx+'">'+money(calc.lineTotal)+'</span>'+
-              '</div>'+
-            '</div>';
-        } else if (uType === 'pcs' || uType === 'pack'){
-          /* Clean Qty Card for pcs / pack */
-          itemsHtml +=
-            '<div class="ind-cart-item" data-cidx="'+idx+'">'+
-              '<div class="ind-ci-top">'+
-                '<div class="ind-ci-title-wrap">'+
-                  '<div class="ind-ci-title">'+esc(it.name)+'</div>'+
-                  '<div class="ind-ci-rate">Rate: '+money(calc.rate)+' / '+esc(uType)+'</div>'+
-                '</div>'+
-                '<button type="button" class="ind-del-btn" data-del="'+idx+'" title="Remove">'+icon('x',15)+'</button>'+
-              '</div>'+
-              '<div class="ind-field-grp">'+
-                '<span class="ind-field-lbl">Quantity ('+esc(uType)+')</span>'+
-                '<div class="ind-num-stepper">'+
-                  '<button type="button" data-ndec="'+idx+'" aria-label="Decrease">−</button>'+
-                  '<input type="number" inputmode="numeric" min="1" step="1" value="'+calc.numbers+'" data-nums="'+idx+'" />'+
-                  '<button type="button" data-ninc="'+idx+'" aria-label="Increase">+</button>'+
-                '</div>'+
-              '</div>'+
-              '<div class="ind-ci-bottom">'+
-                '<span class="ind-ci-sqft" data-sqft-lbl="'+idx+'">Qty: <b>'+calc.numbers+' '+esc(uType)+'</b> × '+money(calc.rate)+'</span>'+
-                '<span class="ind-ci-total" data-tot-lbl="'+idx+'">'+money(calc.lineTotal)+'</span>'+
-              '</div>'+
-            '</div>';
-        } else {
-          /* Dimension Card for sqft (Inches / Feet + Numbers) */
-          itemsHtml +=
-            '<div class="ind-cart-item" data-cidx="'+idx+'">'+
-              '<div class="ind-ci-top">'+
-                '<div class="ind-ci-title-wrap">'+
-                  '<div class="ind-ci-title">'+esc(it.name)+'</div>'+
-                  '<div class="ind-ci-rate">Rate: '+money(calc.rate)+' / sqft</div>'+
-                '</div>'+
-                '<button type="button" class="ind-del-btn" data-del="'+idx+'" title="Remove">'+icon('x',15)+'</button>'+
-              '</div>'+
-              '<div class="ind-ci-controls">'+
-                '<div class="ind-ctrl-row">'+
-                  '<div class="ind-field-grp">'+
-                    '<span class="ind-field-lbl">Size (Length × Width)</span>'+
-                    '<div class="ind-size-box">'+
-                      '<input type="number" inputmode="decimal" min="0" step="any" placeholder="'+(unit==='in'?'L (in)':'L (ft)')+'" value="'+esc(it.lengthVal)+'" data-len="'+idx+'" />'+
-                      '<span class="ind-size-x">×</span>'+
-                      '<input type="number" inputmode="decimal" min="0" step="any" placeholder="'+(unit==='in'?'W (in)':'W (ft)')+'" value="'+esc(it.widthVal)+'" data-wid="'+idx+'" />'+
-                    '</div>'+
-                  '</div>'+
-                  '<div class="ind-field-grp">'+
-                    '<span class="ind-field-lbl">Unit</span>'+
-                    '<div class="ind-unit-toggle">'+
-                      '<button type="button" class="'+(unit==='in'?'active':'')+'" data-unit="'+idx+'" data-uval="in">Inches</button>'+
-                      '<button type="button" class="'+(unit==='ft'?'active':'')+'" data-unit="'+idx+'" data-uval="ft">Feet</button>'+
-                    '</div>'+
-                  '</div>'+
-                '</div>'+
-                '<div class="ind-field-grp">'+
-                  '<span class="ind-field-lbl">Numbers (Pieces)</span>'+
-                  '<div class="ind-num-stepper">'+
-                    '<button type="button" data-ndec="'+idx+'" aria-label="Decrease">−</button>'+
-                    '<input type="number" inputmode="numeric" min="1" step="1" value="'+calc.numbers+'" data-nums="'+idx+'" />'+
-                    '<button type="button" data-ninc="'+idx+'" aria-label="Increase">+</button>'+
-                  '</div>'+
-                '</div>'+
-              '</div>'+
-              '<div class="ind-ci-bottom">'+
-                '<span class="ind-ci-sqft" data-sqft-lbl="'+idx+'">'+esc(calc.sizeLabel)+' × '+calc.numbers+' nos = <b>'+calc.sqft.toFixed(2)+' sqft</b></span>'+
-                '<span class="ind-ci-total" data-tot-lbl="'+idx+'">'+money(calc.lineTotal)+'</span>'+
-              '</div>'+
-            '</div>';
-        }
+        const line = it.price*it.qty - (it.discount||0);
+        itemsHtml += '<div class="cart-item"><div class="ci-body"><b>'+esc(it.name)+'</b><small>'+money(it.price)+' × '+it.qty+'</small></div>'+
+          '<div class="qty-ctrl"><button type="button" data-dec="'+idx+'">−</button><input type="number" min="1" value="'+it.qty+'" data-qty="'+idx+'"/><button type="button" data-inc="'+idx+'">+</button></div>'+
+          '<div class="ci-total num">'+money(line)+'</div>'+
+          '<button type="button" class="btn-icon" data-del="'+idx+'">'+icon('x',14)+'</button></div>';
       });
     }
 
-    const roundPrefix = t.roundOff > 0 ? '+' : '';
-    const totalsHtml =
-      '<div class="cart-row"><span>Subtotal</span><span class="num" id="cart-sub-val">'+money(t.subtotal)+'</span></div>'+
-      '<div class="cart-row"><span>Discount</span><input type="number" inputmode="decimal" min="0" value="'+t.discount+'" data-disc/></div>'+
-      (t.isGST ? '<div class="cart-row"><span>Tax</span><span class="num" id="cart-tax-val">'+money(t.tax)+'</span></div>' : '')+
-      '<div class="cart-row"><span>Additional</span><input type="number" inputmode="decimal" min="0" value="'+t.charges+'" data-charges/></div>'+
-      '<div class="cart-row"><span>Gross Total</span><span class="num" id="cart-gross-val">'+money(t.grossTotal)+'</span></div>'+
-      '<div class="cart-row"><span>Rounded Off</span><span class="num" id="cart-round-val">'+roundPrefix+t.roundOff.toFixed(2)+'</span></div>'+
-      '<div class="cart-row grand"><span>Net Amount</span><span class="num" id="cart-grand-val">'+money(t.total)+'</span></div>';
+    /* totals */
+          const totalsHtml =
+      '<div class="cart-row"><span>Subtotal</span><span class="num">'+money(t.subtotal)+'</span></div>'+
+      '<div class="cart-row"><span>Discount</span><input type="number" min="0" value="'+t.discount+'" data-disc/></div>'+
+      (t.isGST ? '<div class="cart-row"><span>Tax</span><span class="num">'+money(t.tax)+'</span></div>' : '')+
+      '<div class="cart-row"><span>Additional</span><input type="number" min="0" value="'+t.charges+'" data-charges/></div>'+
+      '<div class="cart-row grand"><span>Grand Total</span><span class="num">'+money(t.total)+'</span></div>';
+
 
     target.innerHTML =
       '<div class="cart-head"><h3>Current Bill</h3>'+custHtml+'</div>'+
@@ -2986,123 +2478,26 @@ ROUTES.pos = function(c){
         '<button type="button" class="btn btn-primary" data-pay>'+icon('check')+' Pay</button>'+
       '</div>';
 
-    function refreshLiveLineAndTotals(idx){
-      const it = cart[idx];
-      if (!it) return;
-      const calc = calcIndustrialItem(it);
-      it.qty = calc.billQty;
-
-      [document.getElementById('pos-cart-panel'), document.getElementById('pos-cart-drawer-body')].forEach(function(box){
-        if (!box) return;
-        const sqEl = box.querySelector('[data-sqft-lbl="'+idx+'"]');
-        const totEl = box.querySelector('[data-tot-lbl="'+idx+'"]');
-        const numInp = box.querySelector('[data-nums="'+idx+'"]');
-        if (sqEl){
-          if (calc.productUnit === 'hour'){
-            sqEl.innerHTML = esc(calc.sizeLabel) + ' × ' + money(calc.rate) + '/min';
-          } else if (calc.productUnit === 'sqft'){
-            sqEl.innerHTML = esc(calc.sizeLabel)+' × '+calc.numbers+' nos = <b>'+calc.sqft.toFixed(2)+' sqft</b>';
-          } else {
-            sqEl.innerHTML = 'Qty: <b>'+calc.numbers+' '+esc(calc.productUnit)+'</b> × '+money(calc.rate);
-          }
-        }
-        if (totEl) totEl.textContent = money(calc.lineTotal);
-        if (numInp && document.activeElement !== numInp) numInp.value = calc.numbers;
-
-        const t2 = computeTotals();
-        const rp = t2.roundOff > 0 ? '+' : '';
-        const subEl = box.querySelector('#cart-sub-val');
-        const taxEl = box.querySelector('#cart-tax-val');
-        const grsEl = box.querySelector('#cart-gross-val');
-        const rndEl = box.querySelector('#cart-round-val');
-        const grdEl = box.querySelector('#cart-grand-val');
-        if (subEl) subEl.textContent = money(t2.subtotal);
-        if (taxEl) taxEl.textContent = money(t2.tax);
-        if (grsEl) grsEl.textContent = money(t2.grossTotal);
-        if (rndEl) rndEl.textContent = rp + t2.roundOff.toFixed(2);
-        if (grdEl) grdEl.textContent = money(t2.total);
-      });
-      updateMobileBar();
-      renderGrid();
-    }
-
-    $$('[data-len]', target).forEach(function(inp){
-      inp.oninput = function(){
-        const i = +inp.dataset.len;
-        cart[i].lengthVal = inp.value;
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-wid]', target).forEach(function(inp){
-      inp.oninput = function(){
-        const i = +inp.dataset.wid;
-        cart[i].widthVal = inp.value;
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-hrs]', target).forEach(function(inp){
-      inp.oninput = function(){
-        const i = +inp.dataset.hrs;
-        cart[i].hoursVal = inp.value;
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-mins]', target).forEach(function(inp){
-      inp.oninput = function(){
-        const i = +inp.dataset.mins;
-        cart[i].minsVal = inp.value;
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-nums]', target).forEach(function(inp){
-      inp.oninput = function(){
-        const i = +inp.dataset.nums;
-        cart[i].numbers = Math.max(1, parseInt(inp.value, 10) || 1);
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-ninc]', target).forEach(function(btn){
-      btn.onclick = function(){
-        const i = +btn.dataset.ninc;
-        cart[i].numbers = (Math.max(1, parseInt(cart[i].numbers, 10) || 1)) + 1;
-        refreshLiveLineAndTotals(i);
-      };
-    });
-    $$('[data-ndec]', target).forEach(function(btn){
-      btn.onclick = function(){
-        const i = +btn.dataset.ndec;
-        const cur = Math.max(1, parseInt(cart[i].numbers, 10) || 1);
-        if (cur > 1){
-          cart[i].numbers = cur - 1;
-          refreshLiveLineAndTotals(i);
-        }
-      };
-    });
-    $$('[data-unit]', target).forEach(function(btn){
-      btn.onclick = function(){
-        const i = +btn.dataset.unit;
-        cart[i].dimUnit = btn.dataset.uval;
-        renderCart();
-      };
-    });
-    $$('[data-del]', target).forEach(function(b){
-      b.onclick = function(){
-        cart.splice(+b.dataset.del, 1);
-        renderCart();
-      };
-    });
-
-    const quickCustBtn = target.querySelector('[data-quick-cust]');
-    if (quickCustBtn){
-      quickCustBtn.onclick = function(){
-        openCustomerModal(null, function(newCust){
-          if (newCust && newCust.id){
-            App.pos.customerId = newCust.id;
-            renderCart();
-          }
-        });
-      };
-    }
+    /* wire events */
+    $$('[data-inc]', target).forEach(function(b){ b.onclick = function(){
+      const i=+b.dataset.inc; const p=Store.find('products',cart[i].productId);
+      if(p && cart[i].qty+1>(Number(p.stock)||0) && !D.settings.allowNegativeStock){ toast('Out of stock: '+p.name,'warning'); return; }
+      cart[i].qty++; renderCart();
+    }; });
+    $$('[data-dec]', target).forEach(function(b){ b.onclick = function(){
+      const i=+b.dataset.dec; if(cart[i].qty>1) cart[i].qty--; else cart.splice(i,1); renderCart();
+    }; });
+    $$('[data-del]', target).forEach(function(b){ b.onclick = function(){ cart.splice(+b.dataset.del,1); renderCart(); }; });
+    $$('[data-qty]', target).forEach(function(inp){ inp.onchange = function(){
+      const i=+inp.dataset.qty; const p=Store.find('products',cart[i].productId);
+      let nextQty = Math.max(1,+inp.value||1);
+      if(p && !D.settings.allowNegativeStock && nextQty > (Number(p.stock)||0)){
+        toast('Out of stock: '+p.name,'warning');
+        nextQty = Math.max(1, Number(p.stock)||1);
+      }
+      cart[i].qty = nextQty;
+      renderCart();
+    }; });
 
     const discEl = target.querySelector('[data-disc]');
     if(discEl) discEl.onchange = function(e){ App.pos.discount = +e.target.value||0; renderCart(); };
@@ -3127,6 +2522,7 @@ ROUTES.pos = function(c){
     bindCustPicker(target);
   }
 
+  /* ---------------- Searchable customer picker ---------------- */
   function bindCustPicker(target){
     const input  = target.querySelector('.cust-picker-input');
     const hidden = target.querySelector('.cust-picker-id');
@@ -3151,8 +2547,7 @@ ROUTES.pos = function(c){
         return;
       }
       suggest.innerHTML = list.map(function(c){
-        const sub = [c.mobile, c.city, c.pincode].filter(Boolean).join(' · ');
-        return '<div class="cust-suggest-item" data-cid="'+esc(c.id)+'"><b>'+esc(c.name)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
+        return '<div class="cust-suggest-item" data-cid="'+esc(c.id)+'"><b>'+esc(c.name)+'</b>'+(c.mobile?'<small>'+esc(c.mobile)+'</small>':'')+'</div>';
       }).join('');
       suggest.style.display='block';
       $$('.cust-suggest-item', suggest).forEach(function(item){
@@ -3180,6 +2575,7 @@ ROUTES.pos = function(c){
     }
   }
 
+  /* ---------------- Main cart render (updates all views) ---------------- */
   function renderCart(){
     renderCartInto(document.getElementById('pos-cart-panel'));
     updateMobileBar();
@@ -3190,9 +2586,11 @@ ROUTES.pos = function(c){
     }
   }
 
+  /* ---------------- Filters ---------------- */
   document.getElementById('pos-search').oninput = function(e){ search = e.target.value; renderGrid(); };
   document.getElementById('pos-cat').onchange = function(e){ catFilter = e.target.value; renderGrid(); };
 
+  /* ---------------- Mobile bar / drawer ---------------- */
   const barInfo = document.getElementById('pos-cart-bar-info');
   const barPay  = document.getElementById('pos-cart-bar-pay');
   const drawer  = document.getElementById('pos-cart-drawer');
@@ -3200,7 +2598,7 @@ ROUTES.pos = function(c){
   const drawerBackdrop = document.getElementById('pos-cart-drawer-backdrop');
 
   function openDrawer(){
-    if(!App.pos.cart.length){ toast('Cart is empty. Tap a product first.','warning'); return; }
+    if(!App.pos.cart.length){ toast('Cart is empty. Add products first.','warning'); return; }
     renderCartInto(document.getElementById('pos-cart-drawer-body'));
     drawer.classList.add('open');
   }
@@ -3214,229 +2612,182 @@ ROUTES.pos = function(c){
   if(drawerClose)    drawerClose.onclick    = closeDrawer;
   if(drawerBackdrop) drawerBackdrop.onclick = closeDrawer;
 
+  /* ---------------- Payment modal ---------------- */
   function openPayment(){
-    const cart = App.pos.cart;
-    const preparedCart = cart.map(function(it){
-      const calc = calcIndustrialItem(it);
-      return Object.assign({}, it, {
-        qty: calc.billQty,
-        unit: calc.productUnit,
-        size: calc.sizeLabel,
-        numbers: calc.numbers,
-        sqft: calc.billQty,
-        dimUnit: calc.dimUnit,
-        lengthVal: calc.lengthVal,
-        widthVal: calc.widthVal,
-        hoursVal: calc.hoursVal || 0,
-        minsVal: calc.minsVal || 0,
-        totalMinutes: calc.totalMinutes || 0
-      });
-    });
+  const cart = App.pos.cart;
+  const subtotal = sum(cart, function(it){ return it.price*it.qty - (it.discount||0); });
+  const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
+  const charges = Math.max(0, +App.pos.additionalCharges||0);
+  const customer = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
+  const posState = customer && customer.state ? customer.state : null;
+  const gst = calculateBillGST(cart, {
+    cartDiscount: discount,
+    additionalCharges: charges,
+    placeOfSupply: posState
+  });
+  const tax = gst.totalGST;
+  const total = gst.grandTotal;
 
-    for (let i = 0; i < preparedCart.length; i++){
-      if (preparedCart[i].unit === 'hour' && preparedCart[i].qty <= 0){
-        toast('Enter hours or minutes for "' + preparedCart[i].name + '"', 'warning');
-        return;
-      }
-    }
+  const body =
+    '<div style="text-align:center;padding:8px 0 16px"><div style="font-size:12px;color:var(--text-3)">Amount due</div><div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div></div>'+
+    '<div class="form-grid">'+
+      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
+      field('Amount Received', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
+      field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
+      field('Notes', input('notes','','text','placeholder="Optional"'))+
+    '</div>'+
+    '<div style="margin-top:14px;padding:10px;background:var(--surface-2);border-radius:8px;font-size:12px;color:var(--text-2)">Change to return: <b class="num" id="chg">'+money(0)+'</b></div>';
 
-    const subtotal = sum(preparedCart, function(it){ return it.price*it.qty - (it.discount||0); });
-    const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
-    const charges = Math.max(0, +App.pos.additionalCharges||0);
-    const customer = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
-    const posState = customer && customer.state ? customer.state : null;
-    const gst = calculateBillGST(preparedCart, {
-      cartDiscount: discount,
-      additionalCharges: charges,
-      placeOfSupply: posState
-    });
-    const tax = gst.totalGST;
-    const rnd = calcRoundedTotals(gst.grandTotal);
-    const grossTotal = rnd.grossTotal;
-    const roundOff = rnd.roundOff;
-    const total = rnd.netAmount;
+  openModal({
+    title:'Complete Payment', body:body, saveText:'Complete Sale',
+    onSave: function(data, form){
+      const amtPaid = +data.amountPaid||0;
+      const method = data.method;
+      if(amtPaid<=0){ toast('Enter amount received','error'); return false; }
+      if(method!=='Credit' && amtPaid < total-0.01){ toast('Amount received is less than total','error'); return false; }
+      if(method==='Credit' && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
 
-    const body =
-      '<div style="text-align:center;padding:8px 0 16px">'+
-        '<div style="font-size:12px;color:var(--text-3)">Net Amount Due (Gross: '+money(grossTotal)+' · Round Off: '+(roundOff>0?'+':'')+roundOff.toFixed(2)+')</div>'+
-        '<div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div>'+
-      '</div>'+
-      '<div class="form-grid">'+
-        field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
-        field('Amount Received', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
-        field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
-        field('Notes', input('notes','','text','placeholder="Optional"'))+
-      '</div>'+
-      '<div style="margin-top:14px;padding:10px;background:var(--surface-2);border-radius:8px;font-size:12px;color:var(--text-2)">Change to return: <b class="num" id="chg">'+money(0)+'</b></div>';
+      const sale = {
+        customerId: App.pos.customerId||null,
+        customerName: customer?customer.name:'Walk-in',
+        items: gst.lines.map(function(l){
+          return {
+            productId: l.productId,
+            name: l.name,
+            hsn: l.hsn,
+            taxCategory: l.taxCategory,
+            taxRate: l.taxRate,
+            qty: l.qty,
+            price: l.price,
+            cost: (Store.find('products', l.productId) || {}).purchasePrice || 0,
+            discount: l.discount,
+            taxableValue: l.taxableValue,
+            cgst: l.cgst,
+            sgst: l.sgst,
+            igst: l.igst,
+            lineTotal: l.lineTotal
+          };
+        }),
+        subtotal: subtotal,
+        discount: discount,
+        tax: tax,
+        additionalCharges: charges,
+        total: total,
+        gstMode: gst.gstMode,
+        gstPriceMode: gst.priceMode,
+        placeOfSupply: gst.placeOfSupply,
+        totalTaxableValue: gst.totalTaxableValue,
+        totalCGST: gst.totalCGST,
+        totalSGST: gst.totalSGST,
+        totalIGST: gst.totalIGST,
+        totalGST: gst.totalGST,
+        rateBreakdown: gst.rateBreakdown,
+        payments: [{method:method, amount: method==='Credit'?0:Math.min(amtPaid,total), reference:data.reference||'', change:Math.max(0, amtPaid-total)}],
+        amountPaid: method==='Credit' ? 0 : Math.min(amtPaid,total),
+        balance: method==='Credit' ? total : Math.max(0, total-amtPaid),
+        notes: data.notes||''
+      };
 
-    openModal({
-      title:'Complete Payment', body:body, saveText:'Complete Sale',
-      onSave: function(data, form){
-        const amtPaid = +data.amountPaid||0;
-        const method = data.method;
-        if(amtPaid<=0){ toast('Enter amount received','error'); return false; }
-        if(method!=='Credit' && amtPaid < total-0.01){ toast('Amount received is less than total','error'); return false; }
-        if(method==='Credit' && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
+      sale.id = uid('sale');
+      sale.date = nowISO();
 
-        const sale = {
-          customerId: App.pos.customerId||null,
-          customerName: customer?customer.name:'Walk-in',
-          customerAddress: customer?(customer.address||''):'',
-          customerCity: customer?(customer.city||''):'',
-          customerState: customer?(customer.state||''):'',
-          customerPincode: customer?(customer.pincode||''):'',
-          customerGstin: customer?(customer.gstin||''):'',
-          customerMobile: customer?(customer.mobile||''):'',
-          items: gst.lines.map(function(l, i){
-            const srcIt = preparedCart[i] || {};
-            return {
-              productId: l.productId,
-              name: l.name,
-              unit: srcIt.unit || 'sqft',
-              size: srcIt.size || '1 sqft',
-              numbers: srcIt.numbers || 1,
-              sqft: srcIt.sqft || l.qty,
-              totalMinutes: srcIt.totalMinutes || 0,
-              hsn: l.hsn,
-              taxCategory: l.taxCategory,
-              taxRate: l.taxRate,
-              qty: l.qty,
-              price: l.price,
-              cost: (Store.find('products', l.productId) || {}).purchasePrice || 0,
-              discount: l.discount,
-              taxableValue: l.taxableValue,
-              cgst: l.cgst,
-              sgst: l.sgst,
-              igst: l.igst,
-              lineTotal: l.lineTotal
-            };
-          }),
-          subtotal: subtotal,
-          discount: discount,
-          tax: tax,
-          additionalCharges: charges,
-          grossTotal: grossTotal,
-          roundOff: roundOff,
-          total: total,
-          gstMode: gst.gstMode,
-          gstPriceMode: gst.priceMode,
-          placeOfSupply: gst.placeOfSupply,
-          totalTaxableValue: gst.totalTaxableValue,
-          totalCGST: gst.totalCGST,
-          totalSGST: gst.totalSGST,
-          totalIGST: gst.totalIGST,
-          totalGST: gst.totalGST,
-          rateBreakdown: gst.rateBreakdown,
-          payments: [{method:method, amount: method==='Credit'?0:Math.min(amtPaid,total), reference:data.reference||'', change:Math.max(0, amtPaid-total)}],
-          amountPaid: method==='Credit' ? 0 : Math.min(amtPaid,total),
-          balance: method==='Credit' ? total : Math.max(0, total-amtPaid),
-          notes: data.notes||''
-        };
-
-        sale.id = uid('sale');
-        sale.date = nowISO();
-
-        function finalizeLocalSale(saleRecord, stocksMap, nextInv){
-          Store.data.sales.unshift(saleRecord);
-          if (stocksMap){
-            for (const pid in stocksMap){
-              const p = Store.find('products', pid);
-              if (p) p.stock = stocksMap[pid];
+      function finalizeLocalSale(saleRecord, stocksMap, nextInv){
+        Store.data.sales.unshift(saleRecord);
+        if (stocksMap){
+          for (const pid in stocksMap){
+            const p = Store.find('products', pid);
+            if (p) p.stock = stocksMap[pid];
+          }
+        } else {
+          (saleRecord.items || []).forEach(function(it){
+            if (!it.productId) return;
+            const p = Store.find('products', it.productId);
+            if (p){
+              const prev = Number(p.stock) || 0;
+              const next = prev - (Number(it.qty) || 0);
+              p.stock = next;
+              Store.data.stockMovements.unshift({
+                id: uid('mov'), productId: p.id, productName: p.name, type: 'sale',
+                qty: -(Number(it.qty) || 0), prev: prev, next: next,
+                reference: saleRecord.invoiceNo, reason: 'Sale (Offline)', date: saleRecord.date
+              });
             }
-          }
-          if (nextInv) Store.data.shop.invoiceNext = nextInv;
-          if (method === 'Cash' && saleRecord.amountPaid > 0){
-            Store.data.cashTxns.unshift({
-              id: uid('cash'), type: 'in',
-              amount: Math.min(Number(saleRecord.amountPaid) || 0, Number(saleRecord.total) || 0),
-              method: 'Cash', category: 'Sale', reference: saleRecord.invoiceNo,
-              description: 'Sale ' + saleRecord.invoiceNo, date: saleRecord.date
-            });
-          }
-          if (customer){
-            customer.totalPurchases = (customer.totalPurchases || 0) + total;
-            customer.transactions = (customer.transactions || 0) + 1;
-            customer.lastPurchaseAt = saleRecord.date;
-            if (method === 'Credit') customer.balance = (customer.balance || 0) + total;
-          }
-          OfflineSync.saveSnapshot();
-          App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
-          closeDrawer();
-          renderCart(); renderGrid();
-          closeModal();
-        }
-
-        function saveSaleOffline(){
-          const prefix = Store.data.shop.invoicePrefix || 'INV';
-          const invNum = Number(Store.data.shop.invoiceNext) || 1;
-          const offlineInvNo = prefix + '-OFF-' + String(invNum).padStart(5, '0');
-          const localSale = Object.assign({}, sale, {
-            invoiceNo: offlineInvNo,
-            status: 'completed',
-            offlinePending: true
           });
-          IndusMetaStore.saveSaleMeta(localSale);
-          finalizeLocalSale(localSale, null, invNum + 1);
-          OfflineSync.enqueue({ op: 'sale.create', sale: JSON.parse(JSON.stringify(localSale)) });
-          toast('Sale saved offline: ' + offlineInvNo + ' (will sync automatically)', 'warning');
-          setTimeout(function(){ showInvoice(localSale); }, 120);
         }
-
-        if (!checkDeviceOnline()){
-          saveSaleOffline();
-          return false;
+        if (nextInv) Store.data.shop.invoiceNext = nextInv;
+        if (method === 'Cash' && saleRecord.amountPaid > 0){
+          Store.data.cashTxns.unshift({
+            id: uid('cash'), type: 'in',
+            amount: Math.min(Number(saleRecord.amountPaid) || 0, Number(saleRecord.total) || 0),
+            method: 'Cash', category: 'Sale', reference: saleRecord.invoiceNo,
+            description: 'Sale ' + saleRecord.invoiceNo, date: saleRecord.date
+          });
         }
+        if (customer){
+          customer.totalPurchases = (customer.totalPurchases || 0) + total;
+          customer.transactions = (customer.transactions || 0) + 1;
+          customer.lastPurchaseAt = saleRecord.date;
+          if (method === 'Credit') customer.balance = (customer.balance || 0) + total;
+        }
+        OfflineSync.saveSnapshot();
+        App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
+        renderCart(); renderGrid();
+        const custEl = document.getElementById('pos-cust'); if (custEl) custEl.value = '';
+        closeModal();
+      }
 
-        const btn = form.querySelector('#modal-save');
-        btn.disabled = true; btn.textContent = 'Processing...';
-
-        API.saveSale(sale).then(function(res){
-          const s = res.sale;
-          s.grossTotal = grossTotal;
-          s.roundOff = roundOff;
-          s.customerAddress = sale.customerAddress;
-          s.customerCity = sale.customerCity;
-          s.customerState = sale.customerState;
-          s.customerPincode = sale.customerPincode;
-          s.customerGstin = sale.customerGstin;
-          s.customerMobile = sale.customerMobile;
-          if (Array.isArray(s.items)){
-            s.items.forEach(function(sit, idx){
-              if (sale.items[idx]){
-                sit.unit = sale.items[idx].unit;
-                sit.size = sale.items[idx].size;
-                sit.numbers = sale.items[idx].numbers;
-                sit.sqft = sale.items[idx].sqft;
-                sit.totalMinutes = sale.items[idx].totalMinutes;
-              }
-            });
-          }
-          IndusMetaStore.saveSaleMeta(s);
-          finalizeLocalSale(s, res.productStocks || null, res.invoiceNext || null);
-          toast('Sale completed: ' + s.invoiceNo);
-          setTimeout(function(){ showInvoice(s); }, 120);
-        }).catch(function(e){
-          if (isNetworkError(e)){
-            saveSaleOffline();
-            return;
-          }
-          btn.disabled = false; btn.textContent = 'Complete Sale';
-          toast(e.message, 'error');
+      function saveSaleOffline(){
+        const prefix = Store.data.shop.invoicePrefix || 'INV';
+        const invNum = Number(Store.data.shop.invoiceNext) || 1;
+        const offlineInvNo = prefix + '-OFF-' + String(invNum).padStart(5, '0');
+        const localSale = Object.assign({}, sale, {
+          invoiceNo: offlineInvNo,
+          status: 'completed',
+          offlinePending: true
         });
+        finalizeLocalSale(localSale, null, invNum + 1);
+        OfflineSync.enqueue({ op: 'sale.create', sale: JSON.parse(JSON.stringify(localSale)) });
+        toast('Sale saved offline: ' + offlineInvNo + ' (will sync automatically)', 'warning');
+        setTimeout(function(){ showInvoice(localSale); }, 120);
+      }
 
+      if (!checkDeviceOnline()){
+        saveSaleOffline();
         return false;
       }
-    });
-    setTimeout(function(){
-      const inp = document.querySelector('input[name=amountPaid]');
-      const chg = document.getElementById('chg');
-      if(inp && chg) inp.oninput = function(){ const v=+inp.value||0; chg.textContent = money(Math.max(0,v-total)); };
-    },60);
-  }
 
+      const btn = form.querySelector('#modal-save');
+      btn.disabled = true; btn.textContent = 'Processing...';
+
+      API.saveSale(sale).then(function(res){
+        const s = res.sale;
+        finalizeLocalSale(s, res.productStocks || null, res.invoiceNext || null);
+        toast('Sale completed: ' + s.invoiceNo);
+        setTimeout(function(){ showInvoice(s); }, 120);
+      }).catch(function(e){
+        if (isNetworkError(e)){
+          saveSaleOffline();
+          return;
+        }
+        btn.disabled = false; btn.textContent = 'Complete Sale';
+        toast(e.message, 'error');
+      });
+
+      return false;
+    }
+  });
+  setTimeout(function(){
+    const inp = document.querySelector('input[name=amountPaid]');
+    const chg = document.getElementById('chg');
+    if(inp && chg) inp.oninput = function(){ const v=+inp.value||0; chg.textContent = money(Math.max(0,v-total)); };
+  },60);
+}
+
+  /* ---------------- First render ---------------- */
   renderGrid();
   renderCart();
 
+  /* ---------------- Keyboard shortcuts ---------------- */
   document.onkeydown = function(e){
     if(App.route!=='pos'){ document.onkeydown=null; return; }
     if(e.key==='F2'){ e.preventDefault(); const el=document.getElementById('pos-search'); if(el) el.focus(); }
@@ -3497,61 +2848,41 @@ function showWhatsAppAndroidOnlyPopup(){
 }
 
 function buildWhatsAppReceiptText(sale){
-  enrichIndustrialSale(sale);
   const shop = Store.data.shop || {};
   const isGST = (sale.gstMode || 'none') === 'regular';
-  const rnd = (sale.grossTotal != null && sale.roundOff != null)
-    ? { grossTotal: Number(sale.grossTotal), roundOff: Number(sale.roundOff), netAmount: Number(sale.total) }
-    : calcRoundedTotals(sale.total || 0);
   const lines = [];
   lines.push('*' + (shop.name || 'PADMA STORE').toUpperCase() + '*');
   if (shop.phone) lines.push('Ph: ' + shop.phone);
   if (isGST && shop.gstin) lines.push('GSTIN: ' + shop.gstin);
   lines.push('--------------------------------');
-  lines.push((isGST ? 'Tax Invoice: ' : 'Bill No: ') + '*' + (sale.invoiceNo || '') + '*');
+  lines.push((isGST ? 'Tax Invoice: ' : 'Invoice: ') + '*' + (sale.invoiceNo || '') + '*');
   lines.push('Date: ' + fmtDateTime(sale.date));
   if (sale.customerName && sale.customerName !== 'Walk-in'){
-    lines.push('To: ' + sale.customerName);
+    lines.push('Customer: ' + sale.customerName);
   }
-  const waCust = sale.customerId ? Store.find('customers', sale.customerId) : null;
-  const waCustGstin = (waCust && waCust.gstin) || sale.customerGstin || '';
-  if (waCustGstin) lines.push('Customer GSTIN: ' + waCustGstin.toUpperCase());
   lines.push('--------------------------------');
   (sale.items || []).forEach(function(it, idx){
-    const qVal = Number(it.sqft != null ? it.sqft : it.qty) || 0;
-    const uStr = getNormUnit(it.unit);
-    let desc = it.name;
-    let qtyLine = '';
-    if (uStr === 'hour'){
-      desc = it.name + ' (' + formatDurationLabel(qVal) + ')';
-      qtyLine = '   Time: ' + qVal + ' min × ' + money(it.price) + '/min';
-    } else if (uStr === 'pcs' || uStr === 'pack'){
-      qtyLine = '   Qty: ' + qVal + ' ' + uStr + ' × ' + money(it.price);
-    } else {
-      if (it.size) desc = it.name + ' (' + it.size + ' × ' + (it.numbers || 1) + ')';
-      qtyLine = '   Qty: ' + qVal.toFixed(2) + ' sqft × ' + money(it.price);
-    }
-    const amt = Number(it.lineTotal || (it.price * qVal)) || 0;
-    lines.push((idx + 1) + '. ' + desc);
-    lines.push(qtyLine + ' = *' + money(amt) + '*');
+    const amt = Number(it.lineTotal || (it.price * it.qty)) || 0;
+    lines.push((idx + 1) + '. ' + it.name);
+    lines.push('   ' + it.qty + ' x ' + money(it.price) + ' = *' + money(amt) + '*');
   });
   lines.push('--------------------------------');
+  if (isGST){
+    const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
+    const gstVal = Number(sale.totalGST || sale.tax || 0);
+    lines.push('Taxable Value: ' + money(taxableVal));
+    if (gstVal > 0) lines.push('GST: ' + money(gstVal));
+    if (Number(sale.totalCGST) > 0) lines.push('CGST: ' + money(sale.totalCGST));
+    if (Number(sale.totalSGST) > 0) lines.push('SGST: ' + money(sale.totalSGST));
+    if (Number(sale.totalIGST) > 0) lines.push('IGST: ' + money(sale.totalIGST));
+  } else {
+    lines.push('Subtotal: ' + money(sale.subtotal || 0));
+  }
   if (Number(sale.discount) > 0) lines.push('Discount: -' + money(sale.discount));
   if (Number(sale.additionalCharges) > 0) lines.push('Additional: ' + money(sale.additionalCharges));
-  if (isGST){
-    const gVal = Number(sale.totalGST || sale.tax || 0);
-    let cg = Number(sale.totalCGST) || 0;
-    let sg = Number(sale.totalSGST) || 0;
-    const ig = Number(sale.totalIGST) || 0;
-    if (gVal > 0 && cg === 0 && sg === 0 && ig === 0){ cg = +(gVal/2).toFixed(2); sg = +(gVal - cg).toFixed(2); }
-    lines.push('Total: ' + money(sale.subtotal || 0));
-    lines.push('GST: ' + money(gVal));
-    if (ig > 0){ lines.push('IGST: ' + money(ig)); } else { lines.push('CGST: ' + money(cg)); lines.push('SGST: ' + money(sg)); }
-  }
-  lines.push('Gross Total: ' + money(rnd.grossTotal));
-  lines.push('Rounded Off: ' + (rnd.roundOff > 0 ? '+' : '') + rnd.roundOff.toFixed(2));
-  lines.push('*NET AMOUNT: ' + money(rnd.netAmount) + '*');
-  lines.push(numberToWordsINR(rnd.netAmount));
+  lines.push('*TOTAL: ' + money(sale.total || 0) + '*');
+  lines.push('Paid: ' + money(sale.amountPaid || 0));
+  if (Number(sale.balance) > 0) lines.push('Balance Due: ' + money(sale.balance));
   lines.push('--------------------------------');
   lines.push(Store.data.settings.invoiceFooter || 'Thank you for shopping with us!');
   return lines.join('\n');
@@ -3566,15 +2897,11 @@ function formatWhatsAppPhone(raw){
 }
 
 function buildThermalReceiptText(sale, cols){
-  enrichIndustrialSale(sale);
   cols = cols || 32;
   const shop = Store.data.shop || {};
   const isGST = (sale.gstMode || 'none') === 'regular';
   const sym = shop.currencySymbol || 'Rs.';
   const sep = '-'.repeat(cols);
-  const rnd = (sale.grossTotal != null && sale.roundOff != null)
-    ? { grossTotal: Number(sale.grossTotal), roundOff: Number(sale.roundOff), netAmount: Number(sale.total) }
-    : calcRoundedTotals(sale.total || 0);
 
   function fmtAmt(n){
     return sym + Number(n || 0).toFixed(2);
@@ -3600,51 +2927,37 @@ function buildThermalReceiptText(sale, cols){
   if (shop.phone) out.push(center('Ph: ' + shop.phone));
   if (isGST && shop.gstin) out.push(center('GSTIN: ' + shop.gstin));
   out.push(sep);
-  out.push(center(isGST ? 'TAX INVOICE' : 'BILL'));
+  out.push(center(isGST ? 'TAX INVOICE' : 'RETAIL INVOICE'));
   out.push(lr('No: ' + (sale.invoiceNo || ''), fmtDate(sale.date)));
   if (sale.customerName && sale.customerName !== 'Walk-in'){
     out.push('To: ' + sale.customerName);
   }
-  const thCust = sale.customerId ? Store.find('customers', sale.customerId) : null;
-  const thCustGstin = (thCust && thCust.gstin) || sale.customerGstin || '';
-  if (thCustGstin) out.push('GSTIN: ' + thCustGstin.toUpperCase());
   out.push(sep);
-  out.push(lr('Description', 'Total Amt'));
+  out.push(lr('Item  Qty x Rate', 'Amount'));
   out.push(sep);
 
   (sale.items || []).forEach(function(it){
-    const qVal = Number(it.sqft != null ? it.sqft : it.qty) || 0;
-    const uStr = getNormUnit(it.unit);
-    const amt = fmtAmt(it.lineTotal || (it.price * qVal));
+    const amt = fmtAmt(it.lineTotal || (it.price * it.qty));
     out.push(String(it.name || '').slice(0, cols));
-    if (uStr === 'hour'){
-      out.push(('  ' + formatDurationLabel(qVal) + ' (' + qVal + ' min)').slice(0, cols));
-      out.push(lr('  ' + qVal + ' min x ' + Number(it.price || 0).toFixed(2), amt));
-    } else if (uStr === 'pcs' || uStr === 'pack'){
-      out.push(lr('  ' + qVal + ' ' + uStr + ' x ' + Number(it.price || 0).toFixed(2), amt));
-    } else {
-      if (it.size) out.push(('  ' + it.size + ' x ' + (it.numbers || 1) + ' nos').slice(0, cols));
-      out.push(lr('  ' + qVal.toFixed(2) + ' sqft x ' + Number(it.price || 0).toFixed(2), amt));
-    }
+    out.push(lr('  ' + it.qty + ' x ' + Number(it.price || 0).toFixed(2), amt));
   });
 
   out.push(sep);
+  if (isGST){
+    const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
+    const gstVal = Number(sale.totalGST || sale.tax || 0);
+    out.push(lr('Taxable Value', fmtAmt(taxableVal)));
+    if (gstVal > 0) out.push(lr('GST', fmtAmt(gstVal)));
+    if (Number(sale.totalCGST) > 0) out.push(lr('CGST', fmtAmt(sale.totalCGST)));
+    if (Number(sale.totalSGST) > 0) out.push(lr('SGST', fmtAmt(sale.totalSGST)));
+    if (Number(sale.totalIGST) > 0) out.push(lr('IGST', fmtAmt(sale.totalIGST)));
+  } else {
+    out.push(lr('Subtotal', fmtAmt(sale.subtotal || 0)));
+  }
   if (Number(sale.discount) > 0) out.push(lr('Discount', '-' + fmtAmt(sale.discount)));
   if (Number(sale.additionalCharges) > 0) out.push(lr('Additional', fmtAmt(sale.additionalCharges)));
-  if (isGST){
-    const gVal = Number(sale.totalGST || sale.tax || 0);
-    let cg = Number(sale.totalCGST) || 0;
-    let sg = Number(sale.totalSGST) || 0;
-    const ig = Number(sale.totalIGST) || 0;
-    if (gVal > 0 && cg === 0 && sg === 0 && ig === 0){ cg = +(gVal/2).toFixed(2); sg = +(gVal - cg).toFixed(2); }
-    out.push(lr('Total', fmtAmt(sale.subtotal || 0)));
-    out.push(lr('GST', fmtAmt(gVal)));
-    if (ig > 0){ out.push(lr('IGST', fmtAmt(ig))); } else { out.push(lr('CGST', fmtAmt(cg))); out.push(lr('SGST', fmtAmt(sg))); }
-  }
-  out.push(lr('Gross Total', fmtAmt(rnd.grossTotal)));
-  out.push(lr('Rounded Off', (rnd.roundOff > 0 ? '+' : '') + rnd.roundOff.toFixed(2)));
   out.push(sep);
-  out.push(lr('NET AMOUNT', fmtAmt(rnd.netAmount)));
+  out.push(lr('TOTAL', fmtAmt(sale.total || 0)));
   out.push(sep);
   out.push(lr('Paid', fmtAmt(sale.amountPaid || 0)));
   if (Number(sale.balance) > 0) out.push(lr('Balance Due', fmtAmt(sale.balance)));
@@ -3694,6 +3007,7 @@ function launchWhatsAppShare(sale, rawPhone){
 }
 
 function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
+  /* Native Android APK Thermal Print (Direct Bluetooth SPP or USB Host — zero third-party app) */
   if (hasNativeAndroidPrint() && (paperSize === '58mm' || paperSize === '80mm') && sale){
     const cols = paperSize === '58mm' ? 32 : 48;
     const b64 = utf8ToBase64(buildThermalReceiptText(sale, cols));
@@ -3712,50 +3026,35 @@ function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
     ? '@page{size:80mm auto;margin:0}body{width:76mm;margin:0 auto;padding:3mm 2mm;font-family:"Courier New",Consolas,monospace;font-size:11.5px;color:#000}'
     : paperSize === '58mm'
       ? '@page{size:58mm auto;margin:0}body{width:54mm;margin:0 auto;padding:2mm 1.5mm;font-family:"Courier New",Consolas,monospace;font-size:10.5px;color:#000}'
-      : '@page{size:A4;margin:10mm}body{font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;padding:12px;color:#111827;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+      : '@page{size:A4;margin:12mm}body{font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}';
 
-  const docHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Bill</title><style>' +
+  const docHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Receipt</title><style>' +
     '*{box-sizing:border-box}' + pageCSS +
     '.invoice{width:100%;max-width:780px;margin:auto}' +
-    '.ind-color-inv{background:#ffffff;color:#111827;border-radius:12px;border:1px solid #cbd5e1;overflow:hidden}' +
-    '.ind-cinv-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 20px;background:linear-gradient(135deg,#eef2ff 0%,#f8fafc 100%);border-bottom:2px solid #4f46e5}' +
-    '.ind-cinv-company{display:flex;align-items:flex-start;gap:12px;max-width:64%}' +
-    '.ind-cinv-logo{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #e2e8f0;padding:3px;flex-shrink:0}' +
-    '.ind-cinv-company h2{font-size:19px;font-weight:800;color:#111827;margin:0 0 3px;line-height:1.2}' +
-    '.ind-cinv-company p{font-size:11.5px;color:#475569;margin:0;line-height:1.45}' +
-    '.ind-cinv-meta{text-align:right;flex-shrink:0}' +
-    '.ind-cinv-badge{display:inline-block;background:#4f46e5;color:#ffffff;font-size:11px;font-weight:800;letter-spacing:1.2px;padding:4px 11px;border-radius:6px;margin-bottom:7px;text-transform:uppercase}' +
-    '.ind-cinv-meta-table{font-size:11.5px;color:#334155;margin-left:auto}' +
-    '.ind-cinv-meta-table td{padding:1px 0 1px 8px;border:none}' +
-    '.ind-cinv-meta-table td:first-child{color:#64748b;font-weight:600;text-align:left;padding-left:0}' +
-    '.ind-cinv-meta-table td:last-child{font-weight:700;color:#0f172a;text-align:right}' +
-    '.ind-cinv-billto{margin:14px 20px;padding:11px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #4f46e5;border-radius:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}' +
-    '.ind-cinv-billto-left small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#4f46e5;margin-bottom:2px}' +
-    '.ind-cinv-billto-left b{display:block;font-size:13.5px;color:#0f172a;margin-bottom:2px}' +
-    '.ind-cinv-billto-left span{display:block;font-size:11.5px;color:#475569;line-height:1.45}' +
-    '.ind-cinv-tbl-wrap{padding:0 20px}' +
-    '.ind-cinv-table{width:100%;border-collapse:collapse;font-size:12px;border:1px solid #e2e8f0}' +
-    '.ind-cinv-table th{background:#4f46e5;color:#ffffff;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:9px 10px;text-align:left}' +
-    '.ind-cinv-table th.num,.ind-cinv-table td.num{text-align:right;white-space:nowrap}' +
-    '.ind-cinv-table td{padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#1e293b;vertical-align:top}' +
-    '.ind-cinv-table tbody tr:nth-child(even){background:#f8fafc}' +
-    '.ind-cinv-table tfoot td{background:#eef2ff;color:#1e1b4b;font-weight:800;padding:8px 10px;border-top:1.5px solid #c7d2fe}' +
-    '.ind-cinv-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:14px 20px}' +
-    '.ind-cinv-left-notes{flex:1;font-size:11.5px;color:#475569}' +
-    '.ind-cinv-words-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 11px;font-size:11.5px;font-weight:700;color:#1e293b;margin-bottom:6px}' +
-    '.ind-cinv-eoe{font-size:10.5px;font-weight:700;color:#64748b}' +
-    '.ind-cinv-totals{width:100%;max-width:290px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:12px}' +
-    '.ind-cinv-trow{display:flex;justify-content:space-between;padding:3px 0;color:#475569}' +
-    '.ind-cinv-trow.net{margin-top:6px;padding-top:7px;border-top:2px solid #4f46e5;font-size:15px;font-weight:800;color:#111827}' +
-    '.ind-cinv-trow.net span:last-child{color:#4f46e5}' +
-    '.ind-cinv-footer{padding:11px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;font-weight:600;color:#475569}' +
+    '.inv-head{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}' +
+    '.invoice.thermal-80 .inv-head,.invoice.thermal-58 .inv-head{flex-direction:column;text-align:center;gap:4px;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:8px}' +
+    '.invoice.thermal-80 .inv-head>div,.invoice.thermal-58 .inv-head>div{justify-content:center;text-align:center!important}' +
+    '.invoice.thermal-80 h2,.invoice.thermal-58 h2{font-size:14px;margin:0}' +
+    'table{width:100%;border-collapse:collapse;font-size:inherit}' +
+    'th,td{padding:5px 4px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top}' +
+    'th{background:#f3f4f6;font-size:10.5px;text-transform:uppercase}' +
+    '.invoice.thermal-80 th,.invoice.thermal-80 td,.invoice.thermal-58 th,.invoice.thermal-58 td{padding:3px 1px;border-bottom:1px dashed #999}' +
+    '.invoice.thermal-80 th,.invoice.thermal-58 th{background:none;border-top:1px dashed #000;border-bottom:1px dashed #000}' +
+    '.num{text-align:right;white-space:nowrap}' +
+    '.totals{width:100%;max-width:280px;margin-left:auto;margin-top:12px}' +
+    '.invoice.thermal-80 .totals,.invoice.thermal-58 .totals{max-width:100%;margin-top:8px}' +
+    '.totals .row{display:flex;justify-content:space-between;padding:3px 0}' +
+    '.totals .row.grand{border-top:2px solid #111;margin-top:5px;padding-top:6px;font-weight:800;font-size:14px}' +
+    '.invoice.thermal-80 .totals .row.grand,.invoice.thermal-58 .totals .row.grand{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;font-size:13px}' +
     '</style></head><body>' + invoiceEl.outerHTML + '</body></html>';
 
+  /* Native Android A4 PrintManager */
   if (window.PadmaNativePrint && typeof window.PadmaNativePrint.printHtml === 'function'){
-    window.PadmaNativePrint.printHtml(docHtml, (sale && sale.invoiceNo) || 'PADMA Bill');
+    window.PadmaNativePrint.printHtml(docHtml, (sale && sale.invoiceNo) || 'PADMA Invoice');
     return;
   }
 
+  /* Desktop Browser / Windows Electron App Print */
   const win = window.open('', '_blank');
   if (win){
     win.document.open();
@@ -3765,6 +3064,7 @@ function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
     return;
   }
 
+  /* Hidden iframe fallback if browser popups are blocked */
   let frame = document.getElementById('padma-print-frame');
   if (frame) frame.remove();
   frame = document.createElement('iframe');
@@ -3785,74 +3085,7 @@ function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
   }, 350);
 }
 
-function downloadInvoicePdf(sale){
-  const invEl = document.getElementById('invoice-print');
-  if (!invEl){
-    toast('Invoice preview not ready', 'warning');
-    return;
-  }
-  const btn = document.getElementById('modal-download-pdf');
-  const origHtml = btn ? btn.innerHTML : '';
-  if (btn){
-    btn.disabled = true;
-    btn.textContent = 'Saving PDF...';
-  }
-
-  const safeInv = String((sale && sale.invoiceNo) || ('BILL-' + todayISO())).replace(/[^a-zA-Z0-9_-]+/g, '_');
-  const filename = safeInv + '.pdf';
-
-  /* Clone invoice element in clean A4 styling so thermal preview toggle never shrinks the PDF */
-  const clone = invEl.cloneNode(true);
-  clone.classList.remove('thermal-80', 'thermal-58');
-  clone.style.width = '760px';
-  clone.style.maxWidth = '760px';
-  clone.style.padding = '12px';
-  clone.style.background = '#ffffff';
-
-  const opt = {
-    margin: 8,
-    filename: filename,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0, backgroundColor: '#ffffff' },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  };
-
-  if (typeof html2pdf !== 'undefined'){
-    const worker = html2pdf().set(opt).from(clone);
-    /* Native Android APK: export PDF directly to Downloads via MediaStore */
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
-      worker.outputPdf('datauristring').then(function(dataUri){
-        const comma = String(dataUri || '').indexOf(',');
-        const b64 = comma > -1 ? dataUri.slice(comma + 1) : '';
-        if (b64){
-          window.PadmaNativePrint.saveFile(b64, filename, 'application/pdf');
-        } else {
-          toast('Could not generate PDF data', 'error');
-        }
-      }).catch(function(err){
-        toast('PDF export failed: ' + ((err && err.message) || err), 'error');
-      }).finally(function(){
-        if (btn){ btn.disabled = false; btn.innerHTML = origHtml; }
-      });
-      return;
-    }
-
-    /* Desktop Browser / Windows Electron / Mobile Web Browser */
-    worker.save().then(function(){
-      toast('Downloaded: ' + filename);
-    }).catch(function(err){
-      toast('PDF download failed: ' + ((err && err.message) || err), 'error');
-    }).finally(function(){
-      if (btn){ btn.disabled = false; btn.innerHTML = origHtml; }
-    });
-  } else {
-    if (btn){ btn.disabled = false; btn.innerHTML = origHtml; }
-    printInvoiceHtml(invEl, 'a4', sale, {});
-  }
-}
-
 function showInvoice(sale){
-  enrichIndustrialSale(sale);
   const shop = Store.data.shop;
   let paperSize = hasNativeAndroidPrint() ? '58mm' : 'a4';
   let printerMode = 'bluetooth';
@@ -3866,74 +3099,36 @@ function showInvoice(sale){
   } catch(e){}
 
   const customer = sale.customerId ? Store.find('customers', sale.customerId) : null;
-  const savedMobile = (customer && customer.mobile) ? customer.mobile : (sale.customerMobile || '');
-  const custGstin = ((customer && customer.gstin) || sale.customerGstin || '').trim();
+  const savedMobile = customer && customer.mobile ? customer.mobile : '';
 
-  const gstMode = sale.gstMode || (Store.data.settings && Store.data.settings.gstMode) || 'none';
+  const logoHtml = shop.logo
+    ? '<img src="'+shop.logo+'" style="width:52px;height:52px;object-fit:contain;border-radius:8px;margin-right:10px"/>'
+    : '';
+
+  const gstMode = sale.gstMode || 'none';
   const isGST = gstMode === 'regular';
-  const heading = isGST ? 'TAX INVOICE' : 'BILL';
+  const isComposition = gstMode === 'composition';
+  const heading = isGST ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE');
   const items = sale.items || [];
 
-  /* Company Header Details + Logo */
-  const logoHtml = shop.logo
-    ? '<img class="ind-cinv-logo" src="'+shop.logo+'" alt="Logo"/>'
-    : '';
-  const shopAddrLine = [shop.address, shop.city, shop.state, shop.pincode].filter(Boolean).join(', ');
-
-  /* Customer Address Block ("To. SATHEESH TRADERS / Address / City State / Pin Code / GSTIN") */
-  const custNameStr = (sale.customerName || 'Walk-in').toUpperCase();
-  const cAddr = (customer && customer.address) || sale.customerAddress || '';
-  const cCity = (customer && customer.city) || sale.customerCity || '';
-  const cState = (customer && customer.state) || sale.customerState || '';
-  const cPin = (customer && customer.pincode) || sale.customerPincode || '';
-
-  const custAddrParts = [];
-  if (cAddr) custAddrParts.push(esc(cAddr.toUpperCase()));
-  const cityStateLine = [cCity, cState].filter(Boolean).join(' ').toUpperCase();
-  if (cityStateLine) custAddrParts.push(esc(cityStateLine));
-  if (cPin) custAddrParts.push('Pin Code : ' + esc(cPin));
-  if (savedMobile) custAddrParts.push('Phone : ' + esc(savedMobile));
-  if (custGstin) custAddrParts.push('<b>GSTIN : ' + esc(custGstin.toUpperCase()) + '</b>');
-
-  const dtObj = sale.date ? new Date(sale.date) : new Date();
-  const dateStr = dtObj.toLocaleDateString('en-GB');
-  const timeStr = dtObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-
-  /* Table Rows: S.No | Description | Qty / Time | Rate | Total Amt */
-  let totalQtySum = 0;
-  const itemsHtml = items.map(function(it, idx){
-    const qVal = Number(it.sqft != null ? it.sqft : it.qty) || 0;
-    totalQtySum += qVal;
-    const uStr = getNormUnit(it.unit);
-    let descExtra = '';
-    let qtyDisplay = qVal.toFixed(2);
-    let rateDisplay = Number(it.price || 0).toFixed(2);
-
-    if (uStr === 'hour'){
-      descExtra = ' <small style="color:#4f46e5;font-weight:600">(' + esc(formatDurationLabel(qVal)) + ')</small>';
-      qtyDisplay = qVal + ' min';
-      rateDisplay = Number(it.price || 0).toFixed(2) + '/m';
-    } else if (uStr === 'pcs' || uStr === 'pack'){
-      qtyDisplay = qVal + ' ' + esc(uStr);
-    } else {
-      qtyDisplay = qVal.toFixed(2) + ' sqft';
-      if (it.size){
-        descExtra = ' <small style="color:#475569">(' + esc(it.size) + ' × ' + (it.numbers || 1) + ' nos)</small>';
-      }
-    }
-
-    const amt = Number(it.lineTotal != null ? it.lineTotal : (it.price * qVal)) || 0;
+  const itemsHtml = items.map(function(it){
+    const subParts = [];
+    if (isGST && it.hsn) subParts.push('HSN ' + esc(it.hsn));
+    if (isGST && (it.taxRate || 0) > 0) subParts.push('GST ' + it.taxRate + '%');
+    const subLine = subParts.length
+      ? '<br><small style="color:#666">' + subParts.join(' · ') + '</small>'
+      : '';
     return '<tr>'+
-      '<td class="num" style="width:46px">'+(idx + 1)+'</td>'+
-      '<td><b>'+esc(it.name)+'</b>'+descExtra+'</td>'+
-      '<td class="num" style="width:105px">'+qtyDisplay+'</td>'+
-      '<td class="num" style="width:95px">'+rateDisplay+'</td>'+
-      '<td class="num" style="width:115px"><b>'+amt.toFixed(2)+'</b></td>'+
+      '<td>'+esc(it.name)+subLine+'</td>'+
+      '<td class="num">'+it.qty+'</td>'+
+      '<td class="num">'+money(it.price)+'</td>'+
+      '<td class="num">'+money(it.lineTotal||it.price*it.qty)+'</td>'+
     '</tr>';
   }).join('');
 
-  /* GST & Rounded Off Summary Rows */
-  const subVal = Number(sale.subtotal) || sum(items, function(it){ return Number(it.price || 0) * Number(it.sqft != null ? it.sqft : it.qty); });
+  const tableHead = '<thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>';
+
+  const taxableVal = Number(sale.totalTaxableValue) || sum(items, function(it){ return Number(it.taxableValue) || (Number(it.price) * Number(it.qty)); });
   let cgstVal = Number(sale.totalCGST) || sum(items, function(it){ return Number(it.cgst) || 0; });
   let sgstVal = Number(sale.totalSGST) || sum(items, function(it){ return Number(it.sgst) || 0; });
   let igstVal = Number(sale.totalIGST) || sum(items, function(it){ return Number(it.igst) || 0; });
@@ -3944,24 +3139,30 @@ function showInvoice(sale){
     sgstVal = +(gstVal - cgstVal).toFixed(2);
   }
 
-  const rnd = (sale.grossTotal != null && sale.roundOff != null)
-    ? { grossTotal: Number(sale.grossTotal), roundOff: Number(sale.roundOff), netAmount: Number(sale.total) }
-    : calcRoundedTotals(sale.total || 0);
-  const roundPrefix = rnd.roundOff > 0 ? '+' : '';
-  const wordsStr = numberToWordsINR(rnd.netAmount);
-  const termsText = Store.data.settings.invoiceFooter || 'GOODS ONCE SOLD CANNOT BE TAKEN BACK.';
+  const rates = [];
+  items.forEach(function(it){
+    const r = Number(it.taxRate || it.tax || 0);
+    if (r > 0 && rates.indexOf(r) === -1) rates.push(r);
+  });
+  const gstLabel = rates.length ? 'GST (' + rates.map(function(r){ return r + '%'; }).join(', ') + ')' : 'GST';
 
-  let taxSummaryHtml = '';
-  if (isGST){
-    taxSummaryHtml += '<div class="ind-cinv-trow"><span>Total :</span><span>'+money(subVal)+'</span></div>';
-    taxSummaryHtml += '<div class="ind-cinv-trow"><span>GST :</span><span>'+money(gstVal)+'</span></div>';
-    if (igstVal > 0){
-      taxSummaryHtml += '<div class="ind-cinv-trow"><span>IGST :</span><span>'+money(igstVal)+'</span></div>';
-    } else {
-      taxSummaryHtml += '<div class="ind-cinv-trow"><span>CGST :</span><span>'+money(cgstVal)+'</span></div>';
-      taxSummaryHtml += '<div class="ind-cinv-trow"><span>SGST :</span><span>'+money(sgstVal)+'</span></div>';
-    }
-  }
+  const totalsHtml = isGST
+    ? '<div class="row"><span>Taxable Value</span><span>'+money(taxableVal)+'</span></div>'+
+      '<div class="row"><span>'+gstLabel+'</span><span>'+money(gstVal)+'</span></div>'+
+      '<div class="row"><span>CGST</span><span>'+money(cgstVal)+'</span></div>'+
+      '<div class="row"><span>SGST</span><span>'+money(sgstVal)+'</span></div>'+
+      '<div class="row"><span>IGST</span><span>'+money(igstVal)+'</span></div>'+
+      '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
+      '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>'
+    : '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal||0)+'</span></div>'+
+      '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
+      '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
 
   const waSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
   const sizeClass = paperSize === '80mm' ? ' thermal-80' : (paperSize === '58mm' ? ' thermal-58' : '');
@@ -3993,66 +3194,24 @@ function showInvoice(sale){
       '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-send">Send</button>'+
       '<button type="button" class="btn btn-sm btn-ghost" id="inv-wa-pick">Pick in WhatsApp</button>'+
     '</div>'+
-    '<div class="invoice'+sizeClass+'" id="invoice-print" style="padding:10px">'+
-      '<div class="ind-color-inv">'+
-        '<div class="ind-cinv-header">'+
-          '<div class="ind-cinv-company">'+
-            logoHtml+
-            '<div>'+
-              '<h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
-              (shopAddrLine ? '<p>'+esc(shopAddrLine)+'</p>' : '')+
-              (shop.phone ? '<p><strong>Phone:</strong> '+esc(shop.phone)+(shop.email?' &nbsp;|&nbsp; <strong>Email:</strong> '+esc(shop.email):'')+'</p>' : (shop.email ? '<p><strong>Email:</strong> '+esc(shop.email)+'</p>' : ''))+
-              (isGST && shop.gstin ? '<p><strong>GSTIN:</strong> '+esc(shop.gstin)+'</p>' : '')+
-            '</div>'+
-          '</div>'+
-          '<div class="ind-cinv-meta">'+
-            '<div class="ind-cinv-badge">'+heading+'</div>'+
-            '<table class="ind-cinv-meta-table">'+
-              '<tr><td>BILL NO</td><td>: '+esc(sale.invoiceNo)+'</td></tr>'+
-              '<tr><td>Date</td><td>: '+esc(dateStr)+'</td></tr>'+
-              '<tr><td>Time</td><td>: '+esc(timeStr)+'</td></tr>'+
-            '</table>'+
-          '</div>'+
-        '</div>'+
-
-        '<div class="ind-cinv-billto">'+
-          '<div class="ind-cinv-billto-left">'+
-            '<small>Billed To</small>'+
-            '<b>To. '+esc(custNameStr)+'</b>'+
-            (custAddrParts.length ? '<span>'+custAddrParts.join('<br>')+'</span>' : '')+
-          '</div>'+
-          (isGST && sale.placeOfSupply ? '<div style="font-size:11px;color:#475569"><b>Place of Supply:</b> '+esc(sale.placeOfSupply)+'</div>' : '')+
-        '</div>'+
-
-        '<div class="ind-cinv-tbl-wrap">'+
-          '<table class="ind-cinv-table">'+
-            '<thead><tr><th class="num" style="width:46px">S.No</th><th>Description</th><th class="num" style="width:105px">Qty / Time</th><th class="num" style="width:95px">Rate</th><th class="num" style="width:115px">Total Amt</th></tr></thead>'+
-            '<tbody>'+itemsHtml+'</tbody>'+
-            '<tfoot><tr><td></td><td>Total</td><td></td><td></td><td class="num">'+subVal.toFixed(2)+'</td></tr></tfoot>'+
-          '</table>'+
-        '</div>'+
-
-        '<div class="ind-cinv-bottom">'+
-          '<div class="ind-cinv-left-notes">'+
-            '<div class="ind-cinv-words-box">'+esc(wordsStr)+'</div>'+
-            '<div class="ind-cinv-eoe">E &amp; O.E</div>'+
-          '</div>'+
-          '<div class="ind-cinv-totals">'+
-            (Number(sale.discount) > 0 ? '<div class="ind-cinv-trow"><span>Discount :</span><span>-'+money(sale.discount)+'</span></div>' : '')+
-            (Number(sale.additionalCharges) > 0 ? '<div class="ind-cinv-trow"><span>Additional :</span><span>'+money(sale.additionalCharges)+'</span></div>' : '')+
-            taxSummaryHtml+
-            '<div class="ind-cinv-trow"><span>Gross Total :</span><span>'+money(rnd.grossTotal)+'</span></div>'+
-            '<div class="ind-cinv-trow"><span>Rounded Off :</span><span>'+roundPrefix+rnd.roundOff.toFixed(2)+'</span></div>'+
-            '<div class="ind-cinv-trow net"><span>Net Amount :</span><span>'+money(rnd.netAmount)+'</span></div>'+
-          '</div>'+
-        '</div>'+
-
-        '<div class="ind-cinv-footer">'+esc(termsText)+'</div>'+
+    '<div class="invoice'+sizeClass+'" id="invoice-print">'+
+      '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
+        '<div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div>'+
+        (isGST && shop.gstin ? '<div>GSTIN: '+esc(shop.gstin)+'</div>' : '')+
+        (shop.phone ? '<div>Phone: '+esc(shop.phone)+'</div>' : '')+
+      '</div></div>'+
+      '<div style="text-align:right"><div style="font-size:14px;font-weight:700">'+heading+'</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
+      '<div style="margin-bottom:10px"><b>Bill To:</b> '+esc(sale.customerName)+
+        (isGST && sale.placeOfSupply ? '<br><small style="color:#666">Place of Supply: '+esc(sale.placeOfSupply)+'</small>' : '')+
       '</div>'+
+      '<table>'+tableHead+'<tbody>'+itemsHtml+'</tbody></table>'+
+      '<div class="totals">'+totalsHtml+'</div>'+
+      (isComposition ? '<div style="margin-top:16px;font-size:10px;color:#666;text-align:center">Composition taxable person — not eligible to collect tax on supplies.</div>' : '')+
+      '<div style="margin-top:18px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
     '</div>';
 
   openModal({
-    title:'Bill Preview',
+    title:'Invoice Preview',
     size:'lg',
     body:body,
     saveText:'Print',
@@ -4067,19 +3226,7 @@ function showInvoice(sale){
 
   setTimeout(function(){
     const cancelBtn = document.getElementById('modal-cancel');
-    const saveBtn = document.getElementById('modal-save');
     if (cancelBtn) cancelBtn.textContent = 'Close';
-
-    /* Insert Green "Download" PDF button right between Close and Print */
-    if (cancelBtn && saveBtn && cancelBtn.parentNode && !document.getElementById('modal-download-pdf')){
-      const dlBtn = document.createElement('button');
-      dlBtn.type = 'button';
-      dlBtn.id = 'modal-download-pdf';
-      dlBtn.className = 'btn btn-success';
-      dlBtn.innerHTML = icon('download', 15) + ' Download';
-      dlBtn.onclick = function(){ downloadInvoicePdf(sale); };
-      cancelBtn.parentNode.insertBefore(dlBtn, saveBtn);
-    }
 
     function populateNativePrinters(){
       if (!hasNativeAndroidPrint()) return;
@@ -4156,6 +3303,7 @@ function showInvoice(sale){
       };
     });
 
+    /* Paper size toggle (A4 / 80mm / 58mm) */
     $$('[data-psize]').forEach(function(btn){
       btn.onclick = function(){
         paperSize = btn.dataset.psize;
@@ -4172,6 +3320,7 @@ function showInvoice(sale){
       };
     });
 
+    /* WhatsApp Share */
     const waBtn = document.getElementById('inv-wa-btn');
     const waPrompt = document.getElementById('inv-wa-prompt');
     const waPhoneIn = document.getElementById('inv-wa-phone');
@@ -4211,49 +3360,61 @@ function showInvoice(sale){
   }, 60);
 }
 
+
 /* ============================================================
-   13. PRODUCTS — Catalog & Hourly Services (sqft, pcs, pack, hour)
+   13. PRODUCTS — with image upload + JSON import
    ============================================================ */
 ROUTES.products = function(c){
   const D = Store.data;
   const f = App.productFilter;
   c.innerHTML =
-    '<div class="page-head"><div><h1>Products &amp; Services</h1><p id="p-count">'+D.products.length+' items registered</p></div>'+
-    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="p-import">'+icon('upload')+' Import</button><button type="button" class="btn btn-ghost" id="p-export">'+icon('download')+' Export</button><button type="button" class="btn btn-primary" id="p-add">'+icon('plus')+' Add Product / Service</button></div></div>'+
+    '<div class="page-head"><div><h1>Products</h1><p id="p-count">'+D.products.length+' products registered</p></div>'+
+    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="p-import">'+icon('upload')+' Import</button><button type="button" class="btn btn-ghost" id="p-export">'+icon('download')+' Export</button><button type="button" class="btn btn-primary" id="p-add">'+icon('plus')+' Add Product</button></div></div>'+
     '<div class="tbl-wrap">'+
       '<div class="tbl-toolbar">'+
-        '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="p-search" placeholder="Search products or hourly services..." value="'+esc(f.q)+'"></div>'+
+        '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="p-search" placeholder="Search products..." value="'+esc(f.q)+'"></div>'+
         '<select id="p-cat"><option value="">All Categories</option>'+D.categories.map(function(cat){ return '<option value="'+cat.id+'"'+(f.cat===cat.id?' selected':'')+'>'+esc(cat.name)+'</option>'; }).join('')+'</select>'+
         '<div style="flex:1"></div><small style="color:var(--text-3)" id="p-results"></small>'+
       '</div>'+
-      '<div class="tbl-scroll"><table><thead><tr><th>Product / Service Name</th><th>Category</th><th>Unit</th><th class="num">Rate</th><th></th></tr></thead><tbody id="p-tbody"></tbody></table></div>'+
+      '<div class="tbl-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>Category</th><th class="num">Stock</th><th class="num">Buy</th><th class="num">Sell</th><th>Status</th><th></th></tr></thead><tbody id="p-tbody"></tbody></table></div>'+
     '</div>';
 
   function renderBody(){
     const q = f.q, cat = f.cat;
     let list = D.products.slice().sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
-    if(q){ const ql=q.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(ql)>-1; }); }); }
+    
+    
+    
+if(q){ const ql=q.toLowerCase(); list = list.filter(function(p){ return [p.name,p.sku,p.barcode,p.hsn,p.brand].some(function(v){ return (v||'').toLowerCase().indexOf(ql)>-1; }); }); }
+    
+    
+    
     if(cat) list = list.filter(function(p){ return p.categoryId===cat; });
     document.getElementById('p-results').textContent = list.length+' results';
     const tbody = document.getElementById('p-tbody');
-    if(!list.length){ tbody.innerHTML = '<tr><td colspan="5"><div class="tbl-empty">'+icon('package')+'<div>No products or services yet</div></div></td></tr>'; return; }
+    if(!list.length){ tbody.innerHTML = '<tr><td colspan="8"><div class="tbl-empty">'+icon('package')+'<div>No products yet</div></div></td></tr>'; return; }
     let html = '';
     list.forEach(function(p){
       let catName = '—';
       for(let i=0;i<D.categories.length;i++) if(D.categories[i].id===p.categoryId) catName = D.categories[i].name;
       const col = pc(p.colorIdx||0);
-      const uType = getNormUnit(p.unit);
-      const uBadge = uType === 'hour' ? 'hourly (per min)' : uType;
-      const rateSub = uType === 'hour'
-        ? '/min (' + money((Number(p.sellingPrice)||0)*60) + '/hr)'
-        : '/' + uType;
+      const low = (Number(p.stock)||0)<=(Number(p.minStock)||0);
+      const out = (Number(p.stock)||0)<=0;
+      const status = out ? '<span class="badge badge-danger">Out</span>' : low ? '<span class="badge badge-warning">Low</span>' : '<span class="badge badge-success">OK</span>';
       const thumb = p.imageUrl
         ? '<div class="prod-thumb"><img src="'+esc(p.imageUrl)+'" alt=""></div>'
-        : '<div class="prod-thumb" style="background:'+col.bg+';color:'+col.fg+'">'+icon(uType==='hour'?'clock':'package',16)+'</div>';
-      html += '<tr><td><div class="prod-cell">'+thumb+'<div><b>'+esc(p.name)+'</b>'+(p.sku?'<small>'+esc(p.sku)+'</small>':'')+'</div></div></td>'+
-        '<td>'+esc(catName)+'</td>'+
-        '<td><span class="badge '+(uType==='hour'?'badge-info':'badge-primary')+'">'+esc(uBadge)+'</span></td>'+
-        '<td class="num"><b>'+money(p.sellingPrice||0)+'</b> <small style="color:var(--text-3)">'+esc(rateSub)+'</small></td>'+
+        : '<div class="prod-thumb" style="background:'+col.bg+';color:'+col.fg+'">'+icon('package',16)+'</div>';
+      html += '<tr><td><div class="prod-cell">'+thumb+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.brand||'')+'</small></div></div></td>'+
+      
+      
+'<td><code style="font-size:11.5px">'+esc(p.sku||'—')+'</code>'+(p.hsn?'<br><small style="color:var(--text-3);font-size:10.5px">HSN '+esc(p.hsn)+'</small>':'')+'</td>'+
+'<td>'+esc(catName)+'</td>'+
+
+
+        '<td class="num">'+(Number(p.stock)||0)+' '+esc(p.unit||'')+'</td>'+
+        '<td class="num">'+money(p.purchasePrice||0)+'</td>'+
+        '<td class="num">'+money(p.sellingPrice||0)+'</td>'+
+        '<td>'+status+'</td>'+
         '<td><div class="tbl-actions"><button type="button" class="btn-icon" data-edit="'+p.id+'" title="Edit">'+icon('edit')+'</button><button type="button" class="btn-icon" data-del="'+p.id+'" title="Delete">'+icon('trash')+'</button></div></td></tr>';
     });
     tbody.innerHTML = html;
@@ -4262,8 +3423,8 @@ ROUTES.products = function(c){
       const p = Store.find('products', b.dataset.del);
       if(!p) return;
       const used = D.sales.some(function(s){ return (s.items||[]).some(function(it){ return it.productId===p.id; }); });
-      if(used){ toast('Cannot delete — item used in sales','warning'); return; }
-      askConfirm('Delete "'+p.name+'"?', function(){ Store.remove('products',p.id); toast('Deleted'); renderBody(); document.getElementById('p-count').textContent = Store.data.products.length+' items registered'; });
+      if(used){ toast('Cannot delete — product used in sales','warning'); return; }
+      askConfirm('Delete product "'+p.name+'"?', function(){ Store.remove('products',p.id); toast('Product deleted'); renderBody(); document.getElementById('p-count').textContent = Store.data.products.length+' products registered'; });
     }; });
   }
 
@@ -4274,11 +3435,17 @@ ROUTES.products = function(c){
   document.getElementById('p-export').onclick = function(){
     let list = D.products.slice();
     if(f.q){ const ql=f.q.toLowerCase(); list = list.filter(function(p){ return (p.name||'').toLowerCase().indexOf(ql)>-1; }); }
-    exportCSV(list.map(function(p){ return {Name:p.name,Unit:getNormUnit(p.unit),Rate:p.sellingPrice}; }),'products.csv');
+    
+    
+    
+    exportCSV(list.map(function(p){ return {SKU:p.sku,Name:p.name,HSN:p.hsn||'',Stock:p.stock,Selling:p.sellingPrice,Purchase:p.purchasePrice}; }),'products.csv');
+    
+    
   };
   renderBody();
 };
 
+/* Resize + compress a product image → data URL */
 function processProductImage(file, cb){
   if (file.size > 1048576){ toast('Image must be under 1 MB','error'); return; }
   if (!file.type || !/^image\//.test(file.type)){ toast('Please select an image file','error'); return; }
@@ -4312,7 +3479,6 @@ function processProductImage(file, cb){
 function openProductModal(existing,onDone){
   const D = Store.data;
   const p = existing||{};
-  const curUnit = getNormUnit(p.unit);
   const imgHtml = p.imageUrl
     ? '<img src="'+esc(p.imageUrl)+'" alt="">'
     : icon('image',28);
@@ -4320,7 +3486,7 @@ function openProductModal(existing,onDone){
     '<div class="full" style="display:flex;gap:16px;align-items:flex-start">'+
       '<div class="product-image-preview" id="prod-img-preview">'+imgHtml+'</div>'+
       '<div style="flex:1">'+
-        '<div style="font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:6px">Product / Service Image (Optional)</div>'+
+        '<div style="font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:6px">Product Image</div>'+
         '<div style="font-size:11.5px;color:var(--text-3);line-height:1.5">Max 1 MB · JPG, PNG or WEBP<br>Auto-resized to 400×400</div>'+
         '<input type="file" id="prod-img-input" accept="image/png,image/jpeg,image/webp" style="display:none">'+
         '<div style="display:flex;gap:6px;margin-top:8px">'+
@@ -4329,77 +3495,64 @@ function openProductModal(existing,onDone){
         '</div>'+
       '</div>'+
     '</div>'+
-    field('Product / Service Name', input('name',p.name||'','text','required placeholder="e.g. GP Pipe, Welding Work, CNC Cutting"'),{req:true,full:true})+
-    field('Unit', selectEl('unit',[
-      {value:'sqft',label:'sqft (Square Feet)'},
-      {value:'pcs',label:'pcs (Pieces)'},
-      {value:'pack',label:'pack (Pack)'},
-      {value:'hour',label:'hour (Hourly / Rate per Minute)'}
-    ],curUnit),{req:true})+
-    '<label class="field"><span><span id="prod-rate-lbl">'+(curUnit==='hour'?'Rate (per Minute)':'Rate (per Unit)')+'</span> <em class="req">*</em></span>'+
-      '<input type="number" name="sellingPrice" value="'+esc(p.sellingPrice||'')+'" min="0" step="0.01" required placeholder="0.00" />'+
-      '<small id="prod-rate-hint">'+(curUnit==='hour'?'Enter rate per 1 minute (e.g. ₹5/min = ₹300/hr)':'Rate charged per unit')+'</small>'+
-    '</label>'+
-    field('Category (Optional)', '<select name="categoryId"><option value="">—</option>'+D.categories.map(function(c){ return '<option value="'+c.id+'"'+(p.categoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</select>')+
-    field('Tax % (Optional)', input('tax',p.tax||0,'number','min="0" max="100" step="0.01"'))+
-  '</div>';
+    field('Product Name', input('name',p.name||'','text','required'),{req:true,full:true})+
 
-  openModal({
-    title: existing?'Edit Product / Service':'Add Product / Service', body:body, size:'md',
-    saveText: existing?'Update':'Save',
+field('SKU', input('sku',p.sku||'','text'))+
+field('Barcode', input('barcode',p.barcode||'','text'))+
+field('HSN Code', input('hsn',p.hsn||'','text','placeholder="Optional — e.g. 1006" inputmode="numeric" pattern="[0-9]*"') ,{hint:'GST HSN code. Leave blank for non-GST shops.'})+
+field('Tax Category', selectEl('taxCategory',[
+  {value:'taxable',  label:'Taxable'},
+  {value:'exempt',   label:'Exempt'},
+  {value:'nil',      label:'Nil-rated'},
+  {value:'non-gst',  label:'Non-GST'}
+], p.taxCategory||'taxable'))+
+
+    field('Category', '<select name="categoryId"><option value="">—</option>'+D.categories.map(function(c){ return '<option value="'+c.id+'"'+(p.categoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</select>')+
+    field('Brand', input('brand',p.brand||'','text'))+
+    field('Unit', selectEl('unit',[{value:'pcs',label:'pcs'},{value:'kg',label:'kg'},{value:'g',label:'g'},{value:'L',label:'L'},{value:'ml',label:'ml'},{value:'box',label:'box'},{value:'pack',label:'pack'}],p.unit||'pcs'))+
+    field('Purchase Price', input('purchasePrice',p.purchasePrice||0,'number','min="0" step="0.01"'),{req:true})+
+    field('Selling Price', input('sellingPrice',p.sellingPrice||0,'number','min="0" step="0.01"'),{req:true})+
+    field('MRP', input('mrp',p.mrp||0,'number','min="0" step="0.01"'))+
+    field('Stock', input('stock',p.stock||0,'number','min="0"'))+
+    field('Min Stock (Alert)', input('minStock',p.minStock||5,'number','min="0"'))+
+    field('Tax %', input('tax',p.tax||0,'number','min="0" max="100" step="0.01"'))+
+    field('Supplier', '<select name="supplierId"><option value="">—</option>'+D.suppliers.map(function(s){ return '<option value="'+s.id+'"'+(p.supplierId===s.id?' selected':'')+'>'+esc(s.businessName)+'</option>'; }).join('')+'</select>')+
+    field('Description', '<textarea name="description">'+esc(p.description||'')+'</textarea>',{full:true})+
+  '</div>';
+  const formEl = openModal({
+    title: existing?'Edit Product':'Add Product', body:body, size:'lg',
+    saveText: existing?'Update':'Create',
     onSave: function(data){
       if(!data.name || !data.name.trim()){ toast('Name required','error'); return false; }
-      if(!data.sellingPrice || +data.sellingPrice<=0){ toast('Rate is required','error'); return false; }
-      const chosenUnit = getNormUnit(data.unit);
+      if(!data.sellingPrice || +data.sellingPrice<=0){ toast('Selling price required','error'); return false; }
       const currentImg = document.getElementById('prod-img-preview').querySelector('img');
-      const rec = {
-        name: data.name.trim(),
-        sku: p.sku || '',
-        barcode: p.barcode || '',
-        categoryId: data.categoryId || '',
-        brand: p.brand || '',
-        unit: chosenUnit,
-        description: p.description || '',
-        supplierId: p.supplierId || '',
-        purchasePrice: 0,
-        sellingPrice: +data.sellingPrice || 0,
-        mrp: +data.sellingPrice || 0,
-        hsn: p.hsn || '',
-        taxCategory: p.taxCategory || 'taxable',
-        stock: existing ? (Number(p.stock) || 0) : 99999,
-        minStock: existing ? (Number(p.minStock) || 0) : 0,
-        tax: +data.tax || 0,
+            const rec = {
+        name:data.name, sku:data.sku, barcode:data.barcode, categoryId:data.categoryId, brand:data.brand,
+        unit:data.unit, description:data.description, supplierId:data.supplierId,
+
+        
+        purchasePrice:+data.purchasePrice||0, sellingPrice:+data.sellingPrice||0, mrp:+data.mrp||0,
+hsn: (data.hsn||'').trim(),
+taxCategory: data.taxCategory || 'taxable',
+        
+        
+        stock:+data.stock||0, minStock:+data.minStock||0, tax:+data.tax||0,
         imageUrl: currentImg ? currentImg.getAttribute('src') : null
       };
       if(existing){
         Store.update('products', existing.id, rec);
-        toast('Updated');
+        toast('Product updated');
       } else {
         rec.colorIdx = assignColor(data.name);
         rec.status = 'active';
         Store.add('products', rec);
-        toast('Added');
+        toast('Product created');
       }
       if(onDone) onDone();
     }
   });
-
+  // Bind image upload
   setTimeout(function(){
-    const unitSel = document.querySelector('#modal-form select[name=unit]');
-    const rateLbl = document.getElementById('prod-rate-lbl');
-    const rateHint = document.getElementById('prod-rate-hint');
-    if (unitSel && rateLbl && rateHint){
-      unitSel.onchange = function(){
-        if (unitSel.value === 'hour'){
-          rateLbl.textContent = 'Rate (per Minute)';
-          rateHint.textContent = 'Enter rate per 1 minute (e.g. ₹5/min = ₹300/hr)';
-        } else {
-          rateLbl.textContent = 'Rate (per Unit)';
-          rateHint.textContent = 'Rate charged per unit';
-        }
-      };
-    }
-
     const pick = document.getElementById('prod-img-pick');
     const fileIn = document.getElementById('prod-img-input');
     const preview = document.getElementById('prod-img-preview');
@@ -4411,6 +3564,7 @@ function openProductModal(existing,onDone){
         if(!file) return;
         processProductImage(file, function(dataUrl){
           preview.innerHTML = '<img src="'+dataUrl+'" alt="">';
+          // Add clear button if not present
           if (!document.getElementById('prod-img-clear')){
             const wrap = pick.parentNode;
             const b = document.createElement('button');
@@ -4433,6 +3587,7 @@ function openProductModal(existing,onDone){
   }, 80);
 }
 
+/* Import JSON for products/customers */
 function openImportDialog(type, onDone){
   const titleType = type === 'products' ? 'Products' : 'Customers';
   const body = '<div style="text-align:center;padding:8px 0 8px">'+
@@ -4486,21 +3641,23 @@ function sanitizeImport(item, type){
   if (!item || typeof item !== 'object') return null;
   if (type === 'products'){
     if (!item.name) return null;
-    const u = getNormUnit(item.unit);
     return {
       name: String(item.name),
       sku: item.sku ? String(item.sku) : '',
       barcode: item.barcode ? String(item.barcode) : '',
+      
       brand: item.brand ? String(item.brand) : '',
-      hsn: item.hsn ? String(item.hsn) : '',
-      taxCategory: (item.taxCategory && ['taxable','exempt','nil','non-gst'].indexOf(item.taxCategory) > -1) ? item.taxCategory : 'taxable',
-      unit: u,
+hsn: item.hsn ? String(item.hsn) : '',
+taxCategory: (item.taxCategory && ['taxable','exempt','nil','non-gst'].indexOf(item.taxCategory) > -1) ? item.taxCategory : 'taxable',
+      
+      
+      unit: item.unit ? String(item.unit) : 'pcs',
       description: item.description ? String(item.description) : '',
-      purchasePrice: 0,
-      sellingPrice: Number(item.sellingPrice || item.selling_price || item.rate || 0),
-      mrp: Number(item.sellingPrice || item.selling_price || item.rate || 0),
-      stock: 99999,
-      minStock: 0,
+      purchasePrice: Number(item.purchasePrice || item.purchase_price || 0),
+      sellingPrice: Number(item.sellingPrice || item.selling_price || 0),
+      mrp: Number(item.mrp || 0),
+      stock: parseInt(item.stock, 10) || 0,
+      minStock: parseInt(item.minStock || item.min_stock, 10) || 5,
       tax: Number(item.tax || 0),
       status: 'active',
       colorIdx: item.colorIdx != null ? +item.colorIdx : assignColor(item.name)
@@ -4514,8 +3671,6 @@ function sanitizeImport(item, type){
       email: item.email ? String(item.email) : '',
       address: item.address ? String(item.address) : '',
       city: item.city ? String(item.city) : '',
-      state: item.state ? String(item.state) : '',
-      pincode: item.pincode ? String(item.pincode) : '',
       gstin: item.gstin ? String(item.gstin) : '',
       balance: Number(item.balance || 0),
       notes: item.notes ? String(item.notes) : ''
@@ -4674,18 +3829,16 @@ ROUTES.customers = function(c){
   render();
 };
 
-function openCustomerModal(existing, onDone){
+function openCustomerModal(existing){
   const cu = existing || {};
   const body = '<div class="form-grid">'+
-    field('Customer Name (To.)', input('name', cu.name||'','text','required placeholder="e.g. SATHEESH TRADERS"'),{req:true,full:true})+
-    field('Address (Flat / Street / Area)', '<textarea name="address" placeholder="e.g. FLAT NO: 17-206/1, GANDHI NAGAR ROAD">'+esc(cu.address||'')+'</textarea>',{full:true})+
-    field('City / District', input('city', cu.city||'','text','placeholder="e.g. KANNIYAKUMARI"'))+
-    field('State', input('state', cu.state||'','text','placeholder="e.g. TAMIL NADU"'))+
-    field('Pin Code', input('pincode', cu.pincode||'','text','placeholder="e.g. 629602"'))+
+    field('Name', input('name', cu.name||'','text','required'),{req:true,full:true})+
     field('Mobile', input('mobile', cu.mobile||'','tel'))+
     field('Email', input('email', cu.email||'','email'))+
     field('GSTIN', input('gstin', cu.gstin||'','text'))+
+    field('City', input('city', cu.city||'','text'))+
     field('Balance', input('balance', cu.balance||0,'number','min="0" step="0.01"'))+
+    field('Address', '<textarea name="address">'+esc(cu.address||'')+'</textarea>',{full:true})+
     field('Notes', '<textarea name="notes">'+esc(cu.notes||'')+'</textarea>',{full:true})+
   '</div>';
   openModal({
@@ -4693,28 +3846,10 @@ function openCustomerModal(existing, onDone){
     body: body, saveText: existing ? 'Update' : 'Create',
     onSave: function(data){
       if(!data.name || !data.name.trim()){ toast('Name required','error'); return false; }
-      const rec = {
-        name: data.name.trim(),
-        mobile: data.mobile || '',
-        email: data.email || '',
-        gstin: data.gstin || '',
-        city: data.city || '',
-        state: data.state || '',
-        pincode: data.pincode || '',
-        address: data.address || '',
-        notes: data.notes || '',
-        balance: +data.balance || 0
-      };
-      let savedRec = null;
-      if(existing){
-        savedRec = Store.update('customers', existing.id, rec);
-        toast('Updated');
-      } else {
-        savedRec = Store.add('customers', rec);
-        toast('Created');
-      }
-      if (typeof onDone === 'function') onDone(savedRec);
-      else if (App.route==='customers') renderRoute();
+      const rec = { name:data.name, mobile:data.mobile, email:data.email, gstin:data.gstin, city:data.city, address:data.address, notes:data.notes, balance:+data.balance||0 };
+      if(existing){ Store.update('customers', existing.id, rec); toast('Updated'); }
+      else { Store.add('customers', rec); toast('Created'); }
+      if (App.route==='customers') renderRoute();
     }
   });
 }
@@ -7171,7 +6306,7 @@ function setupTopbar(){
       }).slice(0, 5).map(function(p){
         return {
           title: p.name,
-          sub: 'Unit: ' + (p.unit || 'sqft') + ' · Rate: ' + money(p.sellingPrice) + '/sqft',
+          sub: (p.sku ? 'SKU: ' + p.sku + ' · ' : '') + 'Stock: ' + (Number(p.stock) || 0) + ' ' + (p.unit || 'pcs'),
           right: money(p.sellingPrice),
           action: function(){
             App.productFilter.q = p.name;
