@@ -4314,19 +4314,59 @@ function openStaffModal(existing){
 /* ============================================================
    21. ATTENDANCE
    ============================================================ */
+function getStaffJoinDateKey(st){
+  if (!st) return '';
+  const raw = st.joinDate || st.join_date || '';
+  if (raw && typeof raw === 'string' && raw.length >= 10){
+    return raw.slice(0, 10);
+  }
+  if (st.createdAt && typeof st.createdAt === 'string' && st.createdAt.length >= 10){
+    return st.createdAt.slice(0, 10);
+  }
+  return '';
+}
+
+function getEarliestStaffJoinDate(){
+  const staff = (Store.data && Array.isArray(Store.data.staff)) ? Store.data.staff : [];
+  let minDate = '';
+  staff.forEach(function(st){
+    const jd = getStaffJoinDateKey(st);
+    if (jd && (!minDate || jd < minDate)) minDate = jd;
+  });
+  return minDate;
+}
+
 ROUTES.attendance = function(c){
   const D = Store.data;
+  const earliestJoin = getEarliestStaffJoinDate();
   if(!App.page.attDate) App.page.attDate = todayISO();
+  if (earliestJoin && App.page.attDate < earliestJoin){
+    App.page.attDate = earliestJoin;
+  }
   const date = App.page.attDate;
   const todayAtt = D.attendance.filter(function(a){ return a.date===date; });
   let html = '';
   if(D.staff.length){
     D.staff.forEach(function(st){
+      const joinKey = getStaffJoinDateKey(st);
+      const isBeforeJoin = !!(joinKey && date < joinKey);
       let rec = null;
       for(let i=0;i<todayAtt.length;i++) if(todayAtt[i].staffId===st.id){ rec = todayAtt[i]; break; }
+
+      if (isBeforeJoin){
+        html += '<tr style="opacity:.62">'+
+          '<td><b>'+esc(st.name)+'</b><div style="font-size:11px;color:var(--text-3)">Joined: '+fmtDate(joinKey)+'</div></td>'+
+          '<td>'+esc(st.designation||st.role||'—')+'</td>'+
+          '<td><span class="badge badge-muted">Not Joined Yet</span></td>'+
+          '<td><span style="font-size:11.5px;color:var(--text-3)">Starts '+fmtDate(joinKey)+'</span></td>'+
+        '</tr>';
+        return;
+      }
+
       const statusLabel = rec ? (rec.status==='P'?'Present':rec.status==='A'?'Absent':rec.status==='H'?'Half-day':'Leave') : 'Not marked';
       const badgeCls = rec ? (rec.status==='P'?'badge-success':rec.status==='A'?'badge-danger':'badge-warning') : 'badge-muted';
-      html += '<tr><td><b>'+esc(st.name)+'</b></td><td>'+esc(st.designation||st.role||'—')+'</td>'+
+      html += '<tr><td><b>'+esc(st.name)+'</b>'+(joinKey?'<div style="font-size:11px;color:var(--text-3)">Joined: '+fmtDate(joinKey)+'</div>':'')+'</td>'+
+        '<td>'+esc(st.designation||st.role||'—')+'</td>'+
         '<td><span class="badge '+badgeCls+'">'+statusLabel+'</span></td>'+
         '<td><div class="att-actions">'+
           '<button type="button" class="att-btn '+(rec&&rec.status==='P'?'P':'')+'" data-st="'+st.id+'" data-s="P">P</button>'+
@@ -4336,10 +4376,28 @@ ROUTES.attendance = function(c){
         '</div></td></tr>';
     });
   } else { html = '<tr><td colspan="4"><div class="tbl-empty">'+icon('usercog')+'<div>Add staff first</div></div></td></tr>'; }
-  c.innerHTML = '<div class="page-head"><div><h1>Attendance</h1><p>Track daily staff attendance</p></div><div class="page-actions"><input type="date" value="'+date+'" id="att-date" style="height:36px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px"/></div></div><div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr><th>Employee</th><th>Designation</th><th>Status</th><th>Mark</th></tr></thead><tbody>'+html+'</tbody></table></div></div>';
-  document.getElementById('att-date').onchange = function(e){ App.page.attDate = e.target.value; renderRoute(); };
+  const minAttr = earliestJoin ? ' min="'+esc(earliestJoin)+'"' : '';
+  c.innerHTML = '<div class="page-head"><div><h1>Attendance</h1><p>Track daily staff attendance'+(earliestJoin?' · Starts from '+fmtDate(earliestJoin):'')+'</p></div><div class="page-actions"><input type="date" value="'+date+'"'+minAttr+' id="att-date" style="height:36px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px"/></div></div><div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr><th>Employee</th><th>Designation</th><th>Status</th><th>Mark</th></tr></thead><tbody>'+html+'</tbody></table></div></div>';
+  document.getElementById('att-date').onchange = function(e){
+    const picked = e.target.value;
+    if (earliestJoin && picked && picked < earliestJoin){
+      toast('Cannot mark attendance before joining date (' + fmtDate(earliestJoin) + ')', 'warning');
+      e.target.value = earliestJoin;
+      App.page.attDate = earliestJoin;
+      renderRoute();
+      return;
+    }
+    App.page.attDate = picked;
+    renderRoute();
+  };
   $$('[data-st]').forEach(function(b){ b.onclick = function(){
     const staffId = b.dataset.st, status = b.dataset.s;
+    const stObj = Store.find('staff', staffId);
+    const joinKey = getStaffJoinDateKey(stObj);
+    if (joinKey && date < joinKey){
+      toast('Cannot mark attendance before ' + (stObj ? stObj.name : 'employee') + '\'s joining date (' + fmtDate(joinKey) + ')', 'warning');
+      return;
+    }
     const record = { staffId: staffId, date: date, status: status, notes: '' };
     function applyLocalAtt(offline){
       let existing = null;
@@ -4361,7 +4419,8 @@ ROUTES.attendance = function(c){
 };
 
 /* ============================================================
-   22. PAYROLL — last-month awareness + explicit month picker
+   22. PAYROLL — Per-employee generation, joining-date guard,
+       and zero-attendance = zero salary rule
    ============================================================ */
 
 /* Local, safe finder that handles number-vs-string IDs from MySQL */
@@ -4397,6 +4456,8 @@ function periodRefFor(year, monthZero){
   const now = new Date();
   const isCurrent = (realYear === now.getFullYear() && realMonth === now.getMonth());
   const cutoffDay = isCurrent ? now.getDate() : dim;
+  const monthStartKey = realYear + '-' + String(realMonth + 1).padStart(2, '0') + '-01';
+  const monthEndKey   = realYear + '-' + String(realMonth + 1).padStart(2, '0') + '-' + String(dim).padStart(2, '0');
   return {
     year: realYear,
     month: realMonth,
@@ -4405,7 +4466,9 @@ function periodRefFor(year, monthZero){
     daysInMonth: dim,
     cutoffDay: cutoffDay,
     isFullMonth: cutoffDay === dim,
-    isCurrentMonth: isCurrent
+    isCurrentMonth: isCurrent,
+    monthStartKey: monthStartKey,
+    monthEndKey: monthEndKey
   };
 }
 
@@ -4414,23 +4477,60 @@ function prevMonthRef(){
   return periodRefFor(now.getFullYear(), now.getMonth() - 1);
 }
 
-/* Summarize payroll rows for a given period */
-function summarizePeriod(periodStr){
+/* Active staff who were already joined on or before the end of periodRef */
+function eligibleStaffForPeriod(periodRef){
+  const staff = (Store.data && Array.isArray(Store.data.staff)) ? Store.data.staff : [];
+  return staff.filter(function(s){
+    if (s.status !== 'active') return false;
+    const jd = getStaffJoinDateKey(s);
+    if (jd && jd > periodRef.monthEndKey) return false;
+    return true;
+  });
+}
+
+/* Summarize payroll rows for a given period (only counting staff eligible in that period) */
+function summarizePeriod(periodRefOrStr){
+  const ref = (typeof periodRefOrStr === 'string')
+    ? null
+    : periodRefOrStr;
+  const periodStr = ref ? ref.periodStr : String(periodRefOrStr);
+
   const rows = Store.data.payroll.filter(function(p){
     return payrollPeriodKey(p) === periodStr;
   });
+  const eligible = ref ? eligibleStaffForPeriod(ref) : [];
+  const missingCount = ref
+    ? eligible.filter(function(s){
+        return !rows.some(function(r){ return String(r.staffId) === String(s.id); });
+      }).length
+    : 0;
+
   const paid    = rows.filter(function(p){ return p.status === 'paid'; });
   const pending = rows.filter(function(p){ return p.status !== 'paid'; });
   const netOf   = function(p){ return Number(p.netPay || p.net || 0); };
+
+  let status = 'none';
+  if (rows.length === 0){
+    status = eligible.length > 0 ? 'missing' : 'none';
+  } else if (pending.length > 0){
+    status = 'pending';
+  } else if (missingCount > 0){
+    status = 'partial';
+  } else {
+    status = 'paid';
+  }
+
   return {
-    exists:       rows.length > 0,
-    count:        rows.length,
-    paidCount:    paid.length,
-    pendingCount: pending.length,
-    totalNet:     sum(rows, netOf),
-    totalPaid:    sum(paid, netOf),
-    totalPending: sum(pending, netOf),
-    status:       rows.length === 0 ? 'missing' : (pending.length === 0 ? 'paid' : 'pending')
+    exists:        rows.length > 0,
+    count:         rows.length,
+    eligibleCount: eligible.length,
+    missingCount:  missingCount,
+    paidCount:     paid.length,
+    pendingCount:  pending.length,
+    totalNet:      sum(rows, netOf),
+    totalPaid:     sum(paid, netOf),
+    totalPending:  sum(pending, netOf),
+    status:        status
   };
 }
 
@@ -4450,7 +4550,9 @@ function getPayrollPeriods(){
   });
 }
 
-/* Compute payroll for one staff for a specific period */
+/* Compute payroll for one staff for a specific period:
+   - Respects staff joining date (cannot count days before joining date)
+   - If a month has ZERO attendance marked, workedDays = 0 and gross = 0 (no salary for that month) */
 function calcStaffPayrollFor(staff, periodRef){
   const base   = Number(staff.salary) || 0;
   const dim    = periodRef.daysInMonth;
@@ -4458,10 +4560,18 @@ function calcStaffPayrollFor(staff, periodRef){
   const cutoffDay = periodRef.cutoffDay;
   const monthPrefix = periodRef.year + '-' + String(periodRef.monthOneBased).padStart(2, '0') + '-';
 
+  const joinKey = getStaffJoinDateKey(staff);
+  let joinDayInMonth = 1;
+  if (joinKey && joinKey.indexOf(monthPrefix) === 0){
+    joinDayInMonth = Math.max(1, parseInt(joinKey.slice(8, 10), 10) || 1);
+  }
+
   const records = Store.data.attendance.filter(function(a){
-    if (a.staffId !== staff.id) return false;
+    if (String(a.staffId) !== String(staff.id)) return false;
     if (!a.date || a.date.indexOf(monthPrefix) !== 0) return false;
-    return parseInt(a.date.slice(8, 10), 10) <= cutoffDay;
+    if (joinKey && a.date < joinKey) return false;
+    const dayNum = parseInt(a.date.slice(8, 10), 10);
+    return dayNum >= joinDayInMonth && dayNum <= cutoffDay;
   });
 
   let presentDays = 0, halfDays = 0, absentDays = 0, leaveDays = 0;
@@ -4473,11 +4583,9 @@ function calcStaffPayrollFor(staff, periodRef){
   });
 
   const totalMarked = presentDays + halfDays + absentDays + leaveDays;
-  let workedDays, gross;
-  if (totalMarked === 0){
-    workedDays = cutoffDay;
-    gross = perDay * cutoffDay;
-  } else {
+  let workedDays = 0;
+  let gross = 0;
+  if (totalMarked > 0){
     workedDays = presentDays + (halfDays * 0.5) + leaveDays;
     gross = perDay * workedDays;
   }
@@ -4485,18 +4593,20 @@ function calcStaffPayrollFor(staff, periodRef){
   if (gross < 0) gross = 0;
 
   const advances = Store.data.expenses.filter(function(e){
-    return e.category === 'Advance' && e.staffId === staff.id && !e.recovered;
+    return e.category === 'Advance' && String(e.staffId) === String(staff.id) && !e.recovered;
   });
   const totalAdvance = advances.reduce(function(s, a){
     return s + ((Number(a.amount) || 0) - (Number(a.recoveredAmount) || 0));
   }, 0);
-  const advanceRecovered = Math.min(totalAdvance, gross);
+  const advanceRecovered = gross > 0 ? Math.min(totalAdvance, gross) : 0;
   const net = Math.max(0, gross - advanceRecovered);
 
   return {
-    staffId: staff.id, staffName: staff.name, base: base, perDay: perDay,
+    staffId: staff.id, staffName: staff.name, joinDate: joinKey,
+    base: base, perDay: perDay,
     daysInMonth: dim, cutoffDay: cutoffDay,
     presentDays: presentDays, halfDays: halfDays, absentDays: absentDays, leaveDays: leaveDays,
+    totalMarked: totalMarked,
     workedDays: workedDays, gross: gross,
     advanceTotal: totalAdvance, advanceRecovered: advanceRecovered, net: net,
     advanceCandidates: advances.map(function(a){
@@ -4509,9 +4619,9 @@ ROUTES.payroll = function(c){
   const D = Store.data;
   if (!App.page.payPeriod) App.page.payPeriod = '__all__';
 
-  /* ---- Last-month status banner ---- */
+  /* ---- Last-month status banner (only shown if staff were already employed last month!) ---- */
   const prevRef = prevMonthRef();
-  const prevSummary = summarizePeriod(prevRef.periodStr);
+  const prevSummary = summarizePeriod(prevRef);
 
   let bannerHtml = '';
   if (prevSummary.status === 'missing'){
@@ -4520,9 +4630,20 @@ ROUTES.payroll = function(c){
         '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
           '<div>' +
             '<b style="font-size:14px;color:var(--danger)">' + esc(prevRef.periodStr) + ' payroll not generated</b>' +
-            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">Last month is still open. Generate and settle it before continuing.</div>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">' + prevSummary.eligibleCount + ' employee(s) were active in ' + esc(prevRef.periodStr) + '. Generate payroll per employee when ready.</div>' +
           '</div>' +
           '<button type="button" class="btn btn-primary" id="pr-gen-prev">' + icon('plus') + ' Generate ' + esc(prevRef.periodStr) + '</button>' +
+        '</div>' +
+      '</div>';
+  } else if (prevSummary.status === 'partial'){
+    bannerHtml =
+      '<div class="card" style="border-left:4px solid var(--warning);background:var(--warning-soft);margin-bottom:16px">' +
+        '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
+          '<div>' +
+            '<b style="font-size:14px;color:#a16207">' + esc(prevRef.periodStr) + ' payroll — ' + prevSummary.missingCount + ' employee(s) remaining</b>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">' + prevSummary.count + ' of ' + prevSummary.eligibleCount + ' employee(s) generated so far.</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="pr-gen-prev">' + icon('plus') + ' Generate Remaining</button>' +
         '</div>' +
       '</div>';
   } else if (prevSummary.status === 'pending'){
@@ -4536,13 +4657,13 @@ ROUTES.payroll = function(c){
           '<button type="button" class="btn btn-primary" id="pr-settle-prev">' + icon('banknote') + ' Settle ' + esc(prevRef.periodStr) + '</button>' +
         '</div>' +
       '</div>';
-  } else {
+  } else if (prevSummary.status === 'paid'){
     bannerHtml =
       '<div class="card" style="border-left:4px solid var(--success);background:var(--success-soft);margin-bottom:16px">' +
         '<div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">' +
           '<div>' +
             '<b style="font-size:14px;color:var(--success)">' + esc(prevRef.periodStr) + ' payroll settled</b>' +
-            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">All ' + prevSummary.count + ' employees paid · ' + money(prevSummary.totalPaid) + '</div>' +
+            '<div style="font-size:12.5px;color:var(--text-2);margin-top:2px">All ' + prevSummary.count + ' employee(s) paid · ' + money(prevSummary.totalPaid) + '</div>' +
           '</div>' +
           '<span class="badge badge-success" style="padding:6px 12px">All Paid</span>' +
         '</div>' +
@@ -4568,15 +4689,12 @@ ROUTES.payroll = function(c){
   let html = '';
   if (list.length){
     list.forEach(function(p){
-      const staffRec = (function(){
-        const s = Store.data.staff.find(function(x){ return String(x.id) === String(p.staffId); });
-        return s || null;
-      })();
+      const staffRec = Store.data.staff.find(function(x){ return String(x.id) === String(p.staffId); }) || null;
       const name = staffRec ? staffRec.name : (p.staffName || '—');
       const base = Number(p.baseSalary || p.base || 0);
       const net  = Number(p.netPay || p.net || 0);
       const adv  = Number(p.advanceRecovered || 0);
-      const gross = Number(p.gross || net || base);
+      const gross = p.gross != null ? Number(p.gross) : net;
       const worked = p.workedDays != null ? Number(p.workedDays) : null;
       const dim = p.daysInMonth != null ? Number(p.daysInMonth) : null;
       const period = payrollPeriodKey(p) || '—';
@@ -4600,7 +4718,7 @@ ROUTES.payroll = function(c){
   }
 
   c.innerHTML =
-    '<div class="page-head"><div><h1>Payroll</h1><p>Salary settlement with attendance-based proration</p></div><div class="page-actions">' +
+    '<div class="page-head"><div><h1>Payroll</h1><p>Individual employee salary settlement based on recorded attendance</p></div><div class="page-actions">' +
       '<select id="pr-period" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">' + perOpts + '</select>' +
       '<button type="button" class="btn btn-ghost" id="pr-view-hist">' + icon('eye') + ' View History</button>' +
       '<button type="button" class="btn btn-primary" id="pr-gen">' + icon('plus') + ' Generate Payroll</button>' +
@@ -4665,9 +4783,10 @@ ROUTES.payroll = function(c){
   };
 
   document.getElementById('pr-gen').onclick = function(){
-    const def = prevSummary.status === 'missing'
+    const now = new Date();
+    const def = (prevSummary.status === 'missing' || prevSummary.status === 'partial')
       ? prevRef
-      : periodRefFor(new Date().getFullYear(), new Date().getMonth());
+      : periodRefFor(now.getFullYear(), now.getMonth());
     openGeneratePayrollModal(def.year, def.month);
   };
 
@@ -4693,24 +4812,26 @@ ROUTES.payroll = function(c){
         const amt = Number(row.netPay || row.net || 0);
         const periodStr = payrollPeriodKey(row);
 
-        Store.data.expenses.unshift({
-          id: uid('exp'),
-          date: nowISO(),
-          category: 'Salary',
-          amount: amt,
-          description: 'Salary — ' + staffName + ' (' + periodStr + ')',
-          paymentMethod: 'Cash'
-        });
-        Store.data.cashTxns.unshift({
-          id: uid('cash'),
-          date: nowISO(),
-          type: 'out',
-          amount: amt,
-          method: 'Cash',
-          category: 'Salary',
-          reference: String(row.id),
-          description: 'Salary ' + staffName + ' (' + periodStr + ')'
-        });
+        if (amt > 0){
+          Store.data.expenses.unshift({
+            id: uid('exp'),
+            date: nowISO(),
+            category: 'Salary',
+            amount: amt,
+            description: 'Salary — ' + staffName + ' (' + periodStr + ')',
+            paymentMethod: 'Cash'
+          });
+          Store.data.cashTxns.unshift({
+            id: uid('cash'),
+            date: nowISO(),
+            type: 'out',
+            amount: amt,
+            method: 'Cash',
+            category: 'Salary',
+            reference: String(row.id),
+            description: 'Salary ' + staffName + ' (' + periodStr + ')'
+          });
+        }
 
         OfflineSync.saveSnapshot();
         if (offline) OfflineSync.enqueue({ op: 'payroll.pay', id: row.id });
@@ -4732,8 +4853,14 @@ ROUTES.payroll = function(c){
   });
 };
 
-/* Generate — pick month, preview, confirm */
+/* Generate — select Month AND individual Employee, preview, confirm */
 function openGeneratePayrollModal(defaultYear, defaultMonth){
+  const activeStaff = (Store.data.staff || []).filter(function(s){ return s.status === 'active'; });
+  if (!activeStaff.length){
+    toast('Add active staff first', 'error');
+    return;
+  }
+
   const now = new Date();
   const options = [];
   for (let i = 12; i >= 0; i--){
@@ -4753,18 +4880,18 @@ function openGeneratePayrollModal(defaultYear, defaultMonth){
 
   const body =
     '<div class="form-grid">' +
-      field('Period to generate',
-        '<select name="period" required>' +
+      field('Select Month',
+        '<select name="period" id="gen-pay-period" required>' +
           options.map(function(o){
             return '<option value="' + o.value + '"' + (o.value === defVal ? ' selected' : '') + '>' + esc(o.label) + '</option>';
           }).join('') +
         '</select>',
-        { req: true, full: true, hint: 'Pick the month whose payroll you want to generate' }) +
+        { req: true, full: true }) +
+      field('Select Employee',
+        '<select name="staffId" id="gen-pay-staff" required></select>',
+        { req: true, full: true, hint: 'Payroll is generated separately per employee' }) +
     '</div>' +
-    '<p style="font-size:12.5px;color:var(--text-2);line-height:1.6;margin-top:12px">' +
-      'Payroll is computed from that month\'s attendance. If no attendance is marked, the full month is used. ' +
-      'Unrecovered advances are deducted. Staff who already have payroll for that period are skipped.' +
-    '</p>';
+    '<div id="gen-pay-live-summary" style="margin-top:12px"></div>';
 
   openModal({
     title: 'Generate Payroll',
@@ -4776,25 +4903,115 @@ function openGeneratePayrollModal(defaultYear, defaultMonth){
       const mZero = parseInt(parts[1], 10) - 1;
       const ref = periodRefFor(y, mZero);
 
-      const staff = Store.data.staff.filter(function(s){ return s.status === 'active'; });
-      if (!staff.length){ toast('Add active staff first', 'error'); return false; }
-
-      const calculations = [];
-      staff.forEach(function(s){
-        const exists = Store.data.payroll.some(function(p){
-          return String(p.staffId) === String(s.id) && payrollPeriodKey(p) === ref.periodStr;
-        });
-        if (exists) return;
-        calculations.push(calcStaffPayrollFor(s, ref));
-      });
-      if (!calculations.length){
-        toast('All staff already have payroll for ' + ref.periodStr, 'warning');
+      if (!data.staffId){
+        toast('Select an employee', 'error');
         return false;
       }
-      showPayrollPreview(ref, calculations);
+      const staff = Store.find('staff', data.staffId);
+      if (!staff){
+        toast('Employee not found', 'error');
+        return false;
+      }
+
+      const joinKey = getStaffJoinDateKey(staff);
+      if (joinKey && joinKey > ref.monthEndKey){
+        toast(staff.name + ' joined on ' + fmtDate(joinKey) + ' — cannot generate payroll before joining month', 'warning');
+        return false;
+      }
+
+      const exists = Store.data.payroll.some(function(p){
+        return String(p.staffId) === String(staff.id) && payrollPeriodKey(p) === ref.periodStr;
+      });
+      if (exists){
+        toast('Payroll already generated for ' + staff.name + ' (' + ref.periodStr + ')', 'warning');
+        return false;
+      }
+
+      const calc = calcStaffPayrollFor(staff, ref);
+      if (calc.totalMarked === 0){
+        toast('Zero attendance recorded for ' + staff.name + ' in ' + ref.periodStr + ' — no salary for this month', 'warning');
+        return false;
+      }
+
+      showPayrollPreview(ref, [calc]);
       return false;
     }
   });
+
+  setTimeout(function(){
+    const periodSel = document.getElementById('gen-pay-period');
+    const staffSel  = document.getElementById('gen-pay-staff');
+    const sumBox    = document.getElementById('gen-pay-live-summary');
+    const saveBtn   = document.getElementById('modal-save');
+    if (!periodSel || !staffSel || !sumBox) return;
+
+    function getSelectedRef(){
+      const parts = String(periodSel.value || defVal).split('-');
+      return periodRefFor(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1);
+    }
+
+    function refreshStaffOptions(){
+      const ref = getSelectedRef();
+      const prevChosen = staffSel.value;
+      staffSel.innerHTML = activeStaff.map(function(s){
+        const joinKey = getStaffJoinDateKey(s);
+        const notJoined = !!(joinKey && joinKey > ref.monthEndKey);
+        const alreadyDone = Store.data.payroll.some(function(p){
+          return String(p.staffId) === String(s.id) && payrollPeriodKey(p) === ref.periodStr;
+        });
+        let tag = '';
+        if (notJoined) tag = ' (Joins ' + fmtDate(joinKey) + ')';
+        else if (alreadyDone) tag = ' (Already Generated)';
+        return '<option value="' + esc(s.id) + '"' + (notJoined || alreadyDone ? ' disabled' : '') + '>' + esc(s.name) + esc(tag) + '</option>';
+      }).join('');
+
+      /* Keep previous selection if still enabled, otherwise pick first enabled employee */
+      const prevOpt = Array.from(staffSel.options).find(function(o){ return o.value === prevChosen && !o.disabled; });
+      if (prevOpt){
+        staffSel.value = prevChosen;
+      } else {
+        const firstEnabled = Array.from(staffSel.options).find(function(o){ return !o.disabled; });
+        if (firstEnabled) staffSel.value = firstEnabled.value;
+      }
+      refreshPreviewCard();
+    }
+
+    function refreshPreviewCard(){
+      const ref = getSelectedRef();
+      const chosenOpt = staffSel.options[staffSel.selectedIndex];
+      const staff = staffSel.value ? Store.find('staff', staffSel.value) : null;
+
+      if (!staff || !chosenOpt || chosenOpt.disabled){
+        sumBox.innerHTML = '<div style="padding:11px 12px;background:var(--surface-2);border-radius:8px;font-size:12.5px;color:var(--text-3)">No eligible pending employee available for ' + esc(ref.periodStr) + '.</div>';
+        if (saveBtn) saveBtn.disabled = true;
+        return;
+      }
+
+      const c = calcStaffPayrollFor(staff, ref);
+      if (c.totalMarked === 0){
+        sumBox.innerHTML =
+          '<div style="padding:12px;background:var(--warning-soft);border-left:3px solid var(--warning);border-radius:8px;font-size:12.5px;color:var(--text-2)">' +
+            '<b style="color:#a16207;display:block;margin-bottom:2px">Zero Attendance in ' + esc(ref.periodStr) + '</b>' +
+            'No attendance was marked for <b>' + esc(staff.name) + '</b> in ' + esc(ref.periodStr) + '. Salary for this month is <b>' + money(0) + '</b> (cannot generate).' +
+          '</div>';
+        if (saveBtn) saveBtn.disabled = true;
+        return;
+      }
+
+      if (saveBtn) saveBtn.disabled = false;
+      sumBox.innerHTML =
+        '<div style="padding:12px;background:var(--surface-2);border-radius:8px;font-size:12.5px;line-height:1.6">' +
+          '<div style="display:flex;justify-content:space-between"><span>Joined Date:</span><b>' + (c.joinDate ? fmtDate(c.joinDate) : '—') + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between"><span>Attendance (' + esc(ref.periodStr) + '):</span><b>' + c.presentDays + ' P · ' + c.halfDays + ' H · ' + c.leaveDays + ' L · ' + c.absentDays + ' A</b></div>' +
+          '<div style="display:flex;justify-content:space-between"><span>Payable Days:</span><b>' + c.workedDays.toFixed(1) + ' / ' + c.daysInMonth + ' days</b></div>' +
+          '<div style="display:flex;justify-content:space-between"><span>Calculated Salary:</span><b style="color:var(--primary)">' + money(c.net) + '</b></div>' +
+        '</div>';
+    }
+
+    periodSel.onchange = refreshStaffOptions;
+    staffSel.onchange  = refreshPreviewCard;
+    refreshStaffOptions();
+  }, 60);
 }
 
 function showPayrollPreview(ref, calculations){
@@ -4806,7 +5023,7 @@ function showPayrollPreview(ref, calculations){
     totalNet += c.net;
     totalBase += c.base;
     rowsHtml += '<tr>' +
-      '<td>' + esc(c.staffName) + '</td>' +
+      '<td><b>' + esc(c.staffName) + '</b></td>' +
       '<td class="num">' + money(c.base) + '</td>' +
       '<td class="num">' + c.workedDays.toFixed(1) + '/' + c.daysInMonth + '</td>' +
       '<td class="num">' + money(c.gross) + '</td>' +
@@ -4814,35 +5031,27 @@ function showPayrollPreview(ref, calculations){
       '<td class="num"><b>' + money(c.net) + '</b></td>' +
     '</tr>';
   });
+  const singleEmp = calculations.length === 1 ? calculations[0].staffName : null;
   const badge = ref.isFullMonth
     ? '<span class="badge badge-success">Full Month</span>'
     : '<span class="badge badge-warning">Prorated — Day ' + ref.cutoffDay + '/' + ref.daysInMonth + '</span>';
   const body =
     '<div style="margin-bottom:14px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:13px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
-        '<b>Period: ' + esc(ref.periodStr) + '</b>' + badge +
+        '<b>' + (singleEmp ? esc(singleEmp) + ' — ' : '') + esc(ref.periodStr) + '</b>' + badge +
       '</div>' +
       '<div style="color:var(--text-3);font-size:12px">' +
-        (ref.isFullMonth
-          ? 'Full month salary based on attendance.'
-          : 'Salary prorated by <b>' + ref.cutoffDay + '/' + ref.daysInMonth + '</b> days. Unrecovered advances deducted.') +
+        'Computed strictly from attendance on or after joining date. Unrecovered advances are deducted.' +
       '</div>' +
     '</div>' +
     '<div class="tbl-wrap payroll-preview-table"><div class="tbl-scroll"><table>' +
       '<thead><tr><th>Employee</th><th class="num">Base</th><th class="num">Days</th><th class="num">Gross</th><th class="num">Advance</th><th class="num">Net</th></tr></thead>' +
       '<tbody>' + rowsHtml + '</tbody>' +
-      '<tfoot><tr style="background:var(--surface-2);font-weight:700">' +
-        '<td>Totals (' + calculations.length + ')</td>' +
-        '<td class="num">' + money(totalBase) + '</td><td></td>' +
-        '<td class="num">' + money(totalGross) + '</td>' +
-        '<td class="num">-' + money(totalAdvance) + '</td>' +
-        '<td class="num">' + money(totalNet) + '</td>' +
-      '</tr></tfoot>' +
     '</table></div></div>' +
-    '<p style="color:var(--text-3);font-size:11.5px;margin-top:12px">Advances deducted will be marked recovered. Payroll is created as <strong>pending</strong> — settle each row when paying.</p>';
+    '<p style="color:var(--text-3);font-size:11.5px;margin-top:12px">Advances deducted will be marked recovered. Payroll is created as <strong>pending</strong> — settle when paying.</p>';
 
   openModal({
-    title: 'Payroll Preview — ' + ref.periodStr,
+    title: 'Payroll Preview' + (singleEmp ? ' — ' + singleEmp : '') + ' (' + ref.periodStr + ')',
     size: 'lg',
     body: body,
     saveText: 'Generate',
@@ -4899,7 +5108,7 @@ function showPayrollPreview(ref, calculations){
         OfflineSync.saveSnapshot();
         OfflineSync.enqueue({ op: 'payroll.generate', month: ref.monthOneBased, year: ref.year, recoverAdvances: recoverAdvances, rows: rows });
         App.page.payPeriod = ref.periodStr;
-        toast('Payroll generated offline for ' + ref.periodStr, 'warning');
+        toast('Payroll generated offline for ' + (singleEmp || ref.periodStr), 'warning');
         closeModal();
         renderRoute();
       }
@@ -4911,7 +5120,7 @@ function showPayrollPreview(ref, calculations){
         .then(function(boot){
           Store.setFromBootstrap(boot);
           App.page.payPeriod = ref.periodStr;
-          toast('Payroll generated for ' + ref.periodStr);
+          toast('Payroll generated for ' + (singleEmp || ref.periodStr));
           renderRoute();
         })
         .catch(function(e){
