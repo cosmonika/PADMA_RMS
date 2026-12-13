@@ -19,23 +19,23 @@ jobs:
       # 1. GET PROJECT FILES
       # --------------------------------------------------
       - name: Get project files
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
           persist-credentials: true
 
       - name: Install Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
           accept-android-sdk-licenses: true
@@ -99,7 +99,7 @@ jobs:
       # --------------------------------------------------
       - name: Prepare app icon, splash screen and Cosmo AI assets
         run: |
-          mkdir -p assets www android/app/src/main/res/drawable
+          mkdir -p assets www
 
           python3 - <<'PY'
           from pathlib import Path
@@ -126,9 +126,8 @@ jobs:
           ai_img = Image.open(ai_src).convert("RGBA")
           ai_img.thumbnail((256, 256))
           ai_img.save("www/cosmoai.png")
-          ai_img.save("android/app/src/main/res/drawable/cosmoai.png")
 
-          print("PADMA logo, white splash, and Cosmo AI widget icon prepared.")
+          print("PADMA logo, white splash, and Cosmo AI icon prepared.")
           PY
 
           cp padma.png www/padma.png
@@ -204,7 +203,7 @@ jobs:
 
             git add padma-debug.keystore
             if ! git diff --cached --quiet; then
-              git commit -m "Add permanent PADMA signing key [skip ci]"
+              git commit -m "Add permanent PADMA signing key [skip ci]" || true
               git push origin HEAD:main || echo "Note: Could not push keystore automatically; continuing build."
             fi
           fi
@@ -257,6 +256,8 @@ jobs:
                    android/app/src/main/res/xml \
                    android/app/src/main/res/drawable \
                    android/app/src/main/res/values
+
+          cp www/cosmoai.png android/app/src/main/res/drawable/cosmoai.png
 
           cat > android/app/src/main/res/drawable/cosmo_widget_bg.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
@@ -1301,9 +1302,9 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 13. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
+      # 13. INJECT NOTIFICATIONS & SYNC CAPACITOR
       # --------------------------------------------------
-      - name: Inject notification loader into Android assets only
+      - name: Inject notification loader into www copy
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -1329,12 +1330,12 @@ jobs:
               print("Notification loader already present.")
           PY
 
-      # --------------------------------------------------
-      # 14. SYNC CAPACITOR & PREPARE NOTIFICATION ICON
-      # --------------------------------------------------
       - name: Sync PADMA RMS plugins and assets
         run: npx cap sync android
 
+      # --------------------------------------------------
+      # 14. PREPARE NOTIFICATION ICON
+      # --------------------------------------------------
       - name: Prepare PADMA notification icon
         run: |
           mkdir -p android/app/src/main/res/drawable
@@ -1369,8 +1370,9 @@ jobs:
           test -f "$JAVA_FILE"
           test -f "$(dirname "$JAVA_FILE")/CosmoAiWidgetProvider.java"
           test -f android/app/src/main/res/xml/cosmo_ai_widget_info.xml
-          test -f android/app/src/main/layout/cosmo_ai_widget.xml || test -f android/app/src/main/res/layout/cosmo_ai_widget.xml
+          test -f android/app/src/main/res/layout/cosmo_ai_widget.xml
           test -f android/app/src/main/res/drawable/cosmoai.png
+          test -f android/app/src/main/res/xml/padma_file_paths.xml
 
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
           grep -q 'shareWhatsAppImage' "$JAVA_FILE"
