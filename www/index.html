@@ -746,6 +746,89 @@ html, body, * {
 
 
 
+
+/* ============================================================
+   COSMO AI — ChatGPT-Style Responsive Assistant UI
+   ============================================================ */
+body.ai-active{overflow:hidden;height:100vh;height:100dvh;position:fixed;inset:0;width:100%}
+body.ai-active .main{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body.ai-active .content.ai-active{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0;height:calc(100vh - var(--topbar-h));height:calc(100dvh - var(--topbar-h))}
+
+.cosmo-shell{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;background:var(--bg);position:relative;overflow:hidden}
+.cosmo-header{padding:11px 18px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
+.cosmo-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.cosmo-logo-wrap{width:38px;height:38px;border-radius:11px;background:var(--primary-soft);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.cosmo-logo-wrap img{width:100%;height:100%;object-fit:contain;padding:3px}
+.cosmo-title-wrap{min-width:0}
+.cosmo-title-wrap h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px;line-height:1.2}
+.cosmo-status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);display:inline-block;flex-shrink:0}
+.cosmo-title-wrap small{display:block;font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.cosmo-messages{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:18px 14px 20px;display:flex;flex-direction:column;gap:16px;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.cosmo-inner{width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+
+.cosmo-welcome{text-align:center;padding:24px 12px 10px;max-width:680px;margin:auto}
+.cosmo-welcome-logo{width:64px;height:64px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);margin:0 auto 14px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cosmo-welcome-logo img{width:100%;height:100%;object-fit:contain;padding:6px}
+.cosmo-welcome h3{font-size:20px;font-weight:700;margin-bottom:6px;letter-spacing:-.3px}
+.cosmo-welcome p{font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:18px}
+.cosmo-prompts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:left}
+.cosmo-prompt-btn{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:11px 13px;font-size:12.5px;color:var(--text);display:flex;align-items:flex-start;gap:9px;transition:border-color .15s,background .15s,transform .12s;line-height:1.4}
+.cosmo-prompt-btn:hover{border-color:var(--primary);background:var(--surface-2);transform:translateY(-1px)}
+.cosmo-prompt-btn svg{width:15px;height:15px;color:var(--primary);flex-shrink:0;margin-top:2px}
+
+.cosmo-row{display:flex;gap:10px;align-items:flex-start;max-width:100%}
+.cosmo-row.user{flex-direction:row-reverse}
+.cosmo-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700;font-size:13px;overflow:hidden;border:1px solid var(--border);background:var(--surface)}
+.cosmo-av img{width:100%;height:100%;object-fit:cover}
+.cosmo-row.ai .cosmo-av{border-radius:10px}
+.cosmo-row.ai .cosmo-av img{object-fit:contain;padding:2px}
+.cosmo-row.user .cosmo-av.has-logo{background:var(--surface);border:1px solid var(--border)}
+.cosmo-row.user .cosmo-av.no-logo{background:linear-gradient(135deg,var(--primary),#a78bfa);color:#fff;border-color:var(--primary)}
+
+.cosmo-bubble{max-width:min(640px,82%);padding:12px 15px;border-radius:14px;font-size:13.5px;line-height:1.58;word-wrap:break-word;box-shadow:var(--shadow-sm)}
+.cosmo-row.ai .cosmo-bubble{background:var(--surface);border:1px solid var(--border);color:var(--text);border-top-left-radius:4px}
+.cosmo-row.user .cosmo-bubble{background:var(--primary);color:#fff;border-top-right-radius:4px}
+.cosmo-bubble p{margin:0 0 8px}
+.cosmo-bubble p:last-child{margin-bottom:0}
+.cosmo-bubble ul{margin:6px 0 6px 18px;padding:0}
+.cosmo-bubble li{margin-bottom:4px}
+.cosmo-bubble table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.cosmo-bubble th,.cosmo-bubble td{padding:6px 9px;border-bottom:1px solid var(--border);text-align:left}
+.cosmo-bubble th{background:var(--surface-2);font-size:11px}
+.cosmo-bubble-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+.cosmo-time{font-size:10.5px;color:var(--text-3);margin-top:4px;display:block}
+.cosmo-row.user .cosmo-time{text-align:right}
+
+/* Thinking & Typing Bubble Animation */
+.cosmo-thinking{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;border-top-left-radius:4px;box-shadow:var(--shadow-sm);font-size:12.5px;color:var(--text-2);font-weight:500}
+.cosmo-dots{display:inline-flex;align-items:center;gap:4px}
+.cosmo-dots i{width:6px;height:6px;border-radius:50%;background:var(--primary);display:inline-block;animation:cosmoBounce 1.2s infinite ease-in-out}
+.cosmo-dots i:nth-child(2){animation-delay:.18s}
+.cosmo-dots i:nth-child(3){animation-delay:.36s}
+@keyframes cosmoBounce{
+  0%,80%,100%{transform:translateY(0);opacity:.45}
+  40%{transform:translateY(-5px);opacity:1}
+}
+.cosmo-cursor{display:inline-block;width:7px;height:14px;background:var(--primary);margin-left:3px;vertical-align:middle;border-radius:1px;animation:cosmoBlink .75s infinite}
+@keyframes cosmoBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+.cosmo-composer-wrap{padding:10px 14px calc(12px + env(safe-area-inset-bottom, 0));background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;z-index:20}
+.cosmo-composer{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:6px 8px 6px 14px;min-height:48px;transition:border-color .15s,box-shadow .15s}
+.cosmo-composer:focus-within{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 3px var(--primary-soft)}
+.cosmo-composer textarea{flex:1;border:none;background:transparent;color:var(--text);font-size:13.5px;line-height:1.4;resize:none;max-height:110px;min-height:24px;height:24px;padding:2px 0;margin:0;outline:none;overflow-y:auto}
+.cosmo-send-btn{width:36px;height:36px;border-radius:10px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s,opacity .15s}
+.cosmo-send-btn:hover{background:var(--primary-2)}
+.cosmo-send-btn:disabled{opacity:.45;cursor:not-allowed}
+.cosmo-hint{max-width:820px;margin:5px auto 0;font-size:11px;color:var(--text-3);text-align:center}
+
+@media (max-width:768px){
+  .cosmo-header{padding:10px 14px}
+  .cosmo-messages{padding:14px 10px 16px}
+  .cosmo-prompts{grid-template-columns:1fr}
+  .cosmo-bubble{max-width:84%}
+  .cosmo-hint{display:none}
+}
 </style>
 </head>
 <body>
@@ -934,7 +1017,9 @@ const ICONS = {
   info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
-  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  sparkles:'<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'
 };
 function icon(name,size){ size=size||18; return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[name]||'')+'</svg>'; }
 
@@ -2112,12 +2197,14 @@ const App = { route:'dashboard', pos:null, productFilter:{q:'',cat:''}, page:{} 
 const NAV = [
   {group:'Operations'},
   {route:'dashboard',label:'Dashboard',icon:'dashboard'},
+  {route:'cosmoai',label:'Cosmo AI',icon:'sparkles'},
   {route:'pos',label:'Billing / POS',icon:'cart'},
   {route:'products',label:'Products',icon:'package'},
   {route:'inventory',label:'Inventory',icon:'warehouse'},
   {route:'categories',label:'Categories',icon:'tag'},
   {group:'Parties'},
   {route:'customers',label:'Customers',icon:'users'},
+  {route:'ledger',label:'Customer Ledger',icon:'receipt'},
   {route:'suppliers',label:'Suppliers',icon:'truck'},
   {route:'sales',label:'Sales',icon:'receipt'},
   {route:'purchases',label:'Purchases',icon:'bag'},
@@ -2155,9 +2242,9 @@ function renderNav(){
 function navigate(route){
   document.onkeydown = null;
   App.route = route;
-  document.body.classList.remove('pos-active');
+  document.body.classList.remove('pos-active', 'ai-active');
   const pcEl = document.getElementById('page-content');
-  if (pcEl) pcEl.classList.remove('pos-active');
+  if (pcEl) pcEl.classList.remove('pos-active', 'ai-active');
   $$('.nav-item').forEach(function(el){ el.classList.toggle('active', el.dataset.route===route); });
   renderRoute();
 }
@@ -2181,6 +2268,9 @@ function renderRoute(){
    ============================================================ */
 ROUTES.dashboard = function(c){
   const D = Store.data;
+  if (!App.page.dashView) App.page.dashView = 'day';
+  if (!App.page.dashChartMode) App.page.dashChartMode = 'bar';
+
   const todaySales = sum(Calc.todaySales(), function(s){ return Number(s.total)||0; });
   const monthSales = sum(Calc.monthSales(), function(s){ return Number(s.total)||0; });
   const revenue = Calc.totalRevenue();
@@ -2211,11 +2301,68 @@ ROUTES.dashboard = function(c){
     {label:'Cash Balance', value:moneyK(Calc.cashBalance()), sub:'Expected', icon:'wallet', ci:2}
   ];
 
-  const sales7 = Calc.salesByDay(7);
-  const monthly = Calc.salesByMonth(6);
-  const payDist = Calc.paymentDistribution();
-  const top = Calc.topProducts(5);
+  /* Modern Analytics-grade Trend & 3D Pie Charts */
+  const view = App.page.dashView;
+  const chartMode = App.page.dashChartMode;
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const start = new Date(end);
+  if (view === 'day') start.setDate(start.getDate() - 6);
+  else if (view === 'week') start.setDate(start.getDate() - 27);
+  else start.setMonth(start.getMonth() - 5);
+  start.setHours(0, 0, 0, 0);
 
+  const gran = view === 'day' ? 'day' : view === 'week' ? 'week' : 'month';
+  const buckets = Calc.bucketsByRange(start, end, gran);
+  const rangeM = anPeriodMetrics(start, end);
+
+  const payMap = {};
+  rangeM.sales.forEach(function(s){
+    (s.payments||[]).forEach(function(p){
+      const k = p.method || 'Cash';
+      payMap[k] = (payMap[k]||0) + Number(p.amount||0);
+    });
+  });
+  const payData = Object.keys(payMap).map(function(k){ return {label:k, value:payMap[k]}; }).sort(function(a,b){ return b.value - a.value; });
+
+  const expMap = {};
+  rangeM.expenses.forEach(function(e){
+    const k = e.category || 'Other';
+    expMap[k] = (expMap[k]||0) + Number(e.amount||0);
+  });
+  const expData = Object.keys(expMap).map(function(k){ return {label:k, value:expMap[k]}; }).sort(function(a,b){ return b.value - a.value; });
+
+  const catNameById = {};
+  D.categories.forEach(function(cat){ catNameById[cat.id] = cat.name; });
+  const prodCatMap = {};
+  D.products.forEach(function(p){ prodCatMap[p.id] = catNameById[p.categoryId] || 'Uncategorized'; });
+
+  const salesCatMap = {};
+  rangeM.sales.forEach(function(s){
+    (s.items||[]).forEach(function(it){
+      const rev = Number(it.lineTotal) || (Number(it.price||0) * Number(it.qty||0));
+      const cat = prodCatMap[it.productId] || 'Uncategorized';
+      salesCatMap[cat] = (salesCatMap[cat]||0) + rev;
+    });
+  });
+  const salesCatData = Object.keys(salesCatMap).map(function(k){ return {label:k, value:salesCatMap[k]}; }).sort(function(a,b){ return b.value - a.value; });
+
+  const pnlBase = Math.max(rangeM.revenue, rangeM.expTotal, 1);
+  const pnlRows = [
+    { label:'Gross Revenue', val:rangeM.revenue, color:'#6366f1', pct:(rangeM.revenue/pnlBase)*100 },
+    { label:'Cost of Goods (COGS)', val:-rangeM.cogs, color:'#f59e0b', pct:(rangeM.cogs/pnlBase)*100 },
+    { label:'Gross Profit ('+rangeM.grossMargin.toFixed(1)+'%)', val:rangeM.grossProfit, color:'#14b8a6', pct:(Math.max(0,rangeM.grossProfit)/pnlBase)*100 },
+    { label:'Operating Expenses', val:-rangeM.expTotal, color:'#ef4444', pct:(rangeM.expTotal/pnlBase)*100 },
+    { label:'Net '+(rangeM.netProfit>=0?'Profit':'Loss')+' ('+rangeM.netMargin.toFixed(1)+'%)', val:rangeM.netProfit, color:rangeM.netProfit>=0?'#10b981':'#ef4444', pct:(Math.abs(rangeM.netProfit)/pnlBase)*100, bold:true }
+  ];
+  const pnlHtml = pnlRows.map(function(r){
+    return '<div class="an-pnl-row">'+
+      '<div class="an-pnl-top"><span style="'+(r.bold?'font-weight:700;color:var(--text)':'color:var(--text-2)')+'">'+esc(r.label)+'</span><b style="color:'+(r.bold?r.color:'var(--text)')+'">'+(r.val<0?'-':'')+money(Math.abs(r.val))+'</b></div>'+
+      '<div class="an-pnl-bar"><div class="an-pnl-fill" style="width:'+Math.min(100,Math.max(0,r.pct)).toFixed(1)+'%;background:'+r.color+'"></div></div>'+
+    '</div>';
+  }).join('');
+
+  const top = Calc.topProducts(5);
   let activityHtml = '';
   const recent = [];
   D.sales.slice(0,4).forEach(function(s){ recent.push({icon:'receipt',label:'Sale '+s.invoiceNo,sub:fmtDateTime(s.date),val:money(s.total),ci:2}); });
@@ -2245,24 +2392,729 @@ ROUTES.dashboard = function(c){
     kpiHtml += '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:'+col.bg+';color:'+col.fg+'">'+icon(k.icon,19)+'</div></div><div class="kpi-label">'+esc(k.label)+'</div><div class="kpi-value num">'+esc(String(k.value))+'</div><div class="kpi-sub">'+esc(k.sub)+'</div></div>';
   });
 
-  let legendHtml = '';
-  payDist.forEach(function(p,i){ legendHtml += '<span><i style="background:'+pc(i).fg+'"></i>'+esc(p.label)+'</span>'; });
+  const mainLegend = chartMode==='pnl'
+    ? '<span><i style="background:var(--success)"></i>Net Profit</span><span><i style="background:var(--danger)"></i>Net Loss</span>'
+    : chartMode==='area'
+      ? '<span><i style="background:#6366f1"></i>Sales Revenue</span><span><i style="background:#10b981"></i>Net Profit</span>'
+      : '<span><i style="background:var(--primary)"></i>Sales</span><span><i style="background:var(--danger)"></i>Expenses</span>';
+
+  const rangeSubtitle = view === 'day' ? 'Last 7 days' : view === 'week' ? 'Last 4 weeks' : 'Last 6 months';
 
   c.innerHTML =
     '<div class="page-head"><div><h1>Dashboard</h1><p>Welcome back — here\'s what\'s happening in your shop.</p></div>'+
-    '<div class="page-actions"><button type="button" class="btn btn-ghost" id="db-refresh">'+icon('refresh')+' Refresh</button><button type="button" class="btn btn-primary" id="db-new-sale">'+icon('plus')+' New Sale</button></div></div>'+
+    '<div class="page-actions">'+
+      '<button type="button" class="btn btn-ghost" id="db-cosmo">'+icon('sparkles')+' Ask Cosmo AI</button>'+
+      '<button type="button" class="btn btn-ghost" id="db-refresh">'+icon('refresh')+' Refresh</button>'+
+      '<button type="button" class="btn btn-primary" id="db-new-sale">'+icon('plus')+' New Sale</button>'+
+    '</div></div>'+
     '<div class="kpi-grid">'+kpiHtml+'</div>'+
-    '<div class="dash-grid">'+
-      '<div class="col-8"><div class="chart-card"><h3>Sales — Last 7 Days</h3><small>Daily revenue</small><div class="chart-wrap">'+svgLine(sales7,{height:230,color:'var(--primary)'})+'</div></div></div>'+
-      '<div class="col-4"><div class="chart-card"><h3>Payment Methods</h3><small>Distribution</small><div class="chart-wrap">'+(payDist.length?svgDonut(payDist,200):'<div class="empty-state" style="padding:20px"><p>No payments yet</p></div>')+'</div><div class="legend">'+legendHtml+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Monthly Sales vs Expenses</h3><small>Last 6 months</small><div class="chart-wrap">'+svgBar(monthly,{height:220,dual:true,color:'var(--primary)',secondColor:'var(--danger)'})+'</div><div class="legend"><span><i style="background:var(--primary)"></i>Sales</span><span><i style="background:var(--danger)"></i>Expenses</span></div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Top Selling Products</h3><small>By revenue</small><div class="activity-list" style="margin-top:10px">'+topHtml+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Recent Activity</h3><small>Latest events</small><div class="activity-list" style="margin-top:10px">'+activityHtml+'</div></div></div>'+
-      '<div class="col-6"><div class="chart-card"><h3>Alerts & Tasks</h3><small>Things needing attention</small><div class="activity-list" style="margin-top:10px">'+alertsHtml+'</div></div></div>'+
-    '</div>';
 
+    '<div class="an-toolbar" style="margin-bottom:14px">'+
+      '<div class="an-seg">'+
+        '<button type="button" class="'+(view==='day'?'active':'')+'" data-db-view="day">Daily (7D)</button>'+
+        '<button type="button" class="'+(view==='week'?'active':'')+'" data-db-view="week">Weekly (4W)</button>'+
+        '<button type="button" class="'+(view==='month'?'active':'')+'" data-db-view="month">Monthly (6M)</button>'+
+      '</div>'+
+      '<div class="an-seg">'+
+        '<button type="button" class="'+(chartMode==='bar'?'active':'')+'" data-db-cmode="bar">Bars</button>'+
+        '<button type="button" class="'+(chartMode==='area'?'active':'')+'" data-db-cmode="area">Area</button>'+
+        '<button type="button" class="'+(chartMode==='pnl'?'active':'')+'" data-db-cmode="pnl">Profit/Loss</button>'+
+      '</div>'+
+    '</div>'+
+
+    '<div class="dash-grid" style="margin-bottom:14px">'+
+      '<div class="col-8">'+
+        '<div class="chart-card">'+
+          '<div class="an-chart-head">'+
+            '<div><h3>Revenue, Expenses &amp; P&amp;L Trend</h3><small>'+rangeSubtitle+' · Hover or tap any bar/point to inspect</small></div>'+
+            '<button type="button" class="btn btn-ghost btn-sm" id="db-full-analytics">Full Analytics</button>'+
+          '</div>'+
+          '<div class="an-chart-box">'+svgInteractiveMain(buckets, chartMode)+'</div>'+
+          '<div class="legend">'+mainLegend+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="col-4">'+
+        '<div class="chart-card" style="height:100%"><h3>Profit &amp; Loss Summary</h3><small>'+rangeSubtitle+' P&amp;L waterfall</small><div style="margin-top:10px">'+pnlHtml+'</div></div>'+
+      '</div>'+
+    '</div>'+
+
+    '<div class="an-pie-grid">'+
+      '<div class="an-pie-card"><h3>Payment Methods</h3><small>Revenue share ('+rangeSubtitle.toLowerCase()+')</small>'+svgPie3D(payData, 'dbpay')+'</div>'+
+      '<div class="an-pie-card"><h3>Expenses by Category</h3><small>Cost breakdown ('+rangeSubtitle.toLowerCase()+')</small>'+svgPie3D(expData, 'dbexp')+'</div>'+
+      '<div class="an-pie-card"><h3>Sales by Category</h3><small>Category contribution ('+rangeSubtitle.toLowerCase()+')</small>'+svgPie3D(salesCatData, 'dbcat')+'</div>'+
+    '</div>'+
+
+    '<div class="dash-grid">'+
+      '<div class="col-4"><div class="chart-card"><h3>Top Selling Products</h3><small>By revenue</small><div class="activity-list" style="margin-top:10px">'+topHtml+'</div></div></div>'+
+      '<div class="col-4"><div class="chart-card"><h3>Recent Activity</h3><small>Latest events</small><div class="activity-list" style="margin-top:10px">'+activityHtml+'</div></div></div>'+
+      '<div class="col-4"><div class="chart-card"><h3>Alerts &amp; Tasks</h3><small>Things needing attention</small><div class="activity-list" style="margin-top:10px">'+alertsHtml+'</div></div></div>'+
+    '</div>'+
+    '<div class="an-tooltip" id="db-tooltip"></div>';
+
+  document.getElementById('db-cosmo').onclick = function(){ navigate('cosmoai'); };
   document.getElementById('db-refresh').onclick = function(){ syncNow(true); };
   document.getElementById('db-new-sale').onclick = function(){ navigate('pos'); };
+  document.getElementById('db-full-analytics').onclick = function(){ navigate('analytics'); };
+
+  $$('[data-db-view]', c).forEach(function(b){
+    b.onclick = function(){ App.page.dashView = b.dataset.dbView; renderRoute(); };
+  });
+  $$('[data-db-cmode]', c).forEach(function(b){
+    b.onclick = function(){ App.page.dashChartMode = b.dataset.dbCmode; renderRoute(); };
+  });
+
+  const tip = document.getElementById('db-tooltip');
+  function showTip(ev, html){
+    if(!tip) return;
+    tip.innerHTML = html;
+    tip.classList.add('show');
+    const padX = 14, padY = 14;
+    const tw = tip.offsetWidth || 180, th = tip.offsetHeight || 100;
+    let x = (ev.clientX || (ev.touches && ev.touches[0].clientX) || 0) + padX;
+    let y = (ev.clientY || (ev.touches && ev.touches[0].clientY) || 0) - th - 10;
+    if(x + tw > window.innerWidth - 10) x = window.innerWidth - tw - 10;
+    if(y < 10) y = (ev.clientY || 0) + padY;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  }
+  function hideTip(){ if(tip) tip.classList.remove('show'); }
+
+  $$('.an-hit', c).forEach(function(rect){
+    const b = buckets[+rect.dataset.idx];
+    if(!b) return;
+    const html = '<b>'+esc(b.label)+'</b>'+
+      '<div class="tt-row"><span>Orders</span><span>'+fmtNum(b.orders)+'</span></div>'+
+      '<div class="tt-row"><span>Revenue</span><span>'+money(b.sales)+'</span></div>'+
+      '<div class="tt-row"><span>COGS</span><span>'+money(b.cogs)+'</span></div>'+
+      '<div class="tt-row"><span>Expenses</span><span>'+money(b.expenses)+'</span></div>'+
+      '<div class="tt-row"><span>Net P&amp;L</span><span style="color:'+(b.profit>=0?'#34d399':'#f87171')+'">'+money(b.profit)+'</span></div>';
+    rect.addEventListener('mousemove', function(ev){ showTip(ev, html); });
+    rect.addEventListener('click', function(ev){ showTip(ev, html); });
+    rect.addEventListener('mouseleave', hideTip);
+  });
+
+  function highlightPie(pieId, idx){
+    const slices = $$('.an-pie-slice[data-pie="'+pieId+'"]', c);
+    const sides  = $$('.an-pie-side[data-pie="'+pieId+'"]', c);
+    const legs   = $$('.an-pie-leg-item[data-pie-leg="'+pieId+'"]', c);
+    const ro     = document.getElementById('pie-ro-'+pieId);
+    slices.forEach(function(s){
+      const match = String(s.dataset.idx) === String(idx);
+      const dx = match ? (s.dataset.dx || 0) : 0;
+      const dy = match ? (s.dataset.dy || 0) : 0;
+      s.style.transform = match ? 'translate('+dx+'px,'+dy+'px)' : '';
+      s.classList.toggle('active', match);
+      if(match && ro){
+        ro.innerHTML = '<b>'+esc(s.dataset.label)+'</b><span>'+money(+s.dataset.val)+' ('+s.dataset.pct+'%)</span>';
+      }
+    });
+    sides.forEach(function(sd){
+      const match = String(sd.dataset.idx) === String(idx);
+      const ref = slices.find(function(s){ return String(s.dataset.idx)===String(idx); });
+      const dx = (match && ref) ? (ref.dataset.dx || 0) : 0;
+      const dy = (match && ref) ? (ref.dataset.dy || 0) : 0;
+      sd.style.transition = 'transform .2s ease';
+      sd.style.transform = match ? 'translate('+dx+'px,'+dy+'px)' : '';
+    });
+    legs.forEach(function(l){ l.classList.toggle('active', String(l.dataset.idx) === String(idx)); });
+  }
+
+  $$('.an-pie-slice', c).forEach(function(s){
+    const pid = s.dataset.pie, idx = s.dataset.idx;
+    const html = '<b>'+esc(s.dataset.label)+'</b>'+
+      '<div class="tt-row"><span>Amount</span><span>'+money(+s.dataset.val)+'</span></div>'+
+      '<div class="tt-row"><span>Share</span><span>'+s.dataset.pct+'%</span></div>';
+    s.addEventListener('mouseenter', function(){ highlightPie(pid, idx); });
+    s.addEventListener('mousemove', function(ev){ showTip(ev, html); });
+    s.addEventListener('click', function(ev){ highlightPie(pid, idx); showTip(ev, html); });
+    s.addEventListener('mouseleave', hideTip);
+  });
+  $$('.an-pie-leg-item', c).forEach(function(l){
+    l.addEventListener('mouseenter', function(){ highlightPie(l.dataset.pieLeg, l.dataset.idx); });
+    l.addEventListener('click', function(){ highlightPie(l.dataset.pieLeg, l.dataset.idx); });
+  });
+};
+
+/* ============================================================
+   11B. COSMO AI — Conversational Assistant for PADMA RMS
+   (ChatGPT-style UI, Thinking & Typing Bubble Animation,
+    No Emojis, Domain-Locked to PADMA RMS, Uses cosmoai.png)
+   ============================================================ */
+const CosmoAI = (function(){
+  const OFF_TOPIC_MSG = 'I am Cosmo AI. I can only help you with tasks and data inside PADMA RMS. I cannot assist with general knowledge or questions outside your shop operations.';
+
+  function findBestProduct(query){
+    const q = String(query || '').toLowerCase().trim();
+    if (!q) return null;
+    const prods = Store.data.products || [];
+    let best = null, bestScore = 0;
+    prods.forEach(function(p){
+      const name = String(p.name || '').toLowerCase();
+      const sku = String(p.sku || '').toLowerCase();
+      if (name === q || sku === q){ best = p; bestScore = 100; return; }
+      if (name.indexOf(q) > -1 && bestScore < 80){ best = p; bestScore = 80; }
+      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = p; bestScore = 70; }
+      else {
+        const words = q.split(/\s+/).filter(function(w){ return w.length >= 3; });
+        let hits = 0;
+        words.forEach(function(w){ if (name.indexOf(w) > -1) hits++; });
+        if (hits > 0 && hits * 20 > bestScore){ best = p; bestScore = hits * 20; }
+      }
+    });
+    return best;
+  }
+
+  function findBestCustomer(query){
+    const q = String(query || '').toLowerCase().trim();
+    if (!q) return null;
+    const custs = Store.data.customers || [];
+    let best = null, bestScore = 0;
+    custs.forEach(function(c){
+      const name = String(c.name || '').toLowerCase();
+      const mob = String(c.mobile || '');
+      if (name === q || (mob && mob === q)){ best = c; bestScore = 100; return; }
+      if (name.indexOf(q) > -1 && bestScore < 80){ best = c; bestScore = 80; }
+      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = c; bestScore = 70; }
+    });
+    return best;
+  }
+
+  function findBestStaff(query){
+    const q = String(query || '').toLowerCase().trim();
+    if (!q) return null;
+    const list = Store.data.staff || [];
+    let best = null, bestScore = 0;
+    list.forEach(function(s){
+      const name = String(s.name || '').toLowerCase();
+      if (name === q){ best = s; bestScore = 100; return; }
+      if (name.indexOf(q) > -1 && bestScore < 80){ best = s; bestScore = 80; }
+      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = s; bestScore = 70; }
+    });
+    return best;
+  }
+
+  function processCommand(rawText){
+    const text = String(rawText || '').trim();
+    const low = text.toLowerCase();
+    const D = Store.data;
+
+    /* 1. Greetings & Small Talk */
+    if (/^(hi|hello|hey|good morning|good afternoon|good evening|namaste|vanakkam|how are you|who are you|what can you do|help)\b/i.test(low)){
+      const shopName = (D.shop && D.shop.name) || 'your shop';
+      return {
+        html: '<p>Hello! I am <b>Cosmo AI</b>, your built-in assistant for <b>' + esc(shopName) + '</b> in PADMA RMS.</p>' +
+              '<p>Here is what I can do for you right now:</p>' +
+              '<ul>' +
+                '<li><b>Create Bills:</b> "Create bill for 2 Rice 10kg and 1 Sugar for Ravi"</li>' +
+                '<li><b>Check &amp; Update Stock:</b> "Check stock of Rice" or "Add 25 stock to Sugar"</li>' +
+                '<li><b>Customer Dues &amp; Ledger:</b> "How much pending does Ravi have?" or "Show pending credit bills"</li>' +
+                '<li><b>Mark Attendance:</b> "Mark Ramesh present today" or "Mark all staff present"</li>' +
+                '<li><b>Shop Reports &amp; Expenses:</b> "Show today\'s sales summary" or "Add expense 500 for Electricity"</li>' +
+              '</ul>',
+        actions: [
+          { label: 'Open Billing / POS', route: 'pos' },
+          { label: 'View Customer Ledger', route: 'ledger' }
+        ]
+      };
+    }
+
+    /* 2. Check Customer Pending / Balance / Credit Ledger */
+    if (/(pending|due|balance|credit|owe|ledger)/i.test(low) && !/(supplier|payable|purchase)/i.test(low)){
+      const ld = getCustomerLedgerData();
+      /* Check if asking about a specific customer */
+      let targetCust = null;
+      (D.customers || []).forEach(function(cu){
+        if (cu.name && low.indexOf(cu.name.toLowerCase()) > -1) targetCust = cu;
+      });
+      if (!targetCust){
+        const m = low.match(/(?:for|of|does|has|customer)\s+([a-z0-9 ._-]{2,30})/i);
+        if (m) targetCust = findBestCustomer(m[1].replace(/\b(have|has|pending|due|balance|credit|amount|bill|bills)\b/g, '').trim());
+      }
+
+      if (targetCust){
+        const custRow = ld.customerRows.find(function(r){ return String(r.id) === String(targetCust.id); });
+        const pendingAmt = custRow ? custRow.pending : Math.max(0, Number(targetCust.balance) || 0);
+        const unpaidBills = ld.creditSales.filter(function(s){
+          return String(s.customerId) === String(targetCust.id) && (Number(s.balance) || 0) > 0.009;
+        });
+
+        let billTable = '';
+        if (unpaidBills.length){
+          billTable = '<table><thead><tr><th>Invoice</th><th>Date</th><th class="num">Total</th><th class="num">Pending</th></tr></thead><tbody>' +
+            unpaidBills.map(function(b){
+              return '<tr><td><b>' + esc(b.invoiceNo) + '</b></td><td>' + fmtDate(b.date) + '</td><td class="num">' + money(b.total) + '</td><td class="num"><b>' + money(b.balance) + '</b></td></tr>';
+            }).join('') +
+          '</tbody></table>';
+        }
+
+        return {
+          html: '<p>Customer <b>' + esc(targetCust.name) + '</b> currently has a pending balance of <b>' + money(pendingAmt) + '</b>' +
+                (unpaidBills.length ? ' across <b>' + unpaidBills.length + '</b> unpaid credit bill(s).' : '.') + '</p>' + billTable,
+          actions: [
+            { label: 'Open Customer Ledger', route: 'ledger' },
+            pendingAmt > 0 ? { label: 'Record Payment', fn: function(){ openLedgerPaymentModal({ customerId: targetCust.id }); } } : null
+          ].filter(Boolean)
+        };
+      }
+
+      /* Overall pending credit summary */
+      const pendingList = ld.customerRows.filter(function(r){ return r.pending > 0.009; });
+      const totalPend = sum(pendingList, function(r){ return r.pending; });
+      if (!pendingList.length){
+        return {
+          html: '<p>All customer credit accounts are settled. Total pending receivables: <b>' + money(0) + '</b>.</p>',
+          actions: [{ label: 'Open Customer Ledger', route: 'ledger' }]
+        };
+      }
+      const rows = pendingList.slice(0, 8).map(function(r){
+        return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.mobile || '—') + '</td><td class="num"><b>' + money(r.pending) + '</b></td></tr>';
+      }).join('');
+      return {
+        html: '<p>Total pending customer receivables: <b>' + money(totalPend) + '</b> across <b>' + pendingList.length + '</b> customer(s):</p>' +
+              '<table><thead><tr><th>Customer</th><th>Mobile</th><th class="num">Pending Due</th></tr></thead><tbody>' + rows + '</tbody></table>',
+        actions: [{ label: 'Open Customer Ledger', route: 'ledger' }]
+      };
+    }
+
+    /* 3. Update Stock (e.g., "add 10 stock to rice", "update stock sugar to 50", "reduce 5 stock from oil") */
+    if (/(update|add|increase|set|reduce|remove|deduct)\s+.*stock/i.test(low) || /stock\s+(of\s+)?.*\s+(to|by)\s+\d+/i.test(low)){
+      const numMatch = low.match(/(\d+(?:\.\d+)?)/);
+      const qtyVal = numMatch ? Math.round(Number(numMatch[1])) : 0;
+      let cleanName = low
+        .replace(/\b(update|add|increase|set|reduce|remove|deduct|stock|stocks|quantity|qty|to|for|of|from|by|items|units|pcs)\b/g, ' ')
+        .replace(/\d+(?:\.\d+)?/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+      const prod = findBestProduct(cleanName);
+      if (!prod){
+        return {
+          html: '<p>Please specify which product and quantity you want to update. For example: <i>"Add 20 stock to Rice"</i> or <i>"Set stock of Sugar to 50"</i>.</p>',
+          actions: [{ label: 'Open Inventory', route: 'inventory' }]
+        };
+      }
+      if (qtyVal <= 0 && !/\bset\b/.test(low)){
+        return {
+          html: '<p>Please provide a valid stock quantity for <b>' + esc(prod.name) + '</b> (current stock: <b>' + (Number(prod.stock) || 0) + '</b>).</p>'
+        };
+      }
+      const oldStock = Number(prod.stock) || 0;
+      let nextStock = oldStock;
+      if (/\b(reduce|remove|deduct)\b/.test(low)){
+        nextStock = Math.max(0, oldStock - qtyVal);
+      } else if (/\bset\b/.test(low)){
+        nextStock = Math.max(0, qtyVal);
+      } else {
+        nextStock = oldStock + qtyVal;
+      }
+      Store.update('products', prod.id, { stock: nextStock });
+      return {
+        html: '<p>Stock updated for <b>' + esc(prod.name) + '</b>:</p>' +
+              '<ul><li>Previous Stock: <b>' + oldStock + ' ' + esc(prod.unit || 'pcs') + '</b></li>' +
+              '<li>Updated Stock: <b>' + nextStock + ' ' + esc(prod.unit || 'pcs') + '</b></li></ul>',
+        actions: [{ label: 'View Inventory', route: 'inventory' }]
+      };
+    }
+
+    /* 4. Check Stock / Low Stock / Out of Stock / Product Price */
+    if (/(stock|inventory|available|low stock|out of stock|price of|rate of)/i.test(low)){
+      if (/low stock/i.test(low)){
+        const lowList = Calc.lowStock();
+        if (!lowList.length) return { html: '<p>Great news — no products are currently in low stock.</p>' };
+        return {
+          html: '<p>There are <b>' + lowList.length + '</b> low-stock item(s):</p>' +
+                '<table><thead><tr><th>Product</th><th class="num">Stock</th><th class="num">Min</th></tr></thead><tbody>' +
+                lowList.slice(0, 10).map(function(p){
+                  return '<tr><td><b>' + esc(p.name) + '</b></td><td class="num">' + (Number(p.stock)||0) + '</td><td class="num">' + (Number(p.minStock)||0) + '</td></tr>';
+                }).join('') + '</tbody></table>',
+          actions: [{ label: 'Open Inventory', route: 'inventory' }]
+        };
+      }
+      if (/out of stock/i.test(low)){
+        const outList = Calc.outOfStock();
+        if (!outList.length) return { html: '<p>Zero products are out of stock right now.</p>' };
+        return {
+          html: '<p><b>' + outList.length + '</b> product(s) are out of stock:</p><ul>' +
+                outList.slice(0, 10).map(function(p){ return '<li><b>' + esc(p.name) + '</b></li>'; }).join('') + '</ul>',
+          actions: [{ label: 'Open Inventory', route: 'inventory' }]
+        };
+      }
+
+      let cleanName = low.replace(/\b(check|what|is|the|current|stock|stocks|available|availability|of|for|price|rate|how|many|much|left|in)\b/g, ' ').replace(/[?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
+      const prod = findBestProduct(cleanName);
+      if (prod){
+        return {
+          html: '<p>Here are the details for <b>' + esc(prod.name) + '</b>:</p>' +
+                '<ul>' +
+                  '<li>Available Stock: <b>' + (Number(prod.stock) || 0) + ' ' + esc(prod.unit || 'pcs') + '</b></li>' +
+                  '<li>Selling Price: <b>' + money(prod.sellingPrice || 0) + '</b></li>' +
+                  '<li>Minimum Alert Level: <b>' + (Number(prod.minStock) || 0) + '</b></li>' +
+                '</ul>',
+          actions: [{ label: 'Open Products', route: 'products' }]
+        };
+      }
+      return {
+        html: '<p>You currently have <b>' + D.products.length + '</b> registered products with a total inventory value of <b>' + money(Calc.inventoryValue()) + '</b> (' + Calc.lowStock().length + ' low stock, ' + Calc.outOfStock().length + ' out of stock).</p>',
+        actions: [{ label: 'Open Inventory', route: 'inventory' }]
+      };
+    }
+
+    /* 5. Mark Attendance (e.g. "mark Ramesh present", "mark all staff present", "mark Priya absent") */
+    if (/attendance|present|absent|half.?day|leave/i.test(low) && /(mark|set|update|all|staff|employee)/i.test(low)){
+      const status = /absent/i.test(low) ? 'A' : /half/i.test(low) ? 'H' : /leave/i.test(low) ? 'L' : 'P';
+      const statusName = status === 'P' ? 'Present' : status === 'A' ? 'Absent' : status === 'H' ? 'Half-day' : 'Leave';
+      const date = todayISO();
+
+      if (/\ball\b/i.test(low)){
+        const active = (D.staff || []).filter(function(s){ return s.status !== 'inactive' && s.status !== 'archived'; });
+        if (!active.length) return { html: '<p>No active staff found. Add employees in the Staff section first.</p>' };
+        const records = active.map(function(st){ return { staffId: st.id, date: date, status: status, notes: '' }; });
+        records.forEach(function(r){
+          const ex = D.attendance.find(function(a){ return a.date === date && a.staffId === r.staffId; });
+          if (ex) ex.status = status;
+          else D.attendance.unshift({ id: uid('att'), date: date, staffId: r.staffId, status: status, markedAt: nowISO() });
+        });
+        OfflineSync.saveSnapshot();
+        if (checkDeviceOnline()) API.attendanceBulk(records).catch(function(){});
+        else OfflineSync.enqueue({ op: 'attendance.bulk', records: records });
+        return {
+          html: '<p>Marked all <b>' + active.length + '</b> active staff members as <b>' + statusName + '</b> for today (' + fmtDate(date) + ').</p>',
+          actions: [{ label: 'View Attendance', route: 'attendance' }]
+        };
+      }
+
+      let cleanStaff = low.replace(/\b(mark|set|attendance|as|present|absent|half|day|leave|for|today|staff|employee)\b/g, ' ').replace(/\s+/g, ' ').trim();
+      const st = findBestStaff(cleanStaff);
+      if (!st){
+        return {
+          html: '<p>Please specify the employee name. For example: <i>"Mark Ramesh present today"</i> or <i>"Mark all staff present"</i>.</p>',
+          actions: [{ label: 'Open Attendance', route: 'attendance' }]
+        };
+      }
+      const record = { staffId: st.id, date: date, status: status, notes: '' };
+      const ex = D.attendance.find(function(a){ return a.date === date && a.staffId === st.id; });
+      if (ex) ex.status = status;
+      else D.attendance.unshift({ id: uid('att'), date: date, staffId: st.id, status: status, markedAt: nowISO() });
+      OfflineSync.saveSnapshot();
+      if (checkDeviceOnline()) API.attendanceBulk([record]).catch(function(){});
+      else OfflineSync.enqueue({ op: 'attendance.bulk', records: [record] });
+      return {
+        html: '<p>Attendance updated: <b>' + esc(st.name) + '</b> is marked <b>' + statusName + '</b> for today (' + fmtDate(date) + ').</p>',
+        actions: [{ label: 'Open Attendance', route: 'attendance' }]
+      };
+    }
+
+    /* 6. Add Expense (e.g. "add expense 500 for electricity") */
+    if (/expense/i.test(low) && /(add|record|create|log|\d+)/i.test(low)){
+      const amtMatch = low.match(/(\d+(?:\.\d+)?)/);
+      if (amtMatch && Number(amtMatch[1]) > 0){
+        const amt = Number(amtMatch[1]);
+        let cat = 'Miscellaneous';
+        ['Rent','Electricity','Water','Internet','Transport','Maintenance','Packaging','Marketing'].forEach(function(cName){
+          if (low.indexOf(cName.toLowerCase()) > -1) cat = cName;
+        });
+        const descMatch = text.match(/(?:for|note|desc|description)\s+(.+)$/i);
+        const desc = descMatch ? descMatch[1].trim() : (cat + ' expense');
+        Store.add('expenses', { category: cat, amount: amt, date: todayISO(), paymentMethod: 'Cash', description: desc });
+        Store.add('cash_txns', { type: 'out', amount: amt, method: 'Cash', category: 'Expense — ' + cat, description: desc, date: nowISO() });
+        return {
+          html: '<p>Expense recorded successfully:</p>' +
+                '<ul><li>Category: <b>' + esc(cat) + '</b></li><li>Amount: <b>' + money(amt) + '</b></li><li>Description: ' + esc(desc) + '</li></ul>',
+          actions: [{ label: 'View Expenses', route: 'expenses' }]
+        };
+      }
+    }
+
+    /* 7. Create Bill / POS Cart Preparation (e.g. "create bill for 2 Rice and 1 Sugar for Ravi") */
+    if (/(create|make|new|generate|prepare|open)\s+(a\s+)?(bill|invoice|sale|order|pos)/i.test(low) || /\bbill\s+for\b/i.test(low)){
+      if (!D.products.length){
+        return { html: '<p>You do not have any products registered yet. Please add products first before creating a bill.</p>', actions: [{ label: 'Add Products', route: 'products' }] };
+      }
+      /* Detect customer after "for <customer>" at end */
+      let matchedCust = null;
+      const custMatch = text.match(/\bfor\s+([a-zA-Z][a-zA-Z0-9 ._-]{1,30})$/i);
+      if (custMatch){
+        const cand = custMatch[1].trim();
+        if (!findBestProduct(cand)) matchedCust = findBestCustomer(cand);
+      }
+
+      /* Match quantities + product names */
+      const matchedItems = [];
+      (D.products || []).forEach(function(p){
+        if (p.status === 'archived') return;
+        const pLow = String(p.name || '').toLowerCase();
+        if (!pLow) return;
+        const idx = low.indexOf(pLow);
+        if (idx > -1){
+          const before = low.slice(Math.max(0, idx - 12), idx);
+          const qMatch = before.match(/(\d+(?:\.\d+)?)\s*(?:x|nos|pcs|units|kg|pack)?\s*$/);
+          const qty = qMatch ? Math.max(1, Number(qMatch[1])) : 1;
+          matchedItems.push({ product: p, qty: qty });
+        }
+      });
+
+      if (!App.pos) App.pos = { cart: [], customerId: '', discount: 0, additionalCharges: 0 };
+      if (matchedCust) App.pos.customerId = matchedCust.id;
+
+      if (matchedItems.length){
+        matchedItems.forEach(function(mi){
+          const ex = App.pos.cart.find(function(c){ return c.productId === mi.product.id; });
+          if (ex) ex.qty += mi.qty;
+          else App.pos.cart.push({
+            productId: mi.product.id, name: mi.product.name,
+            price: Number(mi.product.sellingPrice) || 0,
+            cost: Number(mi.product.purchasePrice) || 0,
+            tax: Number(mi.product.tax) || 0,
+            qty: mi.qty, discount: 0
+          });
+        });
+        const sub = sum(matchedItems, function(m){ return (Number(m.product.sellingPrice) || 0) * m.qty; });
+        return {
+          html: '<p>I have prepared your bill in <b>Billing / POS</b>' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + ':</p>' +
+                '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
+                matchedItems.map(function(m){
+                  const r = Number(m.product.sellingPrice) || 0;
+                  return '<tr><td><b>' + esc(m.product.name) + '</b></td><td class="num">' + m.qty + '</td><td class="num">' + money(r) + '</td><td class="num">' + money(r * m.qty) + '</td></tr>';
+                }).join('') +
+                '</tbody></table>' +
+                '<p>Estimated Subtotal: <b>' + money(sub) + '</b>. Open Billing / POS to complete payment.</p>',
+          actions: [{ label: 'Go to Billing / POS', route: 'pos' }]
+        };
+      }
+
+      return {
+        html: '<p>I have opened a fresh bill session' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + '. Tell me the items and quantities (e.g., <i>"Create bill 2 Rice and 1 Sugar"</i>) or tap below to select products.</p>',
+        actions: [{ label: 'Open Billing / POS', route: 'pos' }]
+      };
+    }
+
+    /* 8. Sales, Revenue, Profit, Expenses, Staff, Suppliers & Navigation Queries */
+    if (/(today|sales|revenue|profit|summary|report|business|overview|cash|payable|supplier|staff|customer|purchase)/i.test(low)){
+      const todaySales = sum(Calc.todaySales(), function(s){ return Number(s.total) || 0; });
+      const monthSales = sum(Calc.monthSales(), function(s){ return Number(s.total) || 0; });
+      return {
+        html: '<p>Here is your live <b>PADMA RMS</b> shop summary:</p>' +
+              '<table><thead><tr><th>Metric</th><th class="num">Value</th></tr></thead><tbody>' +
+                '<tr><td>Today\'s Sales (' + Calc.todayTxn() + ' bills)</td><td class="num"><b>' + money(todaySales) + '</b></td></tr>' +
+                '<tr><td>This Month\'s Sales</td><td class="num"><b>' + money(monthSales) + '</b></td></tr>' +
+                '<tr><td>Total Revenue</td><td class="num">' + money(Calc.totalRevenue()) + '</td></tr>' +
+                '<tr><td>Net Profit</td><td class="num"><b>' + money(Calc.netProfit()) + '</b></td></tr>' +
+                '<tr><td>Customer Receivables (Pending)</td><td class="num"><b>' + money(Calc.receivables()) + '</b></td></tr>' +
+                '<tr><td>Supplier Payables</td><td class="num">' + money(Calc.payables()) + '</td></tr>' +
+                '<tr><td>Cash in Hand</td><td class="num">' + money(Calc.cashBalance()) + '</td></tr>' +
+                '<tr><td>Active Staff</td><td class="num">' + D.staff.length + '</td></tr>' +
+              '</tbody></table>',
+        actions: [
+          { label: 'View Analytics', route: 'analytics' },
+          { label: 'Customer Ledger', route: 'ledger' }
+        ]
+      };
+    }
+
+    /* 9. Strict Domain Guardrail for any unrelated / general-knowledge queries */
+    return {
+      html: '<p>' + esc(OFF_TOPIC_MSG) + '</p>'
+    };
+  }
+
+  return { processCommand: processCommand };
+})();
+
+ROUTES.cosmoai = function(c){
+  document.body.classList.add('ai-active');
+  c.classList.add('ai-active');
+
+  if (!App.page.cosmoChat) App.page.cosmoChat = [];
+  const history = App.page.cosmoChat;
+  let isBusy = false;
+
+  const samplePrompts = [
+    { icon: 'receipt', text: 'How much pending credit do customers have?' },
+    { icon: 'cart',    text: 'Create a bill for 2 items in POS' },
+    { icon: 'warehouse', text: 'Check low stock and inventory status' },
+    { icon: 'calcheck', text: 'Mark all staff present today' }
+  ];
+
+  c.innerHTML =
+    '<div class="cosmo-shell">'+
+      '<div class="cosmo-header">'+
+        '<div class="cosmo-brand">'+
+          '<div class="cosmo-logo-wrap"><img src="cosmoai.png" alt="Cosmo AI" onerror="this.style.display=\'none\';this.parentNode.innerHTML=icon(\'sparkles\',19)"></div>'+
+          '<div class="cosmo-title-wrap">'+
+            '<h2>Cosmo AI <span class="cosmo-status-dot" title="Online"></span></h2>'+
+            '<small>PADMA RMS Intelligent Operations Assistant</small>'+
+          '</div>'+
+        '</div>'+
+        '<button type="button" class="btn btn-ghost btn-sm" id="cosmo-clear">'+icon('refresh',14)+' New Chat</button>'+
+      '</div>'+
+      '<div class="cosmo-messages" id="cosmo-messages">'+
+        '<div class="cosmo-inner" id="cosmo-inner"></div>'+
+      '</div>'+
+      '<div class="cosmo-composer-wrap">'+
+        '<div class="cosmo-composer">'+
+          '<textarea id="cosmo-input" rows="1" placeholder="Ask Cosmo AI to create bills, check pending dues, update stock, or mark attendance..."></textarea>'+
+          '<button type="button" class="cosmo-send-btn" id="cosmo-send" aria-label="Send">'+icon('send',16)+'</button>'+
+        '</div>'+
+        '<div class="cosmo-hint">Cosmo AI performs actions directly inside your PADMA RMS shop workspace.</div>'+
+      '</div>'+
+    '</div>';
+
+  const msgBox = document.getElementById('cosmo-messages');
+  const inner = document.getElementById('cosmo-inner');
+  const inputEl = document.getElementById('cosmo-input');
+  const sendBtn = document.getElementById('cosmo-send');
+
+  function scrollBottom(){
+    if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+  }
+
+  function bindActionButtons(container){
+    $$('[data-cosmo-act]', container).forEach(function(btn){
+      btn.onclick = function(){
+        const mIdx = +btn.dataset.midx;
+        const aIdx = +btn.dataset.aidx;
+        const msg = history[mIdx];
+        if (!msg || !msg.actions || !msg.actions[aIdx]) return;
+        const act = msg.actions[aIdx];
+        if (act.fn) act.fn();
+        else if (act.route) navigate(act.route);
+      };
+    });
+  }
+
+  function renderHistory(){
+    if (!inner) return;
+    if (!history.length){
+      inner.innerHTML =
+        '<div class="cosmo-welcome">'+
+          '<div class="cosmo-welcome-logo"><img src="cosmoai.png" alt="Cosmo AI" onerror="this.style.display=\'none\';this.parentNode.innerHTML=icon(\'sparkles\',28)"></div>'+
+          '<h3>How can Cosmo AI help your shop today?</h3>'+
+          '<p>Create bills, check customer credit balances, update product stock, mark staff attendance, or review daily sales — all through natural conversation.</p>'+
+          '<div class="cosmo-prompts">'+
+            samplePrompts.map(function(sp, idx){
+              return '<button type="button" class="cosmo-prompt-btn" data-sample="'+idx+'">'+icon(sp.icon,16)+'<span>'+esc(sp.text)+'</span></button>';
+            }).join('')+
+          '</div>'+
+        '</div>';
+      $$('[data-sample]', inner).forEach(function(b){
+        b.onclick = function(){
+          const sp = samplePrompts[+b.dataset.sample];
+          if (sp) submitMessage(sp.text);
+        };
+      });
+      return;
+    }
+
+    const shopObj = Store.data.shop || {};
+    const userInitial = ((shopObj.ownerName || shopObj.name || 'P').charAt(0) || 'P').toUpperCase();
+    const userAvHtml = shopObj.logo
+      ? '<div class="cosmo-av has-logo"><img src="'+esc(shopObj.logo)+'" alt="User"></div>'
+      : '<div class="cosmo-av no-logo">'+esc(userInitial)+'</div>';
+    inner.innerHTML = history.map(function(m, mIdx){
+      if (m.role === 'user'){
+        return '<div class="cosmo-row user">'+
+          userAvHtml+
+          '<div><div class="cosmo-bubble"><p>'+esc(m.text)+'</p></div><span class="cosmo-time">'+esc(m.time || '')+'</span></div>'+
+        '</div>';
+      }
+      const actHtml = (m.actions && m.actions.length)
+        ? '<div class="cosmo-bubble-actions">' + m.actions.map(function(a, aIdx){
+            return '<button type="button" class="btn btn-sm btn-ghost" data-cosmo-act="1" data-midx="'+mIdx+'" data-aidx="'+aIdx+'">'+esc(a.label)+'</button>';
+          }).join('') + '</div>'
+        : '';
+      return '<div class="cosmo-row ai">'+
+        '<div class="cosmo-av"><img src="cosmoai.png" alt="AI" onerror="this.style.display=\'none\';this.parentNode.innerHTML=icon(\'sparkles\',15)"></div>'+
+        '<div><div class="cosmo-bubble">'+m.html+actHtml+'</div><span class="cosmo-time">Cosmo AI · '+esc(m.time || '')+'</span></div>'+
+      '</div>';
+    }).join('');
+
+    bindActionButtons(inner);
+    scrollBottom();
+  }
+
+  function submitMessage(raw){
+    const text = String(raw || '').trim();
+    if (!text || isBusy) return;
+    isBusy = true;
+    sendBtn.disabled = true;
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+
+    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    history.push({ role: 'user', text: text, time: nowTime });
+    renderHistory();
+
+    /* Step 1: Show "Cosmo AI is thinking..." bubble with animated dots */
+    const thinkRow = document.createElement('div');
+    thinkRow.className = 'cosmo-row ai';
+    thinkRow.id = 'cosmo-live-row';
+    thinkRow.innerHTML =
+      '<div class="cosmo-av"><img src="cosmoai.png" alt="AI" onerror="this.style.display=\'none\';this.parentNode.innerHTML=icon(\'sparkles\',15)"></div>'+
+      '<div class="cosmo-thinking"><span class="cosmo-dots"><i></i><i></i><i></i></span><span id="cosmo-stage-lbl">Cosmo AI is thinking...</span></div>';
+    inner.appendChild(thinkRow);
+    scrollBottom();
+
+    const reply = CosmoAI.processCommand(text);
+
+    setTimeout(function(){
+      const stageLbl = document.getElementById('cosmo-stage-lbl');
+      if (stageLbl) stageLbl.textContent = 'Cosmo AI is typing...';
+    }, 450);
+
+    /* Step 2: Stream/type the response smoothly into the bubble */
+    setTimeout(function(){
+      const liveRow = document.getElementById('cosmo-live-row');
+      if (!liveRow){
+        isBusy = false; sendBtn.disabled = false; return;
+      }
+      liveRow.innerHTML =
+        '<div class="cosmo-av"><img src="cosmoai.png" alt="AI" onerror="this.style.display=\'none\';this.parentNode.innerHTML=icon(\'sparkles\',15)"></div>'+
+        '<div><div class="cosmo-bubble" id="cosmo-stream-bubble"></div><span class="cosmo-time">Cosmo AI is typing...</span></div>';
+
+      const streamEl = document.getElementById('cosmo-stream-bubble');
+      const fullHtml = reply.html || '';
+      /* Extract plain text preview for realistic character-by-character typing, then reveal structured HTML */
+      const tmpDiv = document.createElement('div');
+      tmpDiv.innerHTML = fullHtml;
+      const plain = tmpDiv.textContent || tmpDiv.innerText || '';
+      let pos = 0;
+      const stepSize = Math.max(2, Math.ceil(plain.length / 45));
+
+      const typer = setInterval(function(){
+        pos += stepSize;
+        if (pos < plain.length){
+          if (streamEl) streamEl.innerHTML = '<p>' + esc(plain.slice(0, pos)) + '<span class="cosmo-cursor"></span></p>';
+          scrollBottom();
+        } else {
+          clearInterval(typer);
+          const doneTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+          history.push({ role: 'ai', html: fullHtml, actions: reply.actions || [], time: doneTime });
+          isBusy = false;
+          sendBtn.disabled = false;
+          renderHistory();
+          inputEl.focus();
+        }
+      }, 22);
+    }, 900);
+  }
+
+  sendBtn.onclick = function(){ submitMessage(inputEl.value); };
+  inputEl.onkeydown = function(e){
+    if (e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      submitMessage(inputEl.value);
+    }
+  };
+  inputEl.oninput = function(){
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(120, inputEl.scrollHeight) + 'px';
+  };
+  document.getElementById('cosmo-clear').onclick = function(){
+    if (isBusy) return;
+    App.page.cosmoChat = [];
+    history.length = 0;
+    renderHistory();
+  };
+
+  renderHistory();
 };
 
 /* ============================================================
@@ -2847,6 +3699,292 @@ function showWhatsAppAndroidOnlyPopup(){
   }
 }
 
+function loadWatermarkImage(logoSrc){
+  return new Promise(function(resolve){
+    const candidates = [];
+    if (logoSrc) candidates.push(logoSrc);
+    candidates.push('padma.png');
+    let idx = 0;
+    function tryNext(){
+      if (idx >= candidates.length){ resolve(null); return; }
+      const url = candidates[idx++];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function(){ resolve(img); };
+      img.onerror = function(){ tryNext(); };
+      img.src = url;
+    }
+    tryNext();
+  });
+}
+
+/* Generates a crisp, high-DPI 80mm (608px wide @ 2x retina) PNG bill image
+   in our original PADMA RMS invoice layout with centered PADMA RMS watermark */
+async function generate80mmBillPngBase64(sale){
+  const shop = Store.data.shop || {};
+  const isGST = (sale.gstMode || 'none') === 'regular';
+  const isComposition = (sale.gstMode || 'none') === 'composition';
+  const heading = isGST ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE');
+  const items = sale.items || [];
+  const sym = (shop.currencySymbol === '₹') ? 'Rs.' : (shop.currencySymbol || 'Rs.');
+  function fmtAmt(n){ return sym + ' ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  const wmImg = await loadWatermarkImage(shop.logo);
+
+  /* 80mm thermal width = 304 CSS px -> render at 2x = 608px crisp vector-sharp canvas */
+  const W = 608;
+  const pad = 28;
+  const contentW = W - pad * 2;
+
+  /* Pre-calculate height dynamically */
+  const measCanvas = document.createElement('canvas');
+  const mctx = measCanvas.getContext('2d');
+  function wrapLines(text, maxW, font){
+    mctx.font = font;
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let cur = '';
+    words.forEach(function(w){
+      const test = cur ? (cur + ' ' + w) : w;
+      if (mctx.measureText(test).width > maxW && cur){
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = test;
+      }
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+
+  let estH = 36; // top margin
+  if (wmImg) estH += 72;
+  estH += 34; // shop name
+  if (shop.address || shop.city) estH += 24;
+  if (shop.phone) estH += 22;
+  if (isGST && shop.gstin) estH += 22;
+  estH += 20; // divider
+  estH += 64; // invoice title, no, date
+  if (sale.customerName && sale.customerName !== 'Walk-in') estH += 28;
+  estH += 44; // table header
+
+  const itemBlocks = items.map(function(it){
+    const nameLines = wrapLines(it.name || '', contentW - 180, '700 21px Inter, Segoe UI, sans-serif');
+    const h = Math.max(46, nameLines.length * 26 + 22);
+    estH += h;
+    return { it: it, nameLines: nameLines, h: h };
+  });
+
+  estH += 22; // divider
+  const summaryRows = [];
+  if (isGST){
+    const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
+    const gstVal = Number(sale.totalGST || sale.tax || 0);
+    summaryRows.push(['Taxable Value', fmtAmt(taxableVal)]);
+    if (gstVal > 0) summaryRows.push(['GST', fmtAmt(gstVal)]);
+    if (Number(sale.totalCGST) > 0) summaryRows.push(['CGST', fmtAmt(sale.totalCGST)]);
+    if (Number(sale.totalSGST) > 0) summaryRows.push(['SGST', fmtAmt(sale.totalSGST)]);
+    if (Number(sale.totalIGST) > 0) summaryRows.push(['IGST', fmtAmt(sale.totalIGST)]);
+  } else {
+    summaryRows.push(['Subtotal', fmtAmt(sale.subtotal || 0)]);
+  }
+  if (Number(sale.discount) > 0) summaryRows.push(['Discount', '-' + fmtAmt(sale.discount)]);
+  if (Number(sale.additionalCharges) > 0) summaryRows.push(['Additional', fmtAmt(sale.additionalCharges)]);
+
+  estH += summaryRows.length * 28;
+  estH += 56; // Grand Total bar
+  estH += 64; // Paid & Balance Due
+  estH += 64; // Footer + PADMA RMS badge
+
+  const H = Math.max(520, estH);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  /* Crisp white thermal paper background */
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  /* Outer subtle receipt border */
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+
+  /* ---- CENTERED PADMA RMS LOGO WATERMARK ---- */
+  ctx.save();
+  ctx.globalAlpha = 0.085;
+  const wmSize = 270;
+  if (wmImg){
+    ctx.drawImage(wmImg, (W - wmSize) / 2, (H - wmSize) / 2, wmSize, wmSize);
+  }
+  ctx.fillStyle = '#111827';
+  ctx.font = '800 34px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('PADMA RMS', W / 2, (H + wmSize) / 2 + 34);
+  ctx.restore();
+
+  let y = 38;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#111827';
+
+  /* Top Shop / Brand Logo */
+  if (wmImg){
+    ctx.drawImage(wmImg, (W - 60) / 2, y, 60, 60);
+    y += 72;
+  }
+
+  ctx.font = '800 26px Inter, Segoe UI, sans-serif';
+  ctx.fillText((shop.name || 'PADMA STORE').toUpperCase(), W / 2, y + 20);
+  y += 32;
+
+  ctx.font = '500 18px Inter, Segoe UI, sans-serif';
+  ctx.fillStyle = '#374151';
+  const addr = [shop.address, shop.city, shop.state].filter(Boolean).join(', ');
+  if (addr){
+    ctx.fillText(addr.slice(0, 48), W / 2, y + 16);
+    y += 24;
+  }
+  if (shop.phone){
+    ctx.fillText('Phone: ' + shop.phone, W / 2, y + 16);
+    y += 24;
+  }
+  if (isGST && shop.gstin){
+    ctx.font = '700 18px Inter, Segoe UI, sans-serif';
+    ctx.fillText('GSTIN: ' + shop.gstin, W / 2, y + 16);
+    y += 24;
+  }
+
+  function dashedLine(yy){
+    ctx.save();
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(pad, yy);
+    ctx.lineTo(W - pad, yy);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  y += 8;
+  dashedLine(y);
+  y += 26;
+
+  /* Invoice Heading & Meta */
+  ctx.fillStyle = '#111827';
+  ctx.font = '800 22px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(heading, W / 2, y);
+  y += 26;
+
+  ctx.font = '600 18px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Bill No: ' + (sale.invoiceNo || ''), pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtDateTime(sale.date), W - pad, y);
+  y += 24;
+
+  if (sale.customerName && sale.customerName !== 'Walk-in'){
+    ctx.textAlign = 'left';
+    ctx.font = '700 19px Inter, Segoe UI, sans-serif';
+    ctx.fillText('Bill To: ' + sale.customerName, pad, y);
+    y += 26;
+  }
+
+  dashedLine(y);
+  y += 24;
+
+  /* Table Header */
+  ctx.fillStyle = '#111827';
+  ctx.font = '800 18px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('ITEM', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText('AMOUNT', W - pad, y);
+  y += 12;
+  dashedLine(y);
+  y += 24;
+
+  /* Line Items */
+  itemBlocks.forEach(function(blk){
+    const it = blk.it;
+    const amt = Number(it.lineTotal || (it.price * it.qty)) || 0;
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 20px Inter, Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    blk.nameLines.forEach(function(ln, li){
+      ctx.fillText(ln, pad, y + li * 25);
+    });
+    const subY = y + (blk.nameLines.length - 1) * 25 + 22;
+    ctx.fillStyle = '#4b5563';
+    ctx.font = '500 17px Inter, Segoe UI, sans-serif';
+    ctx.fillText(it.qty + ' x ' + fmtAmt(it.price), pad, subY);
+
+    ctx.fillStyle = '#111827';
+    ctx.font = '800 20px Inter, Segoe UI, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtAmt(amt), W - pad, y + 4);
+
+    y += blk.h;
+  });
+
+  dashedLine(y);
+  y += 24;
+
+  /* Summary Rows */
+  summaryRows.forEach(function(r){
+    ctx.fillStyle = '#374151';
+    ctx.font = '600 19px Inter, Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(r[0], pad, y);
+    ctx.textAlign = 'right';
+    ctx.fillText(r[1], W - pad, y);
+    y += 28;
+  });
+
+  /* Grand Total */
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(pad, y - 16, contentW, 42);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 23px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('TOTAL', pad + 12, y + 12);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtAmt(sale.total || 0), W - pad - 12, y + 12);
+  y += 46;
+
+  /* Paid & Balance Due */
+  ctx.fillStyle = '#111827';
+  ctx.font = '700 19px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Paid', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtAmt(sale.amountPaid || 0), W - pad, y);
+  y += 26;
+
+  const bal = Math.max(0, Number(sale.balance) || 0);
+  ctx.fillStyle = bal > 0.009 ? '#b91c1c' : '#047857';
+  ctx.font = '800 20px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Balance Due', pad, y);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtAmt(bal), W - pad, y);
+  y += 24;
+
+  dashedLine(y);
+  y += 26;
+
+  /* Footer */
+  ctx.fillStyle = '#374151';
+  ctx.font = '600 17px Inter, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(Store.data.settings.invoiceFooter || 'Thank you for shopping with us!', W / 2, y);
+
+  const dataUrl = canvas.toDataURL('image/png');
+  return dataUrl.slice(dataUrl.indexOf(',') + 1);
+}
+
 function buildWhatsAppReceiptText(sale){
   const shop = Store.data.shop || {};
   const isGST = (sale.gstMode || 'none') === 'regular';
@@ -2860,29 +3998,9 @@ function buildWhatsAppReceiptText(sale){
   if (sale.customerName && sale.customerName !== 'Walk-in'){
     lines.push('Customer: ' + sale.customerName);
   }
-  lines.push('--------------------------------');
-  (sale.items || []).forEach(function(it, idx){
-    const amt = Number(it.lineTotal || (it.price * it.qty)) || 0;
-    lines.push((idx + 1) + '. ' + it.name);
-    lines.push('   ' + it.qty + ' x ' + money(it.price) + ' = *' + money(amt) + '*');
-  });
-  lines.push('--------------------------------');
-  if (isGST){
-    const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
-    const gstVal = Number(sale.totalGST || sale.tax || 0);
-    lines.push('Taxable Value: ' + money(taxableVal));
-    if (gstVal > 0) lines.push('GST: ' + money(gstVal));
-    if (Number(sale.totalCGST) > 0) lines.push('CGST: ' + money(sale.totalCGST));
-    if (Number(sale.totalSGST) > 0) lines.push('SGST: ' + money(sale.totalSGST));
-    if (Number(sale.totalIGST) > 0) lines.push('IGST: ' + money(sale.totalIGST));
-  } else {
-    lines.push('Subtotal: ' + money(sale.subtotal || 0));
-  }
-  if (Number(sale.discount) > 0) lines.push('Discount: -' + money(sale.discount));
-  if (Number(sale.additionalCharges) > 0) lines.push('Additional: ' + money(sale.additionalCharges));
   lines.push('*TOTAL: ' + money(sale.total || 0) + '*');
   lines.push('Paid: ' + money(sale.amountPaid || 0));
-  if (Number(sale.balance) > 0) lines.push('Balance Due: ' + money(sale.balance));
+  if (Number(sale.balance) > 0) lines.push('Balance Due: *' + money(sale.balance) + '*');
   lines.push('--------------------------------');
   lines.push(Store.data.settings.invoiceFooter || 'Thank you for shopping with us!');
   return lines.join('\n');
@@ -2982,28 +4100,47 @@ window.__padmaPrintDone = function(ok, message){
   toast(message || (ok ? 'Printed' : 'Print failed'), ok ? 'success' : 'warning');
 };
 
-function launchWhatsAppShare(sale, rawPhone){
-  const text = buildWhatsAppReceiptText(sale);
+async function launchWhatsAppShare(sale, rawPhone, isReminder){
   const phone = formatWhatsAppPhone(rawPhone);
-  const encoded = encodeURIComponent(text);
+  const safeName = String((sale && sale.invoiceNo) || ('BILL-' + todayISO())).replace(/[^a-zA-Z0-9_-]+/g, '_') + '_80mm.png';
+  const caption = isReminder
+    ? ('Payment Reminder — Bill ' + (sale.invoiceNo || '') + ' | Pending Balance: ' + money(sale.balance || 0))
+    : ('Bill ' + (sale.invoiceNo || '') + ' — Total: ' + money(sale.total || 0));
 
-  if (isAndroidDevice()){
-    window.location.href = phone
-      ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
-      : 'whatsapp://send?text=' + encoded;
-    return;
+  try {
+    const pngBase64 = await generate80mmBillPngBase64(sale);
+
+    /* Native Android APK: direct image share to WhatsApp (zero text fallback) */
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.shareWhatsAppImage === 'function'){
+      window.PadmaNativePrint.shareWhatsAppImage(pngBase64, safeName, phone, caption);
+      return;
+    }
+
+    /* Web Share API with PNG File on Android Chrome / WebView */
+    if (navigator.share && navigator.canShare){
+      const bin = atob(pngBase64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const file = new File([arr], safeName, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: caption, text: caption });
+        return;
+      }
+    }
+
+    /* Fallback if native image bridge not present: save PNG & open WhatsApp */
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
+      window.PadmaNativePrint.saveFile(pngBase64, safeName, 'image/png');
+    }
+    const encoded = encodeURIComponent(buildWhatsAppReceiptText(sale));
+    if (isAndroidDevice()){
+      window.location.href = phone
+        ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
+        : 'whatsapp://send?text=' + encoded;
+    }
+  } catch(e){
+    toast('Could not generate 80mm bill image: ' + ((e && e.message) || e), 'error');
   }
-
-  const webUrl = phone
-    ? 'https://wa.me/' + phone + '?text=' + encoded
-    : 'https://wa.me/?text=' + encoded;
-  const a = document.createElement('a');
-  a.href = webUrl;
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
 }
 
 function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
@@ -3086,6 +4223,7 @@ function printInvoiceHtml(invoiceEl, paperSize, sale, printerCfg){
 }
 
 function showInvoice(sale){
+  hydrateSalesFromLedgerTxns();
   const shop = Store.data.shop;
   let paperSize = hasNativeAndroidPrint() ? '58mm' : 'a4';
   let printerMode = 'bluetooth';
@@ -3855,6 +4993,660 @@ function openCustomerModal(existing){
 }
 
 /* ============================================================
+   16B. CUSTOMER LEDGER (Credit Sales, Paid/Pending Print & WhatsApp Reminder)
+   ============================================================ */
+function hydrateSalesFromLedgerTxns(){
+  const D = Store.data;
+  const sales = D.sales || [];
+  const ledgerTxns = (D.cashTxns || []).filter(function(tx){
+    return tx.category === 'Customer Credit Payment' && tx.type === 'in';
+  });
+  if (!ledgerTxns.length) return;
+
+  sales.forEach(function(s){
+    if (s.status === 'cancelled') return;
+    if (s._baseAmountPaid == null) s._baseAmountPaid = Number(s.amountPaid) || 0;
+    const basePaid = s._baseAmountPaid;
+
+    const matching = ledgerTxns.filter(function(tx){
+      return (tx.linkedSaleId && String(tx.linkedSaleId) === String(s.id)) ||
+             (tx.reference && s.invoiceNo && String(tx.reference) === String(s.invoiceNo));
+    });
+
+    if (matching.length){
+      const extraPaid = sum(matching, function(tx){ return Number(tx.amount) || 0; });
+      const tot = Number(s.total) || 0;
+      const combinedPaid = Math.min(tot, +(basePaid + extraPaid).toFixed(2));
+      s.amountPaid = combinedPaid;
+      s.balance = Math.max(0, +(tot - combinedPaid).toFixed(2));
+
+      const basePays = (s.payments || []).filter(function(p){ return !p.fromLedger; });
+      const ledgerPays = matching.map(function(tx){
+        return {
+          method: tx.method || 'Cash',
+          amount: Number(tx.amount) || 0,
+          reference: tx.reference || '',
+          date: tx.date || s.date,
+          fromLedger: true
+        };
+      });
+      s.payments = basePays.concat(ledgerPays);
+    }
+  });
+}
+
+function getCustomerLedgerData(){
+  hydrateSalesFromLedgerTxns();
+  const D = Store.data;
+  const allSales = (D.sales || []).filter(function(s){ return s.status !== 'cancelled'; });
+
+  const creditSales = allSales.filter(function(s){
+    const hadCreditMethod = (s.payments || []).some(function(p){ return p.method === 'Credit'; });
+    const hasBalance = (Number(s.balance) || 0) > 0.009;
+    const hasLedgerPay = (s.payments || []).some(function(p){ return !!p.fromLedger; });
+    return hadCreditMethod || hasBalance || hasLedgerPay;
+  });
+
+  const entries = [];
+  creditSales.forEach(function(s){
+    const tot = Number(s.total) || 0;
+    const paid = Number(s.amountPaid) || 0;
+    const pending = Math.max(0, +(tot - paid).toFixed(2));
+    entries.push({
+      kind: 'bill',
+      date: s.date,
+      saleId: s.id,
+      invoiceNo: s.invoiceNo || '—',
+      customerId: s.customerId || '',
+      customerName: s.customerName || 'Walk-in',
+      total: tot,
+      paid: paid,
+      pending: pending,
+      status: pending <= 0.009 ? 'paid' : (paid > 0.009 ? 'partial' : 'unpaid'),
+      sale: s
+    });
+
+    (s.payments || []).forEach(function(p){
+      const amt = Number(p.amount) || 0;
+      if (amt <= 0) return;
+      entries.push({
+        kind: 'payment',
+        date: p.date || s.date,
+        saleId: s.id,
+        invoiceNo: s.invoiceNo || '—',
+        customerId: s.customerId || '',
+        customerName: s.customerName || 'Walk-in',
+        method: p.method || 'Cash',
+        reference: p.reference || '',
+        amount: amt,
+        sale: s
+      });
+    });
+  });
+
+  (D.cashTxns || []).forEach(function(tx){
+    if (tx.category === 'Customer Credit Payment' && !tx.linkedSaleId){
+      const cu = tx.customerId ? Store.find('customers', tx.customerId) : null;
+      entries.push({
+        kind: 'payment',
+        date: tx.date,
+        saleId: '',
+        invoiceNo: tx.reference || 'RECEIPT',
+        customerId: tx.customerId || '',
+        customerName: (cu && cu.name) || tx.customerName || 'Customer',
+        method: tx.method || 'Cash',
+        reference: tx.description || '',
+        amount: Number(tx.amount) || 0,
+        sale: null
+      });
+    }
+  });
+
+  entries.sort(byDateDesc);
+
+  const custMap = {};
+  (D.customers || []).forEach(function(cu){
+    custMap[cu.id] = {
+      id: cu.id,
+      name: cu.name,
+      mobile: cu.mobile || '',
+      city: cu.city || '',
+      totalCredit: 0,
+      totalPaid: 0,
+      pending: Math.max(0, Number(cu.balance) || 0),
+      billCount: 0,
+      unpaidBills: 0
+    };
+  });
+
+  creditSales.forEach(function(s){
+    const key = s.customerId || ('name:' + (s.customerName || 'Walk-in'));
+    if (!custMap[key]){
+      custMap[key] = {
+        id: s.customerId || '',
+        name: s.customerName || 'Walk-in',
+        mobile: '',
+        city: '',
+        totalCredit: 0,
+        totalPaid: 0,
+        pending: 0,
+        billCount: 0,
+        unpaidBills: 0
+      };
+    }
+    const row = custMap[key];
+    const tot = Number(s.total) || 0;
+    const paid = Number(s.amountPaid) || 0;
+    const pend = Math.max(0, +(tot - paid).toFixed(2));
+    row.totalCredit += tot;
+    row.totalPaid += paid;
+    row.billCount += 1;
+    if (pend > 0.009) row.unpaidBills += 1;
+    if (!s.customerId) row.pending += pend;
+  });
+
+  Object.keys(custMap).forEach(function(k){
+    const row = custMap[k];
+    const calcPend = Math.max(0, +(row.totalCredit - row.totalPaid).toFixed(2));
+    if (calcPend > row.pending) row.pending = calcPend;
+  });
+
+  const customerRows = Object.values(custMap).filter(function(r){
+    return r.billCount > 0 || r.pending > 0.009;
+  }).sort(function(a, b){ return b.pending - a.pending; });
+
+  return { creditSales: creditSales, entries: entries, customerRows: customerRows };
+}
+
+function showCreditLedgerBill(sale){
+  hydrateSalesFromLedgerTxns();
+  const shop = Store.data.shop;
+  let paperSize = hasNativeAndroidPrint() ? '58mm' : 'a4';
+  const customer = sale.customerId ? Store.find('customers', sale.customerId) : null;
+  const savedMobile = customer && customer.mobile ? customer.mobile : '';
+  const tot = Number(sale.total) || 0;
+  const paid = Number(sale.amountPaid) || 0;
+  const pending = Math.max(0, +(tot - paid).toFixed(2));
+  const statusText = pending <= 0.009 ? 'PAID IN FULL' : (paid > 0.009 ? 'PARTIALLY PAID' : 'UNPAID (CREDIT DUE)');
+
+  const logoHtml = shop.logo
+    ? '<img src="'+shop.logo+'" style="width:52px;height:52px;object-fit:contain;border-radius:8px;margin-right:10px"/>'
+    : '';
+  const items = sale.items || [];
+  const itemsHtml = items.map(function(it){
+    return '<tr>'+
+      '<td>'+esc(it.name)+'</td>'+
+      '<td class="num">'+it.qty+'</td>'+
+      '<td class="num">'+money(it.price)+'</td>'+
+      '<td class="num">'+money(it.lineTotal||it.price*it.qty)+'</td>'+
+    '</tr>';
+  }).join('');
+
+  const ledgerPays = (sale.payments || []).filter(function(p){ return Number(p.amount) > 0; });
+  const payHistHtml = ledgerPays.length
+    ? '<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#555;margin-bottom:4px">Payment Receipts</div>'+
+      '<table><thead><tr><th>Date</th><th>Method</th><th>Ref</th><th class="num">Paid</th></tr></thead><tbody>'+
+      ledgerPays.map(function(p){
+        return '<tr><td>'+fmtDate(p.date || sale.date)+'</td><td>'+esc(p.method || 'Cash')+'</td><td>'+esc(p.reference || '—')+'</td><td class="num">'+money(p.amount)+'</td></tr>';
+      }).join('')+
+      '</tbody></table></div>'
+    : '';
+
+  const androidApp = isAndroidApp();
+  const waSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+  const body =
+    '<div class="inv-toolbar">'+
+      '<div class="inv-size-pills" id="cl-size-pills">'+
+        '<button type="button" data-clsize="a4" class="'+(paperSize==='a4'?'active':'')+'">A4</button>'+
+        '<button type="button" data-clsize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
+        '<button type="button" data-clsize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
+      '</div>'+
+      (pending > 0.009
+        ? '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="cl-wa-remind" aria-disabled="'+(!androidApp)+'">'+waSvg+' Send Reminder</button>'
+        : '')+
+    '</div>'+
+    '<div class="invoice'+(paperSize==='80mm'?' thermal-80':paperSize==='58mm'?' thermal-58':'')+'" id="credit-bill-print">'+
+      '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
+        '<div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div>'+
+        (shop.phone ? '<div>Phone: '+esc(shop.phone)+'</div>' : '')+
+      '</div></div>'+
+      '<div style="text-align:right"><div style="font-size:14px;font-weight:700">CREDIT BILL STATEMENT</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">'+
+        '<div><b>Customer:</b> '+esc(sale.customerName || 'Walk-in')+(savedMobile?' ('+esc(savedMobile)+')':'')+'</div>'+
+        '<div style="font-weight:800;font-size:11px;padding:3px 9px;border:1px solid #111;border-radius:4px">STATUS: '+statusText+'</div>'+
+      '</div>'+
+      '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>'+itemsHtml+'</tbody></table>'+
+      payHistHtml+
+      '<div class="totals">'+
+        '<div class="row"><span>Bill Total</span><span>'+money(tot)+'</span></div>'+
+        '<div class="row"><span>Amount Paid</span><span>'+money(paid)+'</span></div>'+
+        '<div class="row grand"><span>Pending Balance</span><span>'+money(pending)+'</span></div>'+
+      '</div>'+
+      '<div style="margin-top:18px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
+    '</div>';
+
+  openModal({
+    title: 'Credit Bill — ' + (sale.invoiceNo || ''),
+    size: 'lg',
+    body: body,
+    saveText: 'Print Credit Bill',
+    onSave: function(){
+      const el = document.getElementById('credit-bill-print');
+      if (el) printInvoiceHtml(el, paperSize, sale, {});
+      return false;
+    }
+  });
+
+  setTimeout(function(){
+    const cancelBtn = document.getElementById('modal-cancel');
+    if (cancelBtn) cancelBtn.textContent = 'Close';
+    $$('[data-clsize]').forEach(function(btn){
+      btn.onclick = function(){
+        paperSize = btn.dataset.clsize;
+        $$('[data-clsize]').forEach(function(b){ b.classList.toggle('active', b.dataset.clsize === paperSize); });
+        const el = document.getElementById('credit-bill-print');
+        if (el){
+          el.classList.remove('thermal-80', 'thermal-58');
+          if (paperSize === '80mm') el.classList.add('thermal-80');
+          if (paperSize === '58mm') el.classList.add('thermal-58');
+        }
+      };
+    });
+    const remBtn = document.getElementById('cl-wa-remind');
+    if (remBtn){
+      remBtn.onclick = function(){
+        if (!isAndroidApp()){
+          showWhatsAppAndroidOnlyPopup();
+          return;
+        }
+        launchWhatsAppShare(sale, savedMobile, true);
+      };
+    }
+  }, 60);
+}
+
+function openLedgerPaymentModal(opts){
+  opts = opts || {};
+  const sale = opts.sale || null;
+  const customer = opts.customerId ? Store.find('customers', opts.customerId) : (sale && sale.customerId ? Store.find('customers', sale.customerId) : null);
+
+  let dueAmt = 0;
+  let titleLabel = 'Receive Credit Payment';
+  if (sale){
+    dueAmt = Math.max(0, +((Number(sale.total) || 0) - (Number(sale.amountPaid) || 0)).toFixed(2));
+    titleLabel = 'Settle Credit Bill — ' + (sale.invoiceNo || '');
+  } else if (customer){
+    dueAmt = Math.max(0, Number(customer.balance) || 0);
+    titleLabel = 'Receive Payment — ' + customer.name;
+  }
+
+  if (dueAmt <= 0.009){
+    toast('This bill has zero pending balance', 'info');
+    return;
+  }
+
+  const body =
+    '<div class="form-grid">'+
+      '<div class="full stat-block">'+
+        '<div class="sb-label">Pending Balance' + (customer ? ' — ' + esc(customer.name) : (sale ? ' — ' + esc(sale.customerName) : '')) + '</div>'+
+        '<div class="sb-val" style="color:var(--danger)">' + money(dueAmt) + '</div>'+
+        (sale ? '<div style="font-size:11.5px;color:var(--text-3);margin-top:4px">Bill Total: ' + money(sale.total) + ' · Already Paid: ' + money(sale.amountPaid || 0) + '</div>' : '')+
+      '</div>'+
+      field('Amount Received Now', input('amount', dueAmt.toFixed(2), 'number', 'min="0.01" max="' + dueAmt + '" step="0.01" required'), { req:true, full:true, hint:'Enter full amount (' + money(dueAmt) + ') or partial payment' })+
+      field('Payment Method', selectEl('method', [
+        {value:'Cash',label:'Cash'},
+        {value:'UPI',label:'UPI'},
+        {value:'Bank Transfer',label:'Bank Transfer'},
+        {value:'Credit Card',label:'Credit Card'},
+        {value:'Debit Card',label:'Debit Card'}
+      ], 'Cash'), { req:true })+
+      field('Payment Date', input('date', todayISO(), 'date'), { req:true })+
+      field('Reference / Note', input('reference', '', 'text', 'placeholder="e.g. UPI Ref / Receipt #"'), { full:true })+
+    '</div>';
+
+  openModal({
+    title: titleLabel,
+    body: body,
+    saveText: 'Record Payment',
+    onSave: function(data){
+      const amt = +(Number(data.amount) || 0).toFixed(2);
+      if (amt <= 0){ toast('Enter a valid amount greater than 0', 'error'); return false; }
+      if (amt > dueAmt + 0.01){ toast('Amount cannot exceed pending balance (' + money(dueAmt) + ')', 'error'); return false; }
+
+      const payDate = data.date ? (data.date + 'T12:00:00') : nowISO();
+      const payEntry = {
+        method: data.method || 'Cash',
+        amount: amt,
+        reference: data.reference || '',
+        date: payDate,
+        fromLedger: true
+      };
+
+      if (sale){
+        sale.amountPaid = +((Number(sale.amountPaid) || 0) + amt).toFixed(2);
+        sale.balance = Math.max(0, +((Number(sale.total) || 0) - sale.amountPaid).toFixed(2));
+        if (!Array.isArray(sale.payments)) sale.payments = [];
+        sale.payments.push(payEntry);
+
+        Store.add('cash_txns', {
+          type: 'in',
+          amount: amt,
+          method: data.method || 'Cash',
+          category: 'Customer Credit Payment',
+          customerId: customer ? customer.id : (sale.customerId || ''),
+          customerName: customer ? customer.name : (sale.customerName || 'Customer'),
+          linkedSaleId: sale.id,
+          reference: sale.invoiceNo || (data.reference || 'CREDIT-PAY'),
+          description: 'Credit payment from ' + (customer ? customer.name : (sale.customerName || 'Customer')) + (sale.invoiceNo ? ' (' + sale.invoiceNo + ')' : ''),
+          date: payDate
+        });
+      } else if (customer){
+        let rem = amt;
+        const custSales = (Store.data.sales || []).filter(function(s){
+          return s.status !== 'cancelled' && String(s.customerId) === String(customer.id);
+        }).reverse();
+        custSales.forEach(function(s){
+          if (rem <= 0.009) return;
+          const b = Math.max(0, +((Number(s.total) || 0) - (Number(s.amountPaid) || 0)).toFixed(2));
+          if (b > 0.009){
+            const take = Math.min(rem, b);
+            s.amountPaid = +((Number(s.amountPaid) || 0) + take).toFixed(2);
+            s.balance = Math.max(0, +((Number(s.total) || 0) - s.amountPaid).toFixed(2));
+            if (!Array.isArray(s.payments)) s.payments = [];
+            s.payments.push(Object.assign({}, payEntry, { amount: take }));
+
+            Store.add('cash_txns', {
+              type: 'in',
+              amount: take,
+              method: data.method || 'Cash',
+              category: 'Customer Credit Payment',
+              customerId: customer.id,
+              customerName: customer.name,
+              linkedSaleId: s.id,
+              reference: s.invoiceNo || (data.reference || 'CREDIT-PAY'),
+              description: 'Credit payment from ' + customer.name + (s.invoiceNo ? ' (' + s.invoiceNo + ')' : ''),
+              date: payDate
+            });
+            rem = +(rem - take).toFixed(2);
+          }
+        });
+        if (rem > 0.009){
+          Store.add('cash_txns', {
+            type: 'in',
+            amount: rem,
+            method: data.method || 'Cash',
+            category: 'Customer Credit Payment',
+            customerId: customer.id,
+            customerName: customer.name,
+            linkedSaleId: '',
+            reference: data.reference || 'CREDIT-PAY',
+            description: 'Credit payment from ' + customer.name,
+            date: payDate
+          });
+        }
+      }
+
+      if (customer){
+        const newBal = Math.max(0, +((Number(customer.balance) || 0) - amt).toFixed(2));
+        Store.update('customers', customer.id, { balance: newBal });
+      }
+
+      OfflineSync.saveSnapshot();
+      toast('Recorded payment of ' + money(amt));
+      renderRoute();
+    }
+  });
+}
+
+ROUTES.ledger = function(c){
+  if (!App.page.ledgerTab) App.page.ledgerTab = 'bills';
+  if (!App.page.ledgerStatus) App.page.ledgerStatus = 'all';
+  if (!App.page.ledgerCust) App.page.ledgerCust = '';
+  if (!App.page.ledgerSearch) App.page.ledgerSearch = '';
+
+  const ld = getCustomerLedgerData();
+  const totalCredit = sum(ld.creditSales, function(s){ return Number(s.total) || 0; });
+  const totalPaid   = sum(ld.creditSales, function(s){ return Number(s.amountPaid) || 0; });
+  const totalPending = Math.max(0, +(totalCredit - totalPaid).toFixed(2));
+  const pendingCustCount = ld.customerRows.filter(function(r){ return r.pending > 0.009; }).length;
+
+  const tab = App.page.ledgerTab;
+  const statusFilter = App.page.ledgerStatus;
+  const custFilter = App.page.ledgerCust;
+  const q = App.page.ledgerSearch.toLowerCase().trim();
+  const androidApp = isAndroidApp();
+  const waSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+  const custOptions = '<option value="">All Customers</option>' +
+    (Store.data.customers || []).map(function(cu){
+      return '<option value="' + esc(cu.id) + '"' + (custFilter === cu.id ? ' selected' : '') + '>' + esc(cu.name) + '</option>';
+    }).join('');
+
+  let tableHtml = '';
+
+  if (tab === 'bills'){
+    let bills = ld.creditSales.slice().sort(byDateDesc);
+    if (custFilter) bills = bills.filter(function(s){ return String(s.customerId) === String(custFilter); });
+    if (statusFilter === 'pending') bills = bills.filter(function(s){ return (Number(s.balance) || 0) > 0.009; });
+    if (statusFilter === 'paid')    bills = bills.filter(function(s){ return (Number(s.balance) || 0) <= 0.009; });
+    if (q){
+      bills = bills.filter(function(s){
+        return [s.invoiceNo, s.customerName].some(function(v){ return (v || '').toLowerCase().indexOf(q) > -1; });
+      });
+    }
+
+    const rows = bills.length ? bills.map(function(s){
+      const tot = Number(s.total) || 0;
+      const paid = Number(s.amountPaid) || 0;
+      const pend = Math.max(0, +(tot - paid).toFixed(2));
+      const isPaid = pend <= 0.009;
+      const isPartial = !isPaid && paid > 0.009;
+      const cu = s.customerId ? Store.find('customers', s.customerId) : null;
+      const mob = cu && cu.mobile ? cu.mobile : '';
+      const statusBadge = isPaid
+        ? '<span class="badge badge-success">Paid</span>'
+        : isPartial
+          ? '<span class="badge badge-warning">Partial</span>'
+          : '<span class="badge badge-danger">Unpaid</span>';
+
+      return '<tr>'+
+        '<td><b>' + esc(s.invoiceNo) + '</b></td>'+
+        '<td>' + fmtDateTime(s.date) + '</td>'+
+        '<td><b>' + esc(s.customerName || 'Walk-in') + '</b>' + (mob ? '<div style="font-size:11px;color:var(--text-3)">' + esc(mob) + '</div>' : '') + '</td>'+
+        '<td class="num">' + money(tot) + '</td>'+
+        '<td class="num" style="color:var(--success)"><b>' + money(paid) + '</b></td>'+
+        '<td class="num" style="color:' + (isPaid ? 'var(--text-3)' : 'var(--danger)') + '"><b>' + money(pend) + '</b></td>'+
+        '<td>' + statusBadge + '</td>'+
+        '<td><div class="tbl-actions">'+
+          (!isPaid ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-sale="' + esc(s.id) + '">' + icon('banknote', 14) + ' Mark Paid</button>' : '') +
+          (!isPaid ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-sale="' + esc(s.id) + '" title="Send WhatsApp Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          '<button type="button" class="btn-icon" data-linv="' + esc(s.id) + '" title="Print Credit Bill">' + icon('printer', 15) + '</button>'+
+        '</div></td>'+
+      '</tr>';
+    }).join('') : '<tr><td colspan="8"><div class="tbl-empty">' + icon('receipt') + '<div>No credit bills found</div></div></td></tr>';
+
+    tableHtml =
+      '<div class="tbl-scroll"><table>'+
+        '<thead><tr><th>Bill No</th><th>Date</th><th>Customer</th><th class="num">Bill Amount</th><th class="num">Paid</th><th class="num">Pending</th><th>Status</th><th>Action</th></tr></thead>'+
+        '<tbody>' + rows + '</tbody>'+
+      '</table></div>';
+  } else if (tab === 'customers'){
+    let custs = ld.customerRows.slice();
+    if (custFilter) custs = custs.filter(function(r){ return String(r.id) === String(custFilter); });
+    if (statusFilter === 'pending') custs = custs.filter(function(r){ return r.pending > 0.009; });
+    if (statusFilter === 'paid')    custs = custs.filter(function(r){ return r.pending <= 0.009; });
+    if (q){
+      custs = custs.filter(function(r){
+        return [r.name, r.mobile, r.city].some(function(v){ return (v || '').toLowerCase().indexOf(q) > -1; });
+      });
+    }
+
+    const rows = custs.length ? custs.map(function(r){
+      const isPaid = r.pending <= 0.009;
+      return '<tr>'+
+        '<td><b>' + esc(r.name) + '</b>' + (r.city ? '<div style="font-size:11px;color:var(--text-3)">' + esc(r.city) + '</div>' : '') + '</td>'+
+        '<td>' + esc(r.mobile || '—') + '</td>'+
+        '<td class="num">' + r.billCount + '</td>'+
+        '<td class="num">' + money(r.totalCredit) + '</td>'+
+        '<td class="num" style="color:var(--success)"><b>' + money(r.totalPaid) + '</b></td>'+
+        '<td class="num" style="color:' + (isPaid ? 'var(--text-3)' : 'var(--danger)') + '"><b>' + money(r.pending) + '</b></td>'+
+        '<td>' + (isPaid ? '<span class="badge badge-success">Settled</span>' : '<span class="badge badge-warning">' + r.unpaidBills + ' Pending</span>') + '</td>'+
+        '<td><div class="tbl-actions">'+
+          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-cust="' + esc(r.id) + '">' + icon('banknote', 14) + ' Receive</button>' : '') +
+          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-cust="' + esc(r.id) + '" title="Send Pending Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          (r.id ? '<button type="button" class="btn btn-sm btn-ghost" data-lfilter-cust="' + esc(r.id) + '">History</button>' : '') +
+        '</div></td>'+
+      '</tr>';
+    }).join('') : '<tr><td colspan="8"><div class="tbl-empty">' + icon('users') + '<div>No customer credit accounts yet</div></div></td></tr>';
+
+    tableHtml =
+      '<div class="tbl-scroll"><table>'+
+        '<thead><tr><th>Customer</th><th>Mobile</th><th class="num">Credit Bills</th><th class="num">Total Credit</th><th class="num">Paid</th><th class="num">Pending Due</th><th>Status</th><th>Action</th></tr></thead>'+
+        '<tbody>' + rows + '</tbody>'+
+      '</table></div>';
+  } else {
+    let txns = ld.entries.slice();
+    if (custFilter) txns = txns.filter(function(e){ return String(e.customerId) === String(custFilter); });
+    if (statusFilter === 'pending') txns = txns.filter(function(e){ return e.kind === 'bill' && e.pending > 0.009; });
+    if (statusFilter === 'paid')    txns = txns.filter(function(e){ return e.kind === 'payment' || (e.kind === 'bill' && e.pending <= 0.009); });
+    if (q){
+      txns = txns.filter(function(e){
+        return [e.invoiceNo, e.customerName, e.method, e.reference].some(function(v){ return (v || '').toLowerCase().indexOf(q) > -1; });
+      });
+    }
+
+    const rows = txns.length ? txns.map(function(e){
+      const isBill = e.kind === 'bill';
+      return '<tr>'+
+        '<td>' + fmtDateTime(e.date) + '</td>'+
+        '<td><b>' + esc(e.customerName) + '</b></td>'+
+        '<td><b>' + esc(e.invoiceNo) + '</b></td>'+
+        '<td>' + (isBill ? '<span class="badge badge-warning">Credit Sale (Debit)</span>' : '<span class="badge badge-success">Payment Received (' + esc(e.method) + ')</span>') + '</td>'+
+        '<td class="num">' + (isBill ? money(e.total) : '—') + '</td>'+
+        '<td class="num" style="color:var(--success)">' + (!isBill ? '<b>+' + money(e.amount) + '</b>' : (e.paid > 0 ? money(e.paid) : '—')) + '</td>'+
+        '<td class="num" style="color:' + (isBill && e.pending > 0.009 ? 'var(--danger)' : 'var(--text-3)') + '">' + (isBill ? '<b>' + money(e.pending) + '</b>' : '—') + '</td>'+
+      '</tr>';
+    }).join('') : '<tr><td colspan="7"><div class="tbl-empty">' + icon('clock') + '<div>No ledger transactions found</div></div></td></tr>';
+
+    tableHtml =
+      '<div class="tbl-scroll"><table>'+
+        '<thead><tr><th>Date &amp; Time</th><th>Customer</th><th>Bill / Ref</th><th>Entry Type</th><th class="num">Credit Billed</th><th class="num">Paid</th><th class="num">Pending</th></tr></thead>'+
+        '<tbody>' + rows + '</tbody>'+
+      '</table></div>';
+  }
+
+  c.innerHTML =
+    '<div class="page-head">'+
+      '<div><h1>Customer Ledger</h1><p>Track credit sales, partial or full payments, print credit bills, and send WhatsApp reminders</p></div>'+
+      '<div class="page-actions">'+
+        '<button type="button" class="btn btn-ghost" id="ld-export">' + icon('download') + ' Export CSV</button>'+
+        '<button type="button" class="btn btn-primary" id="ld-new-sale">' + icon('plus') + ' New Credit Sale</button>'+
+      '</div>'+
+    '</div>'+
+
+    '<div class="kpi-grid" style="margin-bottom:16px">'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-blue);color:var(--on-blue)">' + icon('receipt') + '</div></div><div class="kpi-label">Total Credit Billed</div><div class="kpi-value num">' + moneyK(totalCredit) + '</div><div class="kpi-sub">' + ld.creditSales.length + ' credit bills</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-mint);color:var(--on-mint)">' + icon('checkcircle') + '</div></div><div class="kpi-label">Total Paid / Received</div><div class="kpi-value num" style="color:var(--success)">' + moneyK(totalPaid) + '</div><div class="kpi-sub">Settled amount</div></div>'+
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-coral);color:var(--on-coral)">' + icon('alert') + '</div></div><div class="kpi-label">Total Pending Due</div><div class="kpi-value num" style="color:var(--danger)">' + moneyK(totalPending) + '</div><div class="kpi-sub">' + pendingCustCount + ' customer(s) with dues</div></div>'+
+    '</div>'+
+
+    '<div class="tbl-wrap">'+
+      '<div class="tbl-toolbar">'+
+        '<div class="chip-row">'+
+          '<button type="button" class="chip ' + (tab==='bills'?'active':'') + '" data-ltab="bills">Credit Bills</button>'+
+          '<button type="button" class="chip ' + (tab==='customers'?'active':'') + '" data-ltab="customers">Customer Balances</button>'+
+          '<button type="button" class="chip ' + (tab==='txns'?'active':'') + '" data-ltab="txns">All Transactions</button>'+
+        '</div>'+
+        '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="ld-search" placeholder="Search bill no or customer..." value="' + esc(App.page.ledgerSearch) + '"></div>'+
+        '<select id="ld-cust">' + custOptions + '</select>'+
+        '<select id="ld-status">'+
+          '<option value="all"' + (statusFilter==='all'?' selected':'') + '>All Status</option>'+
+          '<option value="pending"' + (statusFilter==='pending'?' selected':'') + '>Pending / Unpaid</option>'+
+          '<option value="paid"' + (statusFilter==='paid'?' selected':'') + '>Paid / Settled</option>'+
+        '</select>'+
+      '</div>'+
+      tableHtml+
+    '</div>';
+
+  document.getElementById('ld-new-sale').onclick = function(){ navigate('pos'); };
+  document.getElementById('ld-export').onclick = function(){
+    const rows = ld.creditSales.map(function(s){
+      const tot = Number(s.total) || 0;
+      const paid = Number(s.amountPaid) || 0;
+      const pend = Math.max(0, +(tot - paid).toFixed(2));
+      return {
+        BillNo: s.invoiceNo,
+        Date: fmtDateTime(s.date),
+        Customer: s.customerName || 'Walk-in',
+        TotalAmount: tot.toFixed(2),
+        PaidAmount: paid.toFixed(2),
+        PendingBalance: pend.toFixed(2),
+        Status: pend <= 0.009 ? 'Paid' : (paid > 0.009 ? 'Partial' : 'Unpaid')
+      };
+    });
+    exportCSV(rows, 'padma-customer-ledger-' + todayISO() + '.csv');
+  };
+
+  $$('[data-ltab]', c).forEach(function(b){
+    b.onclick = function(){ App.page.ledgerTab = b.dataset.ltab; renderRoute(); };
+  });
+  document.getElementById('ld-search').oninput = function(e){ App.page.ledgerSearch = e.target.value; renderRoute(); };
+  document.getElementById('ld-cust').onchange = function(e){ App.page.ledgerCust = e.target.value; renderRoute(); };
+  document.getElementById('ld-status').onchange = function(e){ App.page.ledgerStatus = e.target.value; renderRoute(); };
+
+  $$('[data-lpay-sale]', c).forEach(function(b){
+    b.onclick = function(){
+      const s = Store.find('sales', b.dataset.lpaySale);
+      if (s) openLedgerPaymentModal({ sale: s });
+    };
+  });
+  $$('[data-lpay-cust]', c).forEach(function(b){
+    b.onclick = function(){
+      openLedgerPaymentModal({ customerId: b.dataset.lpayCust });
+    };
+  });
+  $$('[data-lremind-sale]', c).forEach(function(b){
+    b.onclick = function(){
+      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
+      const s = Store.find('sales', b.dataset.lremindSale);
+      if (!s) return;
+      const cu = s.customerId ? Store.find('customers', s.customerId) : null;
+      const mob = cu && cu.mobile ? cu.mobile : '';
+      launchWhatsAppShare(s, mob, true);
+    };
+  });
+  $$('[data-lremind-cust]', c).forEach(function(b){
+    b.onclick = function(){
+      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
+      const cid = b.dataset.lremindCust;
+      const cu = Store.find('customers', cid);
+      const pendingBill = ld.creditSales.find(function(s){
+        return String(s.customerId) === String(cid) && (Number(s.balance) || 0) > 0.009;
+      });
+      if (pendingBill){
+        launchWhatsAppShare(pendingBill, cu && cu.mobile ? cu.mobile : '', true);
+      } else {
+        toast('No unpaid credit bill found for this customer', 'info');
+      }
+    };
+  });
+  $$('[data-lfilter-cust]', c).forEach(function(b){
+    b.onclick = function(){
+      App.page.ledgerCust = b.dataset.lfilterCust;
+      App.page.ledgerTab = 'bills';
+      renderRoute();
+    };
+  });
+  $$('[data-linv]', c).forEach(function(b){
+    b.onclick = function(){
+      const s = Store.find('sales', b.dataset.linv);
+      if (s) showCreditLedgerBill(s);
+    };
+  });
+};
+
+/* ============================================================
    17. SUPPLIERS
    ============================================================ */
 ROUTES.suppliers = function(c){
@@ -3925,6 +5717,7 @@ function openSupplierModal(existing){
    18. SALES
    ============================================================ */
 ROUTES.sales = function(c){
+  hydrateSalesFromLedgerTxns();
   const D = Store.data;
   const list = D.sales.slice().sort(byDateDesc);
   let html = '';
@@ -4021,49 +5814,93 @@ ROUTES.purchases = function(c){
 };
 
 function showPurchaseDetail(purchase){
+  const shop = Store.data.shop || {};
   const supplier = Store.find('suppliers', purchase.supplierId);
   const pending = getPurchasePending(purchase);
   const paid = (purchase.amountPaid!=null?purchase.amountPaid:purchase.paid)||0;
+  const statusLabel = pending > 0.01 ? (paid > 0.01 ? 'PARTIALLY PAID' : 'UNPAID (PENDING)') : 'PAID IN FULL';
+  let paperSize = hasNativeAndroidPrint() ? '58mm' : 'a4';
+
+  const logoHtml = shop.logo
+    ? '<img src="'+shop.logo+'" style="width:48px;height:48px;object-fit:contain;border-radius:8px;margin-right:10px"/>'
+    : '';
+
   let itemsHtml = '';
   (purchase.items||[]).forEach(function(it,idx){
     const unitPrice = it.price!=null?it.price:(it.cost||0);
     itemsHtml += '<tr><td>'+(idx+1)+'</td><td>'+esc(it.name)+'</td><td class="num">'+it.qty+'</td><td class="num">'+money(unitPrice)+'</td><td class="num"><b>'+money(it.lineTotal||it.qty*unitPrice)+'</b></td></tr>';
   });
+
   let paymentsHtml = '';
   if(purchase.payments && purchase.payments.length){
-    paymentsHtml = '<h4>Payment History</h4>'+
-      '<div class="tbl-wrap" style="margin-bottom:16px"><div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead><tbody>'+
+    paymentsHtml = '<div style="margin-top:14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#555;margin-bottom:4px">Payment History</div>'+
+      '<table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead><tbody>'+
       purchase.payments.map(function(p){
         return '<tr><td>'+fmtDateTime(p.date||p.paidAt)+'</td><td>'+esc(p.method||'—')+'</td><td>'+esc(p.reference||'—')+'</td><td class="num">'+money(p.amount)+'</td></tr>';
       }).join('')+
-      '</tbody></table></div></div>';
+      '</tbody></table></div>';
   }
+
   const body =
-    '<div class="purchase-detail">'+
-      '<div class="grid-2" style="margin-bottom:16px">'+
-        '<div>'+
-          '<h4>Supplier</h4>'+
-          '<div style="font-size:14px;font-weight:700">'+esc(purchase.supplierName||'—')+'</div>'+
-          (supplier?'<div style="font-size:12px;color:var(--text-3);margin-top:2px">'+esc(supplier.contactPerson||'')+(supplier.mobile?' · '+esc(supplier.mobile):'')+'</div>':'')+
-        '</div>'+
-        '<div style="text-align:right">'+
-          '<h4>Purchase Info</h4>'+
-          '<div style="font-size:13px"><b>'+esc(purchase.invoiceNo)+'</b></div>'+
-          '<div style="font-size:12px;color:var(--text-3)">'+fmtDateTime(purchase.date)+'</div>'+
-        '</div>'+
+    '<div class="inv-toolbar">'+
+      '<div class="inv-size-pills" id="pur-size-pills">'+
+        '<button type="button" data-pursize="a4" class="'+(paperSize==='a4'?'active':'')+'">A4</button>'+
+        '<button type="button" data-pursize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
+        '<button type="button" data-pursize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
-      '<h4>Items ('+(purchase.items||[]).length+')</h4>'+
-      '<div class="tbl-wrap" style="margin-bottom:16px"><div class="tbl-scroll"><table><thead><tr><th>#</th><th>Product</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>'+itemsHtml+'</tbody></table></div></div>'+
+      (pending>0.01?'<button type="button" class="btn btn-sm btn-primary" id="pur-pay-now">'+icon('banknote',14)+' Record Payment ('+money(pending)+')</button>':'')+
+    '</div>'+
+    '<div class="invoice'+(paperSize==='80mm'?' thermal-80':paperSize==='58mm'?' thermal-58':'')+'" id="purchase-bill-print">'+
+      '<div class="inv-head">'+
+        '<div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
+          '<div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div>'+
+          (shop.phone ? '<div>Phone: '+esc(shop.phone)+'</div>' : '')+
+        '</div></div>'+
+        '<div style="text-align:right"><div style="font-size:14px;font-weight:700">PURCHASE BILL</div><div>'+esc(purchase.invoiceNo)+'</div><div>'+fmtDateTime(purchase.date)+'</div></div>'+
+      '</div>'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:8px;flex-wrap:wrap">'+
+        '<div><b>Supplier:</b> '+esc(purchase.supplierName||'—')+
+          (supplier && (supplier.contactPerson || supplier.mobile) ? '<br><small style="color:#555">'+esc(supplier.contactPerson||'')+(supplier.mobile?' · '+esc(supplier.mobile):'')+'</small>' : '')+
+        '</div>'+
+        '<div style="font-weight:800;font-size:11px;padding:3px 9px;border:1px solid #111;border-radius:4px">STATUS: '+statusLabel+'</div>'+
+      '</div>'+
+      '<table><thead><tr><th>#</th><th>Product</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>'+itemsHtml+'</tbody></table>'+
       paymentsHtml+
-      '<h4>Summary</h4>'+
-      '<div class="kv-row"><span>Total Amount</span><span class="num">'+money(purchase.total)+'</span></div>'+
-      '<div class="kv-row"><span>Amount Paid</span><span class="num" style="color:var(--success)">'+money(paid)+'</span></div>'+
-      '<div class="kv-row"><span>Amount Pending</span><span class="num" style="color:'+(pending>0.01?'var(--danger)':'var(--success)')+'"><b>'+money(pending)+'</b></span></div>'+
-      '<div class="kv-row" style="margin-top:10px;padding-top:10px;border-top:2px solid var(--border)"><span>Status</span><span><span class="badge '+(pending>0.01?'badge-warning':'badge-success')+'">'+(pending>0.01?'Partially Paid':'Paid in Full')+'</span></span></div>'+
-      (pending>0.01?'<div style="margin-top:16px"><button type="button" class="btn btn-primary" id="pur-pay-now" style="width:100%">'+icon('banknote')+' Record Payment — '+money(pending)+' pending</button></div>':'')+
+      '<div class="totals">'+
+        '<div class="row"><span>Total Amount</span><span>'+money(purchase.total)+'</span></div>'+
+        '<div class="row"><span>Amount Paid</span><span>'+money(paid)+'</span></div>'+
+        '<div class="row grand"><span>Pending Balance</span><span>'+money(pending)+'</span></div>'+
+      '</div>'+
+      '<div style="margin-top:16px;text-align:center;font-size:11px;color:#666">Generated by PADMA RMS</div>'+
     '</div>';
-  openModal({ title:'Purchase Details', size:'lg', body:body });
+
+  openModal({
+    title:'Purchase Bill — ' + (purchase.invoiceNo || ''),
+    size:'lg',
+    body:body,
+    saveText:'Print Purchase Bill',
+    onSave:function(){
+      const el = document.getElementById('purchase-bill-print');
+      if (el) printInvoiceHtml(el, paperSize, null, {});
+      return false;
+    }
+  });
+
   setTimeout(function(){
+    const cancelBtn = document.getElementById('modal-cancel');
+    if (cancelBtn) cancelBtn.textContent = 'Close';
+    $$('[data-pursize]').forEach(function(btn){
+      btn.onclick = function(){
+        paperSize = btn.dataset.pursize;
+        $$('[data-pursize]').forEach(function(b){ b.classList.toggle('active', b.dataset.pursize === paperSize); });
+        const el = document.getElementById('purchase-bill-print');
+        if (el){
+          el.classList.remove('thermal-80', 'thermal-58');
+          if (paperSize === '80mm') el.classList.add('thermal-80');
+          if (paperSize === '58mm') el.classList.add('thermal-58');
+        }
+      };
+    });
     const btn = document.getElementById('pur-pay-now');
     if(btn) btn.onclick = function(){ closeModal(); setTimeout(function(){ openPurchasePayment(purchase); }, 150); };
   }, 80);
@@ -6895,7 +8732,7 @@ function handleDeepLinkUrl(rawUrl){
   }
 
   const validRoutes = [
-    'dashboard','pos','products','inventory','categories',
+    'dashboard','cosmoai','pos','products','inventory','categories','ledger',
     'customers','suppliers','sales','purchases',
     'staff','attendance','payroll','tasks','calendar',
     'cash','expenses','analytics','shop','settings','backup'
