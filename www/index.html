@@ -1619,6 +1619,7 @@ const Store = {
     });
     d.serverTime = boot.serverTime || nowISO();
     this.data = d;
+    hydrateSalesFromLedgerTxns();
     OfflineSync.saveSnapshot();
   },
 
@@ -4128,15 +4129,22 @@ async function launchWhatsAppShare(sale, rawPhone, isReminder){
       }
     }
 
-    /* Fallback if native image bridge not present: save PNG & open WhatsApp */
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
-      window.PadmaNativePrint.saveFile(pngBase64, safeName, 'image/png');
-    }
+    /* Fallback for Desktop / Windows / Browser: download 80mm PNG & open WhatsApp */
+    const bin = atob(pngBase64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    downloadBlob(new Blob([arr], { type: 'image/png' }), safeName);
+
     const encoded = encodeURIComponent(buildWhatsAppReceiptText(sale));
     if (isAndroidDevice()){
       window.location.href = phone
         ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
         : 'whatsapp://send?text=' + encoded;
+    } else {
+      const webUrl = phone
+        ? 'https://wa.me/' + phone + '?text=' + encoded
+        : 'https://wa.me/?text=' + encoded;
+      window.open(webUrl, '_blank', 'noopener,noreferrer');
     }
   } catch(e){
     toast('Could not generate 80mm bill image: ' + ((e && e.message) || e), 'error');
@@ -4324,7 +4332,7 @@ function showInvoice(sale){
         '<button type="button" data-psize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
         '<button type="button" data-psize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
-      '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="inv-wa-btn" aria-disabled="'+(!androidApp)+'">'+waSvg+' Share on WhatsApp</button>'+
+      '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-btn">'+waSvg+' Share on WhatsApp</button>'+
     '</div>'+
     nativePrinterBar+
     '<div class="inv-wa-prompt" id="inv-wa-prompt">'+
@@ -4467,10 +4475,6 @@ function showInvoice(sale){
 
     if (waBtn){
       waBtn.onclick = function(){
-        if (!isAndroidApp()){
-          showWhatsAppAndroidOnlyPopup();
-          return;
-        }
         if (savedMobile && formatWhatsAppPhone(savedMobile)){
           launchWhatsAppShare(sale, savedMobile);
         } else if (waPrompt){
@@ -4998,40 +5002,39 @@ function openCustomerModal(existing){
 function hydrateSalesFromLedgerTxns(){
   const D = Store.data;
   const sales = D.sales || [];
-  const ledgerTxns = (D.cashTxns || []).filter(function(tx){
-    return tx.category === 'Customer Credit Payment' && tx.type === 'in';
+  const rawTxns = Array.isArray(D.cashTxns) ? D.cashTxns : (Array.isArray(D.cash_txns) ? D.cash_txns : []);
+  const ledgerTxns = rawTxns.filter(function(tx){
+    return tx && tx.category === 'Customer Credit Payment' && tx.type === 'in';
   });
-  if (!ledgerTxns.length) return;
 
   sales.forEach(function(s){
-    if (s.status === 'cancelled') return;
+    if (!s || s.status === 'cancelled') return;
     if (s._baseAmountPaid == null) s._baseAmountPaid = Number(s.amountPaid) || 0;
     const basePaid = s._baseAmountPaid;
 
     const matching = ledgerTxns.filter(function(tx){
-      return (tx.linkedSaleId && String(tx.linkedSaleId) === String(s.id)) ||
-             (tx.reference && s.invoiceNo && String(tx.reference) === String(s.invoiceNo));
+      if (tx.linkedSaleId && String(tx.linkedSaleId) === String(s.id)) return true;
+      if (tx.reference && s.invoiceNo && String(tx.reference).trim() === String(s.invoiceNo).trim()) return true;
+      return false;
     });
 
-    if (matching.length){
-      const extraPaid = sum(matching, function(tx){ return Number(tx.amount) || 0; });
-      const tot = Number(s.total) || 0;
-      const combinedPaid = Math.min(tot, +(basePaid + extraPaid).toFixed(2));
-      s.amountPaid = combinedPaid;
-      s.balance = Math.max(0, +(tot - combinedPaid).toFixed(2));
+    const extraPaid = sum(matching, function(tx){ return Number(tx.amount) || 0; });
+    const tot = Number(s.total) || 0;
+    const combinedPaid = Math.min(tot, +(basePaid + extraPaid).toFixed(2));
+    s.amountPaid = combinedPaid;
+    s.balance = Math.max(0, +(tot - combinedPaid).toFixed(2));
 
-      const basePays = (s.payments || []).filter(function(p){ return !p.fromLedger; });
-      const ledgerPays = matching.map(function(tx){
-        return {
-          method: tx.method || 'Cash',
-          amount: Number(tx.amount) || 0,
-          reference: tx.reference || '',
-          date: tx.date || s.date,
-          fromLedger: true
-        };
-      });
-      s.payments = basePays.concat(ledgerPays);
-    }
+    const basePays = (s.payments || []).filter(function(p){ return !p.fromLedger; });
+    const ledgerPays = matching.map(function(tx){
+      return {
+        method: tx.method || 'Cash',
+        amount: Number(tx.amount) || 0,
+        reference: tx.reference || '',
+        date: tx.date || s.date,
+        fromLedger: true
+      };
+    });
+    s.payments = basePays.concat(ledgerPays);
   });
 }
 
@@ -5145,6 +5148,12 @@ function getCustomerLedgerData(){
     if (!s.customerId) row.pending += pend;
   });
 
+  (D.cashTxns || []).forEach(function(tx){
+    if (tx && tx.category === 'Customer Credit Payment' && tx.type === 'in' && !tx.linkedSaleId && !tx.reference && tx.customerId && custMap[tx.customerId]){
+      custMap[tx.customerId].totalPaid += Number(tx.amount) || 0;
+    }
+  });
+
   Object.keys(custMap).forEach(function(k){
     const row = custMap[k];
     const calcPend = Math.max(0, +(row.totalCredit - row.totalPaid).toFixed(2));
@@ -5203,7 +5212,7 @@ function showCreditLedgerBill(sale){
         '<button type="button" data-clsize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
       (pending > 0.009
-        ? '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="cl-wa-remind" aria-disabled="'+(!androidApp)+'">'+waSvg+' Send Reminder</button>'
+        ? '<button type="button" class="btn btn-sm btn-wa" id="cl-wa-remind">'+waSvg+' Send Reminder</button>'
         : '')+
     '</div>'+
     '<div class="invoice'+(paperSize==='80mm'?' thermal-80':paperSize==='58mm'?' thermal-58':'')+'" id="credit-bill-print">'+
@@ -5256,10 +5265,7 @@ function showCreditLedgerBill(sale){
     const remBtn = document.getElementById('cl-wa-remind');
     if (remBtn){
       remBtn.onclick = function(){
-        if (!isAndroidApp()){
-          showWhatsAppAndroidOnlyPopup();
-          return;
-        }
+
         launchWhatsAppShare(sale, savedMobile, true);
       };
     }
@@ -5324,11 +5330,7 @@ function openLedgerPaymentModal(opts){
       };
 
       if (sale){
-        sale.amountPaid = +((Number(sale.amountPaid) || 0) + amt).toFixed(2);
-        sale.balance = Math.max(0, +((Number(sale.total) || 0) - sale.amountPaid).toFixed(2));
-        if (!Array.isArray(sale.payments)) sale.payments = [];
-        sale.payments.push(payEntry);
-
+        if (sale._baseAmountPaid == null) sale._baseAmountPaid = Number(sale.amountPaid) || 0;
         Store.add('cash_txns', {
           type: 'in',
           amount: amt,
@@ -5341,6 +5343,7 @@ function openLedgerPaymentModal(opts){
           description: 'Credit payment from ' + (customer ? customer.name : (sale.customerName || 'Customer')) + (sale.invoiceNo ? ' (' + sale.invoiceNo + ')' : ''),
           date: payDate
         });
+        hydrateSalesFromLedgerTxns();
       } else if (customer){
         let rem = amt;
         const custSales = (Store.data.sales || []).filter(function(s){
@@ -5348,13 +5351,10 @@ function openLedgerPaymentModal(opts){
         }).reverse();
         custSales.forEach(function(s){
           if (rem <= 0.009) return;
+          if (s._baseAmountPaid == null) s._baseAmountPaid = Number(s.amountPaid) || 0;
           const b = Math.max(0, +((Number(s.total) || 0) - (Number(s.amountPaid) || 0)).toFixed(2));
           if (b > 0.009){
             const take = Math.min(rem, b);
-            s.amountPaid = +((Number(s.amountPaid) || 0) + take).toFixed(2);
-            s.balance = Math.max(0, +((Number(s.total) || 0) - s.amountPaid).toFixed(2));
-            if (!Array.isArray(s.payments)) s.payments = [];
-            s.payments.push(Object.assign({}, payEntry, { amount: take }));
 
             Store.add('cash_txns', {
               type: 'in',
@@ -5371,6 +5371,7 @@ function openLedgerPaymentModal(opts){
             rem = +(rem - take).toFixed(2);
           }
         });
+        hydrateSalesFromLedgerTxns();
         if (rem > 0.009){
           Store.add('cash_txns', {
             type: 'in',
@@ -5460,7 +5461,7 @@ ROUTES.ledger = function(c){
         '<td>' + statusBadge + '</td>'+
         '<td><div class="tbl-actions">'+
           (!isPaid ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-sale="' + esc(s.id) + '">' + icon('banknote', 14) + ' Mark Paid</button>' : '') +
-          (!isPaid ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-sale="' + esc(s.id) + '" title="Send WhatsApp Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          (!isPaid ? '<button type="button" class="btn btn-sm btn-wa" data-lremind-sale="' + esc(s.id) + '" title="Send WhatsApp Bill Reminder">' + waSvg + ' Remind</button>' : '') +
           '<button type="button" class="btn-icon" data-linv="' + esc(s.id) + '" title="Print Credit Bill">' + icon('printer', 15) + '</button>'+
         '</div></td>'+
       '</tr>';
@@ -5494,7 +5495,7 @@ ROUTES.ledger = function(c){
         '<td>' + (isPaid ? '<span class="badge badge-success">Settled</span>' : '<span class="badge badge-warning">' + r.unpaidBills + ' Pending</span>') + '</td>'+
         '<td><div class="tbl-actions">'+
           (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-cust="' + esc(r.id) + '">' + icon('banknote', 14) + ' Receive</button>' : '') +
-          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-cust="' + esc(r.id) + '" title="Send Pending Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-wa" data-lremind-cust="' + esc(r.id) + '" title="Send Pending Bill Reminder">' + waSvg + ' Remind</button>' : '') +
           (r.id ? '<button type="button" class="btn btn-sm btn-ghost" data-lfilter-cust="' + esc(r.id) + '">History</button>' : '') +
         '</div></td>'+
       '</tr>';
@@ -5608,7 +5609,7 @@ ROUTES.ledger = function(c){
   });
   $$('[data-lremind-sale]', c).forEach(function(b){
     b.onclick = function(){
-      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
+      
       const s = Store.find('sales', b.dataset.lremindSale);
       if (!s) return;
       const cu = s.customerId ? Store.find('customers', s.customerId) : null;
@@ -5618,7 +5619,7 @@ ROUTES.ledger = function(c){
   });
   $$('[data-lremind-cust]', c).forEach(function(b){
     b.onclick = function(){
-      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
+      
       const cid = b.dataset.lremindCust;
       const cu = Store.find('customers', cid);
       const pendingBill = ld.creditSales.find(function(s){
