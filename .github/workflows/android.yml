@@ -63,9 +63,6 @@ jobs:
           test -f google-services.json
           test -f src/push-notifications.js
           test -f capacitor.config.json
-          if [ ! -f cosmoai.png ]; then
-            echo "WARNING: cosmoai.png not found at root; falling back to padma.png"
-          fi
           echo "All PADMA RMS files found."
 
       # --------------------------------------------------
@@ -229,9 +226,9 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 9. INSTALL NATIVE BRIDGE + 1x1 COSMO AI WIDGET
+      # 9. INSTALL NATIVE PRINTING, FILE EXPORT & DIRECT WHATSAPP PNG SHARE
       # --------------------------------------------------
-      - name: Install native Android printing, file export and 1x1 Cosmo AI widget
+      - name: Install native Android printing, file export and WhatsApp image share
         shell: bash
         run: |
           set -e
@@ -252,64 +249,7 @@ jobs:
             exit 1
           fi
 
-          mkdir -p android/app/src/main/res/layout \
-                   android/app/src/main/res/xml \
-                   android/app/src/main/res/drawable \
-                   android/app/src/main/res/values
-
-          cp www/cosmoai.png android/app/src/main/res/drawable/cosmoai.png
-
-          cat > android/app/src/main/res/drawable/cosmo_widget_bg.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <solid android:color="#FFFFFF" />
-              <corners android:radius="18dp" />
-              <stroke
-                  android:width="1dp"
-                  android:color="#E5E8EE" />
-          </shape>
-          XML
-
-          cat > android/app/src/main/res/layout/cosmo_ai_widget.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/cosmo_widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@drawable/cosmo_widget_bg"
-              android:padding="8dp">
-
-              <ImageView
-                  android:id="@+id/cosmo_widget_icon"
-                  android:layout_width="match_parent"
-                  android:layout_height="match_parent"
-                  android:contentDescription="Cosmo AI"
-                  android:scaleType="fitCenter"
-                  android:src="@drawable/cosmoai" />
-          </FrameLayout>
-          XML
-
-          cat > android/app/src/main/res/xml/cosmo_ai_widget_info.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:initialLayout="@layout/cosmo_ai_widget"
-              android:minWidth="60dp"
-              android:minHeight="60dp"
-              android:targetCellWidth="1"
-              android:targetCellHeight="1"
-              android:updatePeriodMillis="0"
-              android:widgetCategory="home_screen"
-              android:description="@string/cosmo_widget_desc" />
-          XML
-
-          cat > android/app/src/main/res/values/cosmo_widget_strings.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="cosmo_widget_name">Cosmo AI</string>
-              <string name="cosmo_widget_desc">Open Cosmo AI chat in PADMA RMS</string>
-          </resources>
-          XML
+          mkdir -p android/app/src/main/res/xml
 
           cat > android/app/src/main/res/xml/padma_file_paths.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
@@ -317,53 +257,6 @@ jobs:
               <cache-path name="bills" path="bills/" />
           </paths>
           XML
-
-          JAVA_DIR=$(dirname "$EXISTING")
-          cat > "$JAVA_DIR/CosmoAiWidgetProvider.java" <<'JAVA'
-          package __PKG_NAME__;
-
-          import android.app.PendingIntent;
-          import android.appwidget.AppWidgetManager;
-          import android.appwidget.AppWidgetProvider;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.widget.RemoteViews;
-
-          public class CosmoAiWidgetProvider extends AppWidgetProvider {
-
-              @Override
-              public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-                  for (int appWidgetId : appWidgetIds) {
-                      Intent launchIntent = new Intent(context, MainActivity.class);
-                      launchIntent.setAction(Intent.ACTION_VIEW);
-                      launchIntent.setData(Uri.parse("https://padma.cosmonika.com/?route=cosmoai"));
-                      launchIntent.putExtra("route", "cosmoai");
-                      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-                      int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-                      if (Build.VERSION.SDK_INT >= 23) {
-                          flags |= PendingIntent.FLAG_IMMUTABLE;
-                      }
-
-                      PendingIntent pendingIntent = PendingIntent.getActivity(
-                          context,
-                          appWidgetId,
-                          launchIntent,
-                          flags
-                      );
-
-                      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.cosmo_ai_widget);
-                      views.setImageViewResource(R.id.cosmo_widget_icon, R.drawable.cosmoai);
-                      views.setOnClickPendingIntent(R.id.cosmo_widget_root, pendingIntent);
-                      views.setOnClickPendingIntent(R.id.cosmo_widget_icon, pendingIntent);
-
-                      appWidgetManager.updateAppWidget(appWidgetId, views);
-                  }
-              }
-          }
-          JAVA
 
           cat > "$EXISTING" <<'JAVA'
           package __PKG_NAME__;
@@ -472,18 +365,6 @@ jobs:
                   }
               }
 
-              private void routeIntentIfNeeded(Intent intent) {
-                  if (intent == null) return;
-                  String route = intent.getStringExtra("route");
-                  if (route == null && intent.getData() != null) {
-                      route = intent.getData().getQueryParameter("route");
-                  }
-                  if (route != null && !route.trim().isEmpty()) {
-                      String safeRoute = JSONObject.quote(route.trim().toLowerCase());
-                      evalJs("if(typeof window.handleDeepLinkUrl==='function'){window.handleDeepLinkUrl('https://padma.cosmonika.com/?route='+encodeURIComponent(" + safeRoute + "));}else if(typeof window.navigate==='function'){window.navigate(" + safeRoute + ");}");
-                  }
-              }
-
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
@@ -500,7 +381,6 @@ jobs:
 
                   WebView appWebView = this.bridge != null ? this.bridge.getWebView() : null;
                   if (appWebView == null) {
-                      routeIntentIfNeeded(getIntent());
                       return;
                   }
 
@@ -510,14 +390,6 @@ jobs:
                   );
 
                   installPrintHook(appWebView, 0);
-                  routeIntentIfNeeded(getIntent());
-              }
-
-              @Override
-              public void onNewIntent(Intent intent) {
-                  super.onNewIntent(intent);
-                  setIntent(intent);
-                  routeIntentIfNeeded(intent);
               }
 
               @Override
@@ -737,17 +609,29 @@ jobs:
                               if (!digits.isEmpty()) {
                                   sendIntent.putExtra("jid", digits + "@s.whatsapp.net");
                               }
-                              sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                              sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
 
-                              Intent waIntent = new Intent(sendIntent);
-                              waIntent.setPackage("com.whatsapp");
-                              try {
-                                  context.startActivity(waIntent);
-                              } catch (Exception noWa) {
-                                  context.startActivity(Intent.createChooser(sendIntent, "Share 80mm Bill"));
+                              PackageManager pm = context.getPackageManager();
+                              String targetPkg = null;
+                              String[] waPackages = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+                              for (String pkg : waPackages) {
+                                  try {
+                                      pm.getPackageInfo(pkg, 0);
+                                      targetPkg = pkg;
+                                      break;
+                                  } catch (Exception ignored) {}
+                              }
+
+                              if (targetPkg != null) {
+                                  sendIntent.setPackage(targetPkg);
+                                  context.startActivity(sendIntent);
+                              } else {
+                                  Intent chooser = Intent.createChooser(sendIntent, "Share 80mm Bill");
+                                  chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  context.startActivity(chooser);
                               }
                           } catch (Exception e) {
-                              evalJs("if(typeof window.toast==='function'){window.toast('WhatsApp image share failed: '+JSON.stringify(" + JSONObject.quote(e.getMessage()) + "),'error');}");
+                              evalJs("if(typeof window.toast==='function'){window.toast('WhatsApp share failed: '+JSON.stringify(" + JSONObject.quote(e.getMessage()) + "),'error');}");
                           }
                       });
                   }
@@ -1125,8 +1009,8 @@ jobs:
           }
           JAVA
 
-          sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING" "$JAVA_DIR/CosmoAiWidgetProvider.java"
-          echo "Native Bluetooth + USB + A4 printing, 80mm PNG WhatsApp share, and 1x1 Cosmo AI widget installed."
+          sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING"
+          echo "Native Bluetooth + USB + A4 printing and direct WhatsApp 80mm PNG share installed."
 
       # --------------------------------------------------
       # 10. GENERATE APP ICONS AND SPLASH
@@ -1177,9 +1061,9 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 12. CONFIGURE VERIFIED APP LINKS, WIDGET & PERMISSIONS
+      # 12. CONFIGURE VERIFIED APP LINKS, FILEPROVIDER & PERMISSIONS
       # --------------------------------------------------
-      - name: Configure PADMA App Links, Widget, Printer and Notification Permissions
+      - name: Configure PADMA App Links, FileProvider, Printer and Notification Permissions
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -1235,8 +1119,6 @@ jobs:
           if activity is None:
               raise SystemExit("MainActivity not found.")
 
-          activity.set(android + "launchMode", "singleTask")
-
           for existing in list(activity.findall("intent-filter")):
               data_elements = existing.findall("data")
               if any(data.get(android + "host") == "padma.cosmonika.com" for data in data_elements):
@@ -1248,37 +1130,6 @@ jobs:
           ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
           ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
           ET.SubElement(intent, "data", {android + "scheme": "https", "host": "padma.cosmonika.com"})
-
-          receiver = None
-          for r in app.findall("receiver"):
-              if r.get(android + "name", "").endswith("CosmoAiWidgetProvider"):
-                  receiver = r
-                  break
-          if receiver is None:
-              receiver = ET.SubElement(app, "receiver", {
-                  android + "name": ".CosmoAiWidgetProvider",
-                  android + "label": "@string/cosmo_widget_name",
-                  android + "exported": "true"
-              })
-          else:
-              receiver.set(android + "label", "@string/cosmo_widget_name")
-              receiver.set(android + "exported", "true")
-
-          for mf in list(receiver.findall("meta-data")):
-              receiver.remove(mf)
-          ET.SubElement(receiver, "meta-data", {
-              android + "name": "android.appwidget.provider",
-              android + "resource": "@xml/cosmo_ai_widget_info"
-          })
-
-          has_aw_filter = False
-          for flt in receiver.findall("intent-filter"):
-              for act in flt.findall("action"):
-                  if act.get(android + "name") == "android.appwidget.action.APPWIDGET_UPDATE":
-                      has_aw_filter = True
-          if not has_aw_filter:
-              flt = ET.SubElement(receiver, "intent-filter")
-              ET.SubElement(flt, "action", {android + "name": "android.appwidget.action.APPWIDGET_UPDATE"})
 
           fp_auth = "com.padma.rms.fileprovider"
           has_fp = False
@@ -1298,7 +1149,7 @@ jobs:
               })
 
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          print("PADMA App Links, 1x1 Cosmo AI Widget, FileProvider and Permissions configured.")
+          print("PADMA App Links, FileProvider and Permissions configured.")
           PY
 
       # --------------------------------------------------
@@ -1368,10 +1219,6 @@ jobs:
             -name MainActivity.java | head -1)
 
           test -f "$JAVA_FILE"
-          test -f "$(dirname "$JAVA_FILE")/CosmoAiWidgetProvider.java"
-          test -f android/app/src/main/res/xml/cosmo_ai_widget_info.xml
-          test -f android/app/src/main/res/layout/cosmo_ai_widget.xml
-          test -f android/app/src/main/res/drawable/cosmoai.png
           test -f android/app/src/main/res/xml/padma_file_paths.xml
 
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
@@ -1384,7 +1231,6 @@ jobs:
           grep -q 'setStatusBarColor' "$JAVA_FILE"
           grep -q 'setNavigationBarColor' "$JAVA_FILE"
 
-          grep -q 'CosmoAiWidgetProvider' android/app/src/main/AndroidManifest.xml
           grep -q 'padma.cosmonika.com' android/app/src/main/AndroidManifest.xml
           grep -q 'autoVerify' android/app/src/main/AndroidManifest.xml
           grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
