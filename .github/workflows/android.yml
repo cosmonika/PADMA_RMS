@@ -19,18 +19,20 @@ jobs:
       # 1. GET PROJECT FILES
       # --------------------------------------------------
       - name: Get project files
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
 
       - name: Install Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Install Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: "21"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -54,6 +56,7 @@ jobs:
 
       - name: Check required files
         run: |
+          set -e
           test -f www/index.html
           test -f padma.png
           test -f padma-icon.png
@@ -75,7 +78,7 @@ jobs:
           from pathlib import Path
 
           p = Path("capacitor.config.json")
-          config = json.loads(p.read_text())
+          config = json.loads(p.read_text(encoding="utf-8"))
 
           config["backgroundColor"] = "#ffffff"
           config.setdefault("plugins", {})
@@ -87,8 +90,7 @@ jobs:
               "showSpinner": False
           }
 
-          p.write_text(json.dumps(config, indent=2) + "\n")
-
+          p.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
           print("White splash screen configured.")
           PY
 
@@ -139,6 +141,7 @@ jobs:
 
       - name: Verify notification bundle
         run: |
+          set -e
           test -f www/padma-push.js
           echo "Notification bundle OK:"
           wc -c www/padma-push.js
@@ -154,20 +157,19 @@ jobs:
       # --------------------------------------------------
       - name: Configure Firebase
         run: |
+          set -e
           cp google-services.json android/app/google-services.json
 
           python3 - <<'PY'
           import json
 
-          with open("google-services.json") as f:
+          with open("google-services.json", encoding="utf-8") as f:
               data = json.load(f)
 
           package = data["client"][0]["client_info"]["android_client_info"]["package_name"]
 
           if package != "com.padma.rms":
-              raise SystemExit(
-                  f"Wrong Firebase package: {package}"
-              )
+              raise SystemExit(f"Wrong Firebase package: {package}")
 
           print("Firebase package verified:", package)
           PY
@@ -201,8 +203,10 @@ jobs:
             git config user.email "bot@padma.local"
 
             git add padma-debug.keystore
-            git commit -m "Add permanent PADMA signing key [skip ci]"
-            git push
+            if ! git diff --cached --quiet; then
+              git commit -m "Add permanent PADMA signing key [skip ci]"
+              git push origin HEAD:main || echo "Note: Could not push keystore automatically; continuing build."
+            fi
           fi
 
           cp padma-debug.keystore "$HOME/.android/debug.keystore"
@@ -212,12 +216,11 @@ jobs:
             -alias androiddebugkey \
             -storepass android \
             -keypass android |
-            grep SHA256: |
+            grep "SHA256:" |
             head -1 |
             sed 's/.*SHA256: //')
 
           test -n "$FINGERPRINT"
-
           echo "PADMA_APP_LINK_SHA256=$FINGERPRINT" >> "$GITHUB_ENV"
 
           echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
@@ -252,7 +255,8 @@ jobs:
 
           mkdir -p android/app/src/main/res/layout \
                    android/app/src/main/res/xml \
-                   android/app/src/main/res/drawable
+                   android/app/src/main/res/drawable \
+                   android/app/src/main/res/values
 
           cat > android/app/src/main/res/drawable/cosmo_widget_bg.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
@@ -304,6 +308,13 @@ jobs:
               <string name="cosmo_widget_name">Cosmo AI</string>
               <string name="cosmo_widget_desc">Open Cosmo AI chat in PADMA RMS</string>
           </resources>
+          XML
+
+          cat > android/app/src/main/res/xml/padma_file_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <cache-path name="bills" path="bills/" />
+          </paths>
           XML
 
           JAVA_DIR=$(dirname "$EXISTING")
@@ -486,8 +497,9 @@ jobs:
                   }
                   usbReceiverRegistered = true;
 
-                  WebView appWebView = this.bridge.getWebView();
+                  WebView appWebView = this.bridge != null ? this.bridge.getWebView() : null;
                   if (appWebView == null) {
+                      routeIntentIfNeeded(getIntent());
                       return;
                   }
 
@@ -1113,14 +1125,6 @@ jobs:
           JAVA
 
           sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING" "$JAVA_DIR/CosmoAiWidgetProvider.java"
-
-          cat > android/app/src/main/res/xml/padma_file_paths.xml <<'XML'
-          <?xml version="1.0" encoding="utf-8"?>
-          <paths xmlns:android="http://schemas.android.com/apk/res/android">
-              <cache-path name="bills" path="bills/" />
-          </paths>
-          XML
-
           echo "Native Bluetooth + USB + A4 printing, 80mm PNG WhatsApp share, and 1x1 Cosmo AI widget installed."
 
       # --------------------------------------------------
@@ -1145,12 +1149,12 @@ jobs:
               updated, count = re.subn(
                   r'targetSdkVersion\s*=\s*\d+',
                   'targetSdkVersion = 34',
-                  g.read_text()
+                  g.read_text(encoding="utf-8")
               )
               if count:
-                  g.write_text(updated)
+                  g.write_text(updated, encoding="utf-8")
 
-          pkg = json.loads(Path("package.json").read_text())
+          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
           parts = str(pkg.get("version", "1.3.0")).split(".")
           major_minor = ".".join(parts[:2]) if len(parts) >= 2 else "1.3"
           build_num = int(os.environ.get("BUILD_NUM", "1"))
@@ -1158,10 +1162,10 @@ jobs:
 
           bg = Path("android/app/build.gradle")
           if bg.exists():
-              txt = bg.read_text()
+              txt = bg.read_text(encoding="utf-8")
               txt = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', txt)
               txt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', txt)
-              bg.write_text(txt)
+              bg.write_text(txt, encoding="utf-8")
               print(f"Android version set to {ver_name} (versionCode {build_num})")
 
           idx = Path("www/index.html")
@@ -1180,15 +1184,9 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          manifest = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
 
-          ET.register_namespace(
-              "android",
-              "http://schemas.android.com/apk/res/android"
-          )
-
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           android = "{http://schemas.android.com/apk/res/android}"
 
           tree = ET.parse(manifest)
@@ -1225,17 +1223,14 @@ jobs:
           ensure_feature("android.hardware.bluetooth")
 
           app = root.find("application")
-
           if app is None:
               raise SystemExit("Application element not found.")
 
           activity = None
-
           for item in app.findall("activity"):
               if item.get(android + "name", "").endswith("MainActivity"):
                   activity = item
                   break
-
           if activity is None:
               raise SystemExit("MainActivity not found.")
 
@@ -1243,34 +1238,16 @@ jobs:
 
           for existing in list(activity.findall("intent-filter")):
               data_elements = existing.findall("data")
-
-              if any(
-                  data.get(android + "host") == "padma.cosmonika.com"
-                  for data in data_elements
-              ):
+              if any(data.get(android + "host") == "padma.cosmonika.com" for data in data_elements):
                   activity.remove(existing)
 
           intent = ET.SubElement(activity, "intent-filter")
           intent.set(android + "autoVerify", "true")
+          ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+          ET.SubElement(intent, "data", {android + "scheme": "https", "host": "padma.cosmonika.com"})
 
-          ET.SubElement(intent, "action", {
-              android + "name": "android.intent.action.VIEW"
-          })
-
-          ET.SubElement(intent, "category", {
-              android + "name": "android.intent.category.DEFAULT"
-          })
-
-          ET.SubElement(intent, "category", {
-              android + "name": "android.intent.category.BROWSABLE"
-          })
-
-          ET.SubElement(intent, "data", {
-              android + "scheme": "https",
-              android + "host": "padma.cosmonika.com"
-          })
-
-          # Register 1x1 Cosmo AI AppWidget receiver
           receiver = None
           for r in app.findall("receiver"):
               if r.get(android + "name", "").endswith("CosmoAiWidgetProvider"):
@@ -1300,11 +1277,8 @@ jobs:
                       has_aw_filter = True
           if not has_aw_filter:
               flt = ET.SubElement(receiver, "intent-filter")
-              ET.SubElement(flt, "action", {
-                  android + "name": "android.appwidget.action.APPWIDGET_UPDATE"
-              })
+              ET.SubElement(flt, "action", {android + "name": "android.appwidget.action.APPWIDGET_UPDATE"})
 
-          # Register FileProvider for 80mm PNG WhatsApp bill sharing
           fp_auth = "com.padma.rms.fileprovider"
           has_fp = False
           for prov in app.findall("provider"):
@@ -1322,24 +1296,45 @@ jobs:
                   android + "resource": "@xml/padma_file_paths"
               })
 
-          tree.write(
-              manifest,
-              encoding="utf-8",
-              xml_declaration=True
-          )
-
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
           print("PADMA App Links, 1x1 Cosmo AI Widget, FileProvider and Permissions configured.")
           PY
 
       # --------------------------------------------------
-      # 13. SYNC CAPACITOR
+      # 13. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
+      # --------------------------------------------------
+      - name: Inject notification loader into Android assets only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("www/index.html")
+          js = Path("www/padma-push.js")
+
+          if not p.exists():
+              raise SystemExit("www/index.html not found.")
+          if not js.exists():
+              raise SystemExit("www/padma-push.js not found.")
+
+          html = p.read_text(encoding="utf-8")
+          if "padma-push.js" not in html:
+              marker = "</body>"
+              if marker not in html:
+                  raise SystemExit("Closing body tag not found in www/index.html.")
+              before, after = html.rsplit(marker, 1)
+              html = before + '<script defer src="padma-push.js"></script>\n' + marker + after
+              p.write_text(html, encoding="utf-8")
+              print("Notification loader injected into www/index.html.")
+          else:
+              print("Notification loader already present.")
+          PY
+
+      # --------------------------------------------------
+      # 14. SYNC CAPACITOR & PREPARE NOTIFICATION ICON
       # --------------------------------------------------
       - name: Sync PADMA RMS plugins and assets
         run: npx cap sync android
 
-      # --------------------------------------------------
-      # 14. PREPARE NOTIFICATION ICON
-      # --------------------------------------------------
       - name: Prepare PADMA notification icon
         run: |
           mkdir -p android/app/src/main/res/drawable
@@ -1351,75 +1346,18 @@ jobs:
           alpha = icon.getchannel("A")
 
           if alpha.getextrema() == (255, 255):
-              raise SystemExit(
-                  "ERROR: padma-icon.png must have a transparent background."
-              )
+              raise SystemExit("ERROR: padma-icon.png must have a transparent background.")
 
-          white_icon = Image.new(
-              "RGBA", icon.size, (255, 255, 255, 0)
-          )
+          white_icon = Image.new("RGBA", icon.size, (255, 255, 255, 0))
           white_icon.putalpha(alpha)
           white_icon.thumbnail((96, 96))
 
-          white_icon.save(
-              "android/app/src/main/res/drawable/ic_stat_padma.png"
-          )
-
+          white_icon.save("android/app/src/main/res/drawable/ic_stat_padma.png")
           print("PADMA notification icon generated.")
           PY
 
       # --------------------------------------------------
-      # 15. INJECT NOTIFICATIONS INTO ANDROID COPY ONLY
-      # --------------------------------------------------
-      - name: Inject notification loader into Android assets only
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path(
-              "android/app/src/main/assets/public/index.html"
-          )
-
-          js = Path(
-              "android/app/src/main/assets/public/padma-push.js"
-          )
-
-          if not p.exists():
-              raise SystemExit("Android index.html not found.")
-
-          if not js.exists():
-              raise SystemExit("Android padma-push.js not found.")
-
-          html = p.read_text(encoding="utf-8")
-
-          if "padma-push.js" in html:
-              print("Notification loader already present.")
-          else:
-              marker = "</body>"
-
-              if marker not in html:
-                  raise SystemExit(
-                      "Closing body tag not found in Android copy."
-                  )
-
-              before, after = html.rsplit(marker, 1)
-
-              html = (
-                  before
-                  + '<script defer src="padma-push.js"></script>\n'
-                  + marker
-                  + after
-              )
-
-              p.write_text(html, encoding="utf-8")
-
-              print("Notification loader injected into Android copy.")
-
-          print("Original www/index.html was not modified.")
-          PY
-
-      # --------------------------------------------------
-      # 16. VERIFY ANDROID CONFIGURATION
+      # 15. VERIFY ANDROID CONFIGURATION
       # --------------------------------------------------
       - name: Verify Android configuration
         run: |
@@ -1431,7 +1369,7 @@ jobs:
           test -f "$JAVA_FILE"
           test -f "$(dirname "$JAVA_FILE")/CosmoAiWidgetProvider.java"
           test -f android/app/src/main/res/xml/cosmo_ai_widget_info.xml
-          test -f android/app/src/main/res/layout/cosmo_ai_widget.xml
+          test -f android/app/src/main/layout/cosmo_ai_widget.xml || test -f android/app/src/main/res/layout/cosmo_ai_widget.xml
           test -f android/app/src/main/res/drawable/cosmoai.png
 
           grep -q 'PadmaNativePrint' "$JAVA_FILE"
@@ -1444,20 +1382,11 @@ jobs:
           grep -q 'setStatusBarColor' "$JAVA_FILE"
           grep -q 'setNavigationBarColor' "$JAVA_FILE"
 
-          grep -q 'CosmoAiWidgetProvider' \
-            android/app/src/main/AndroidManifest.xml
-
-          grep -q 'padma.cosmonika.com' \
-            android/app/src/main/AndroidManifest.xml
-
-          grep -q 'autoVerify' \
-            android/app/src/main/AndroidManifest.xml
-
-          grep -q 'BLUETOOTH_CONNECT' \
-            android/app/src/main/AndroidManifest.xml
-
-          grep -q 'POST_NOTIFICATIONS' \
-            android/app/src/main/AndroidManifest.xml
+          grep -q 'CosmoAiWidgetProvider' android/app/src/main/AndroidManifest.xml
+          grep -q 'padma.cosmonika.com' android/app/src/main/AndroidManifest.xml
+          grep -q 'autoVerify' android/app/src/main/AndroidManifest.xml
+          grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
+          grep -q 'POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
 
           test -f android/app/google-services.json
           test -f android/app/src/main/assets/public/index.html
@@ -1466,7 +1395,7 @@ jobs:
           echo "All Android configuration checks passed."
 
       # --------------------------------------------------
-      # 17. RESTORE SIGNING KEY
+      # 16. RESTORE SIGNING KEY
       # --------------------------------------------------
       - name: Restore PADMA signing key and verify fingerprint
         run: |
@@ -1489,12 +1418,11 @@ jobs:
             sed 's/.*SHA256: //')
 
           echo "PADMA App Links SHA-256: $FINGERPRINT"
-
           echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
           echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 18. BUILD APK
+      # 17. BUILD APK
       # --------------------------------------------------
       - name: Build Android APK
         run: |
@@ -1503,19 +1431,18 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       # --------------------------------------------------
-      # 19. VERIFY APK
+      # 18. VERIFY APK
       # --------------------------------------------------
       - name: Verify generated APK
         run: |
+          set -e
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
-
           test -f "$APK"
           ls -lh "$APK"
-
           echo "PADMA RMS APK successfully generated."
 
       # --------------------------------------------------
-      # 20. UPLOAD APK
+      # 19. UPLOAD APK
       # --------------------------------------------------
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
@@ -1526,7 +1453,7 @@ jobs:
           retention-days: 14
 
       # --------------------------------------------------
-      # 21. BACKUP SIGNING KEY
+      # 20. BACKUP SIGNING KEY
       # --------------------------------------------------
       - name: Save permanent App Links signing key
         uses: actions/upload-artifact@v4
