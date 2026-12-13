@@ -2544,54 +2544,98 @@ ROUTES.dashboard = function(c){
 const CosmoAI = (function(){
   const OFF_TOPIC_MSG = 'I am Cosmo AI. I can only help you with tasks and data inside PADMA RMS. I cannot assist with general knowledge or questions outside your shop operations.';
 
+  function normWords(s){
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  }
+
+  function matchScore(queryWords, candidateStr){
+    const cWords = normWords(candidateStr);
+    if (!queryWords.length || !cWords.length) return 0;
+    let score = 0;
+    queryWords.forEach(function(qw){
+      if (cWords.indexOf(qw) > -1) score += 3;
+      else if (cWords.some(function(cw){ return cw.indexOf(qw) > -1 || (qw.length >= 4 && cw.indexOf(qw.slice(0, -1)) > -1); })) score += 2;
+    });
+    return score;
+  }
+
   function findBestProduct(query){
-    const q = String(query || '').toLowerCase().trim();
-    if (!q) return null;
-    const prods = Store.data.products || [];
+    const qWords = normWords(query);
+    if (!qWords.length) return null;
+    const prods = (Store.data.products || []).filter(function(p){ return p.status !== 'archived'; });
     let best = null, bestScore = 0;
     prods.forEach(function(p){
-      const name = String(p.name || '').toLowerCase();
-      const sku = String(p.sku || '').toLowerCase();
-      if (name === q || sku === q){ best = p; bestScore = 100; return; }
-      if (name.indexOf(q) > -1 && bestScore < 80){ best = p; bestScore = 80; }
-      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = p; bestScore = 70; }
-      else {
-        const words = q.split(/\s+/).filter(function(w){ return w.length >= 3; });
-        let hits = 0;
-        words.forEach(function(w){ if (name.indexOf(w) > -1) hits++; });
-        if (hits > 0 && hits * 20 > bestScore){ best = p; bestScore = hits * 20; }
-      }
+      const sc = Math.max(matchScore(qWords, p.name), matchScore(qWords, p.sku), matchScore(qWords, p.brand));
+      if (sc > bestScore){ bestScore = sc; best = p; }
     });
-    return best;
+    return bestScore >= 2 ? best : null;
   }
 
   function findBestCustomer(query){
-    const q = String(query || '').toLowerCase().trim();
-    if (!q) return null;
+    const qWords = normWords(query);
+    if (!qWords.length) return null;
     const custs = Store.data.customers || [];
     let best = null, bestScore = 0;
     custs.forEach(function(c){
-      const name = String(c.name || '').toLowerCase();
-      const mob = String(c.mobile || '');
-      if (name === q || (mob && mob === q)){ best = c; bestScore = 100; return; }
-      if (name.indexOf(q) > -1 && bestScore < 80){ best = c; bestScore = 80; }
-      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = c; bestScore = 70; }
+      const sc = Math.max(matchScore(qWords, c.name), (c.mobile && String(query).indexOf(String(c.mobile)) > -1) ? 10 : 0);
+      if (sc > bestScore){ bestScore = sc; best = c; }
     });
-    return best;
+    return bestScore >= 2 ? best : null;
   }
 
   function findBestStaff(query){
-    const q = String(query || '').toLowerCase().trim();
-    if (!q) return null;
+    const qWords = normWords(query);
+    if (!qWords.length) return null;
     const list = Store.data.staff || [];
     let best = null, bestScore = 0;
     list.forEach(function(s){
-      const name = String(s.name || '').toLowerCase();
-      if (name === q){ best = s; bestScore = 100; return; }
-      if (name.indexOf(q) > -1 && bestScore < 80){ best = s; bestScore = 80; }
-      else if (q.indexOf(name) > -1 && name.length >= 3 && bestScore < 70){ best = s; bestScore = 70; }
+      const sc = matchScore(qWords, s.name);
+      if (sc > bestScore){ bestScore = sc; best = s; }
     });
-    return best;
+    return bestScore >= 2 ? best : null;
+  }
+
+  function recordCustomerPaymentNatural(cust, amount, method){
+    const ld = getCustomerLedgerData();
+    const custRow = ld.customerRows.find(function(r){ return String(r.id) === String(cust.id); });
+    const curPending = custRow ? custRow.pending : Math.max(0, Number(cust.balance) || 0);
+    const payAmt = Math.min(amount, curPending > 0 ? curPending : amount);
+
+    let rem = payAmt;
+    const custSales = (Store.data.sales || []).filter(function(s){
+      return s.status !== 'cancelled' && String(s.customerId) === String(cust.id);
+    }).reverse();
+
+    custSales.forEach(function(s){
+      if (rem <= 0.009) return;
+      if (s._baseAmountPaid == null) s._baseAmountPaid = Number(s.amountPaid) || 0;
+      const b = Math.max(0, +((Number(s.total) || 0) - (Number(s.amountPaid) || 0)).toFixed(2));
+      if (b > 0.009){
+        const take = Math.min(rem, b);
+        Store.add('cash_txns', {
+          type: 'in',
+          amount: take,
+          method: method || 'Cash',
+          category: 'Customer Credit Payment',
+          customerId: cust.id,
+          customerName: cust.name,
+          linkedSaleId: s.id,
+          reference: s.invoiceNo || 'CREDIT-PAY',
+          description: 'Credit payment from ' + cust.name + (s.invoiceNo ? ' (' + s.invoiceNo + ')' : ''),
+          date: nowISO()
+        });
+        rem = +(rem - take).toFixed(2);
+      }
+    });
+
+    hydrateSalesFromLedgerTxns();
+    const updatedLd = getCustomerLedgerData();
+    const updatedRow = updatedLd.customerRows.find(function(r){ return String(r.id) === String(cust.id); });
+    const leftPending = updatedRow ? updatedRow.pending : Math.max(0, +(curPending - payAmt).toFixed(2));
+    Store.update('customers', cust.id, { balance: leftPending });
+    OfflineSync.saveSnapshot();
+
+    return { paid: payAmt, remaining: leftPending };
   }
 
   function processCommand(rawText){
@@ -2599,18 +2643,18 @@ const CosmoAI = (function(){
     const low = text.toLowerCase();
     const D = Store.data;
 
-    /* 1. Greetings & Small Talk */
+    /* 1. Greetings & Help */
     if (/^(hi|hello|hey|good morning|good afternoon|good evening|namaste|vanakkam|how are you|who are you|what can you do|help)\b/i.test(low)){
       const shopName = (D.shop && D.shop.name) || 'your shop';
       return {
-        html: '<p>Hello! I am <b>Cosmo AI</b>, your built-in assistant for <b>' + esc(shopName) + '</b> in PADMA RMS.</p>' +
-              '<p>Here is what I can do for you right now:</p>' +
+        html: '<p>Hello! I am <b>Cosmo AI</b>, your assistant for <b>' + esc(shopName) + '</b> in PADMA RMS.</p>' +
+              '<p>You can ask me naturally in everyday words, such as:</p>' +
               '<ul>' +
-                '<li><b>Create Bills:</b> "Create bill for 2 Rice 10kg and 1 Sugar for Ravi"</li>' +
-                '<li><b>Check &amp; Update Stock:</b> "Check stock of Rice" or "Add 25 stock to Sugar"</li>' +
-                '<li><b>Customer Dues &amp; Ledger:</b> "How much pending does Ravi have?" or "Show pending credit bills"</li>' +
+                '<li><b>Record Pending Payment:</b> "Update pending bill of Sivabalan Thangadurai he paid 500 in cash"</li>' +
+                '<li><b>Check Pending Dues:</b> "How much pending does Sivabalan have?"</li>' +
+                '<li><b>Create Bills:</b> "Create bill for 2 Rice and 1 Sugar for Ravi"</li>' +
+                '<li><b>Check or Update Stock:</b> "Check stock of Sunflower Oil" or "Add 20 stock to Sugar"</li>' +
                 '<li><b>Mark Attendance:</b> "Mark Ramesh present today" or "Mark all staff present"</li>' +
-                '<li><b>Shop Reports &amp; Expenses:</b> "Show today\'s sales summary" or "Add expense 500 for Electricity"</li>' +
               '</ul>',
         actions: [
           { label: 'Open Billing / POS', route: 'pos' },
@@ -2619,18 +2663,45 @@ const CosmoAI = (function(){
       };
     }
 
-    /* 2. Check Customer Pending / Balance / Credit Ledger */
+    /* 2. Record / Update Customer Pending Payment (e.g. "update pending bill of Sivabalan Thangadurai he paid 500 in cash") */
+    const amtMatch = low.match(/(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d+)?)/);
+    const hasPaymentIntent = /(paid|pay|received|settled|settle|collected|cleared|clear|payment)/i.test(low);
+    const hasPendingContext = /(pending|due|balance|credit|bill|bills|ledger)/i.test(low);
+
+    if (hasPaymentIntent && (hasPendingContext || amtMatch)){
+      const cust = findBestCustomer(text);
+      const amt = amtMatch ? +(Number(amtMatch[1]) || 0).toFixed(2) : 0;
+      const method = /\bupi\b/i.test(low) ? 'UPI'
+        : /\b(card|debit|credit card)\b/i.test(low) ? 'Credit Card'
+        : /\b(bank|neft|rtgs|imps)\b/i.test(low) ? 'Bank Transfer'
+        : 'Cash';
+
+      if (cust && amt > 0){
+        const res = recordCustomerPaymentNatural(cust, amt, method);
+        return {
+          html: '<p>Updated credit payment for <b>' + esc(cust.name) + '</b>:</p>' +
+                '<ul>' +
+                  '<li>Payment Recorded: <b>' + money(res.paid) + '</b> (' + esc(method) + ')</li>' +
+                  '<li>Remaining Pending Balance: <b>' + money(res.remaining) + '</b></li>' +
+                '</ul>',
+          actions: [
+            { label: 'Open Customer Ledger', route: 'ledger' },
+            { label: 'View Sales', route: 'sales' }
+          ]
+        };
+      }
+      if (cust && amt <= 0){
+        return {
+          html: '<p>I found customer <b>' + esc(cust.name) + '</b> (Pending: <b>' + money(cust.balance || 0) + '</b>). Please mention how much they paid, for example: <i>"Sivabalan paid 500 in cash"</i>.</p>',
+          actions: [{ label: 'Open Customer Ledger', route: 'ledger' }]
+        };
+      }
+    }
+
+    /* 3. Check Customer Pending / Due / Balance / Credit */
     if (/(pending|due|balance|credit|owe|ledger)/i.test(low) && !/(supplier|payable|purchase)/i.test(low)){
       const ld = getCustomerLedgerData();
-      /* Check if asking about a specific customer */
-      let targetCust = null;
-      (D.customers || []).forEach(function(cu){
-        if (cu.name && low.indexOf(cu.name.toLowerCase()) > -1) targetCust = cu;
-      });
-      if (!targetCust){
-        const m = low.match(/(?:for|of|does|has|customer)\s+([a-z0-9 ._-]{2,30})/i);
-        if (m) targetCust = findBestCustomer(m[1].replace(/\b(have|has|pending|due|balance|credit|amount|bill|bills)\b/g, '').trim());
-      }
+      const targetCust = findBestCustomer(text);
 
       if (targetCust){
         const custRow = ld.customerRows.find(function(r){ return String(r.id) === String(targetCust.id); });
@@ -2649,8 +2720,8 @@ const CosmoAI = (function(){
         }
 
         return {
-          html: '<p>Customer <b>' + esc(targetCust.name) + '</b> currently has a pending balance of <b>' + money(pendingAmt) + '</b>' +
-                (unpaidBills.length ? ' across <b>' + unpaidBills.length + '</b> unpaid credit bill(s).' : '.') + '</p>' + billTable,
+          html: '<p><b>' + esc(targetCust.name) + '</b> has a pending balance of <b>' + money(pendingAmt) + '</b>' +
+                (unpaidBills.length ? ' across <b>' + unpaidBills.length + '</b> unpaid bill(s).' : '.') + '</p>' + billTable,
           actions: [
             { label: 'Open Customer Ledger', route: 'ledger' },
             pendingAmt > 0 ? { label: 'Record Payment', fn: function(){ openLedgerPaymentModal({ customerId: targetCust.id }); } } : null
@@ -2658,7 +2729,6 @@ const CosmoAI = (function(){
         };
       }
 
-      /* Overall pending credit summary */
       const pendingList = ld.customerRows.filter(function(r){ return r.pending > 0.009; });
       const totalPend = sum(pendingList, function(r){ return r.pending; });
       if (!pendingList.length){
@@ -2677,18 +2747,13 @@ const CosmoAI = (function(){
       };
     }
 
-    /* 3. Update Stock (e.g., "add 10 stock to rice", "update stock sugar to 50", "reduce 5 stock from oil") */
+    /* 4. Update Stock */
     if (/(update|add|increase|set|reduce|remove|deduct)\s+.*stock/i.test(low) || /stock\s+(of\s+)?.*\s+(to|by)\s+\d+/i.test(low)){
-      const numMatch = low.match(/(\d+(?:\.\d+)?)/);
-      const qtyVal = numMatch ? Math.round(Number(numMatch[1])) : 0;
-      let cleanName = low
-        .replace(/\b(update|add|increase|set|reduce|remove|deduct|stock|stocks|quantity|qty|to|for|of|from|by|items|units|pcs)\b/g, ' ')
-        .replace(/\d+(?:\.\d+)?/g, ' ')
-        .replace(/\s+/g, ' ').trim();
-      const prod = findBestProduct(cleanName);
+      const qtyVal = amtMatch ? Math.round(Number(amtMatch[1])) : 0;
+      const prod = findBestProduct(text);
       if (!prod){
         return {
-          html: '<p>Please specify which product and quantity you want to update. For example: <i>"Add 20 stock to Rice"</i> or <i>"Set stock of Sugar to 50"</i>.</p>',
+          html: '<p>Please specify which product and quantity you want to update. For example: <i>"Add 20 stock to Sugar"</i>.</p>',
           actions: [{ label: 'Open Inventory', route: 'inventory' }]
         };
       }
@@ -2699,27 +2764,22 @@ const CosmoAI = (function(){
       }
       const oldStock = Number(prod.stock) || 0;
       let nextStock = oldStock;
-      if (/\b(reduce|remove|deduct)\b/.test(low)){
-        nextStock = Math.max(0, oldStock - qtyVal);
-      } else if (/\bset\b/.test(low)){
-        nextStock = Math.max(0, qtyVal);
-      } else {
-        nextStock = oldStock + qtyVal;
-      }
+      if (/\b(reduce|remove|deduct)\b/.test(low)) nextStock = Math.max(0, oldStock - qtyVal);
+      else if (/\bset\b/.test(low)) nextStock = Math.max(0, qtyVal);
+      else nextStock = oldStock + qtyVal;
+
       Store.update('products', prod.id, { stock: nextStock });
       return {
-        html: '<p>Stock updated for <b>' + esc(prod.name) + '</b>:</p>' +
-              '<ul><li>Previous Stock: <b>' + oldStock + ' ' + esc(prod.unit || 'pcs') + '</b></li>' +
-              '<li>Updated Stock: <b>' + nextStock + ' ' + esc(prod.unit || 'pcs') + '</b></li></ul>',
+        html: '<p>Updated stock for <b>' + esc(prod.name) + '</b> from <b>' + oldStock + '</b> to <b>' + nextStock + ' ' + esc(prod.unit || 'pcs') + '</b>.</p>',
         actions: [{ label: 'View Inventory', route: 'inventory' }]
       };
     }
 
-    /* 4. Check Stock / Low Stock / Out of Stock / Product Price */
+    /* 5. Check Stock / Low Stock / Out of Stock */
     if (/(stock|inventory|available|low stock|out of stock|price of|rate of)/i.test(low)){
       if (/low stock/i.test(low)){
         const lowList = Calc.lowStock();
-        if (!lowList.length) return { html: '<p>Great news — no products are currently in low stock.</p>' };
+        if (!lowList.length) return { html: '<p>No products are currently in low stock.</p>' };
         return {
           html: '<p>There are <b>' + lowList.length + '</b> low-stock item(s):</p>' +
                 '<table><thead><tr><th>Product</th><th class="num">Stock</th><th class="num">Min</th></tr></thead><tbody>' +
@@ -2738,27 +2798,20 @@ const CosmoAI = (function(){
           actions: [{ label: 'Open Inventory', route: 'inventory' }]
         };
       }
-
-      let cleanName = low.replace(/\b(check|what|is|the|current|stock|stocks|available|availability|of|for|price|rate|how|many|much|left|in)\b/g, ' ').replace(/[?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
-      const prod = findBestProduct(cleanName);
+      const prod = findBestProduct(text);
       if (prod){
         return {
-          html: '<p>Here are the details for <b>' + esc(prod.name) + '</b>:</p>' +
-                '<ul>' +
-                  '<li>Available Stock: <b>' + (Number(prod.stock) || 0) + ' ' + esc(prod.unit || 'pcs') + '</b></li>' +
-                  '<li>Selling Price: <b>' + money(prod.sellingPrice || 0) + '</b></li>' +
-                  '<li>Minimum Alert Level: <b>' + (Number(prod.minStock) || 0) + '</b></li>' +
-                '</ul>',
+          html: '<p><b>' + esc(prod.name) + '</b> — Stock: <b>' + (Number(prod.stock) || 0) + ' ' + esc(prod.unit || 'pcs') + '</b> · Rate: <b>' + money(prod.sellingPrice || 0) + '</b></p>',
           actions: [{ label: 'Open Products', route: 'products' }]
         };
       }
       return {
-        html: '<p>You currently have <b>' + D.products.length + '</b> registered products with a total inventory value of <b>' + money(Calc.inventoryValue()) + '</b> (' + Calc.lowStock().length + ' low stock, ' + Calc.outOfStock().length + ' out of stock).</p>',
+        html: '<p>You have <b>' + D.products.length + '</b> products worth <b>' + money(Calc.inventoryValue()) + '</b> (' + Calc.lowStock().length + ' low stock, ' + Calc.outOfStock().length + ' out of stock).</p>',
         actions: [{ label: 'Open Inventory', route: 'inventory' }]
       };
     }
 
-    /* 5. Mark Attendance (e.g. "mark Ramesh present", "mark all staff present", "mark Priya absent") */
+    /* 6. Mark Attendance */
     if (/attendance|present|absent|half.?day|leave/i.test(low) && /(mark|set|update|all|staff|employee)/i.test(low)){
       const status = /absent/i.test(low) ? 'A' : /half/i.test(low) ? 'H' : /leave/i.test(low) ? 'L' : 'P';
       const statusName = status === 'P' ? 'Present' : status === 'A' ? 'Absent' : status === 'H' ? 'Half-day' : 'Leave';
@@ -2766,7 +2819,7 @@ const CosmoAI = (function(){
 
       if (/\ball\b/i.test(low)){
         const active = (D.staff || []).filter(function(s){ return s.status !== 'inactive' && s.status !== 'archived'; });
-        if (!active.length) return { html: '<p>No active staff found. Add employees in the Staff section first.</p>' };
+        if (!active.length) return { html: '<p>No active staff found.</p>' };
         const records = active.map(function(st){ return { staffId: st.id, date: date, status: status, notes: '' }; });
         records.forEach(function(r){
           const ex = D.attendance.find(function(a){ return a.date === date && a.staffId === r.staffId; });
@@ -2777,18 +2830,14 @@ const CosmoAI = (function(){
         if (checkDeviceOnline()) API.attendanceBulk(records).catch(function(){});
         else OfflineSync.enqueue({ op: 'attendance.bulk', records: records });
         return {
-          html: '<p>Marked all <b>' + active.length + '</b> active staff members as <b>' + statusName + '</b> for today (' + fmtDate(date) + ').</p>',
+          html: '<p>Marked all <b>' + active.length + '</b> active staff as <b>' + statusName + '</b> for ' + fmtDate(date) + '.</p>',
           actions: [{ label: 'View Attendance', route: 'attendance' }]
         };
       }
 
-      let cleanStaff = low.replace(/\b(mark|set|attendance|as|present|absent|half|day|leave|for|today|staff|employee)\b/g, ' ').replace(/\s+/g, ' ').trim();
-      const st = findBestStaff(cleanStaff);
+      const st = findBestStaff(text);
       if (!st){
-        return {
-          html: '<p>Please specify the employee name. For example: <i>"Mark Ramesh present today"</i> or <i>"Mark all staff present"</i>.</p>',
-          actions: [{ label: 'Open Attendance', route: 'attendance' }]
-        };
+        return { html: '<p>Please specify which staff member to mark. Example: <i>"Mark Ramesh present today"</i>.</p>', actions: [{ label: 'Open Attendance', route: 'attendance' }] };
       }
       const record = { staffId: st.id, date: date, status: status, notes: '' };
       const ex = D.attendance.find(function(a){ return a.date === date && a.staffId === st.id; });
@@ -2798,14 +2847,13 @@ const CosmoAI = (function(){
       if (checkDeviceOnline()) API.attendanceBulk([record]).catch(function(){});
       else OfflineSync.enqueue({ op: 'attendance.bulk', records: [record] });
       return {
-        html: '<p>Attendance updated: <b>' + esc(st.name) + '</b> is marked <b>' + statusName + '</b> for today (' + fmtDate(date) + ').</p>',
+        html: '<p>Marked <b>' + esc(st.name) + '</b> as <b>' + statusName + '</b> for ' + fmtDate(date) + '.</p>',
         actions: [{ label: 'Open Attendance', route: 'attendance' }]
       };
     }
 
-    /* 6. Add Expense (e.g. "add expense 500 for electricity") */
-    if (/expense/i.test(low) && /(add|record|create|log|\d+)/i.test(low)){
-      const amtMatch = low.match(/(\d+(?:\.\d+)?)/);
+    /* 7. Add Expense */
+    if (/expense/i.test(low) && (amtMatch || /(add|record|create|log)/i.test(low))){
       if (amtMatch && Number(amtMatch[1]) > 0){
         const amt = Number(amtMatch[1]);
         let cat = 'Miscellaneous';
@@ -2817,36 +2865,24 @@ const CosmoAI = (function(){
         Store.add('expenses', { category: cat, amount: amt, date: todayISO(), paymentMethod: 'Cash', description: desc });
         Store.add('cash_txns', { type: 'out', amount: amt, method: 'Cash', category: 'Expense — ' + cat, description: desc, date: nowISO() });
         return {
-          html: '<p>Expense recorded successfully:</p>' +
-                '<ul><li>Category: <b>' + esc(cat) + '</b></li><li>Amount: <b>' + money(amt) + '</b></li><li>Description: ' + esc(desc) + '</li></ul>',
+          html: '<p>Recorded expense of <b>' + money(amt) + '</b> under <b>' + esc(cat) + '</b> (' + esc(desc) + ').</p>',
           actions: [{ label: 'View Expenses', route: 'expenses' }]
         };
       }
     }
 
-    /* 7. Create Bill / POS Cart Preparation (e.g. "create bill for 2 Rice and 1 Sugar for Ravi") */
+    /* 8. Create Bill */
     if (/(create|make|new|generate|prepare|open)\s+(a\s+)?(bill|invoice|sale|order|pos)/i.test(low) || /\bbill\s+for\b/i.test(low)){
       if (!D.products.length){
-        return { html: '<p>You do not have any products registered yet. Please add products first before creating a bill.</p>', actions: [{ label: 'Add Products', route: 'products' }] };
+        return { html: '<p>No products registered yet. Add products first.</p>', actions: [{ label: 'Add Products', route: 'products' }] };
       }
-      /* Detect customer after "for <customer>" at end */
-      let matchedCust = null;
-      const custMatch = text.match(/\bfor\s+([a-zA-Z][a-zA-Z0-9 ._-]{1,30})$/i);
-      if (custMatch){
-        const cand = custMatch[1].trim();
-        if (!findBestProduct(cand)) matchedCust = findBestCustomer(cand);
-      }
-
-      /* Match quantities + product names */
+      const matchedCust = findBestCustomer(text);
       const matchedItems = [];
       (D.products || []).forEach(function(p){
         if (p.status === 'archived') return;
-        const pLow = String(p.name || '').toLowerCase();
-        if (!pLow) return;
-        const idx = low.indexOf(pLow);
-        if (idx > -1){
-          const before = low.slice(Math.max(0, idx - 12), idx);
-          const qMatch = before.match(/(\d+(?:\.\d+)?)\s*(?:x|nos|pcs|units|kg|pack)?\s*$/);
+        const pWords = normWords(p.name);
+        if (pWords.length && matchScore(normWords(low), p.name) >= Math.min(3, pWords.length * 2)){
+          const qMatch = low.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*(?:x|nos|pcs|units|kg|pack)?\\s*' + pWords[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
           const qty = qMatch ? Math.max(1, Number(qMatch[1])) : 1;
           matchedItems.push({ product: p, qty: qty });
         }
@@ -2869,39 +2905,29 @@ const CosmoAI = (function(){
         });
         const sub = sum(matchedItems, function(m){ return (Number(m.product.sellingPrice) || 0) * m.qty; });
         return {
-          html: '<p>I have prepared your bill in <b>Billing / POS</b>' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + ':</p>' +
-                '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
-                matchedItems.map(function(m){
-                  const r = Number(m.product.sellingPrice) || 0;
-                  return '<tr><td><b>' + esc(m.product.name) + '</b></td><td class="num">' + m.qty + '</td><td class="num">' + money(r) + '</td><td class="num">' + money(r * m.qty) + '</td></tr>';
-                }).join('') +
-                '</tbody></table>' +
-                '<p>Estimated Subtotal: <b>' + money(sub) + '</b>. Open Billing / POS to complete payment.</p>',
+          html: '<p>Added items to <b>Billing / POS</b>' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + ' — Subtotal: <b>' + money(sub) + '</b>.</p>',
           actions: [{ label: 'Go to Billing / POS', route: 'pos' }]
         };
       }
-
       return {
-        html: '<p>I have opened a fresh bill session' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + '. Tell me the items and quantities (e.g., <i>"Create bill 2 Rice and 1 Sugar"</i>) or tap below to select products.</p>',
+        html: '<p>Ready to bill' + (matchedCust ? ' for <b>' + esc(matchedCust.name) + '</b>' : '') + '. Open Billing / POS to finish payment.</p>',
         actions: [{ label: 'Open Billing / POS', route: 'pos' }]
       };
     }
 
-    /* 8. Sales, Revenue, Profit, Expenses, Staff, Suppliers & Navigation Queries */
+    /* 9. Shop Summary & Sales */
     if (/(today|sales|revenue|profit|summary|report|business|overview|cash|payable|supplier|staff|customer|purchase)/i.test(low)){
       const todaySales = sum(Calc.todaySales(), function(s){ return Number(s.total) || 0; });
       const monthSales = sum(Calc.monthSales(), function(s){ return Number(s.total) || 0; });
       return {
-        html: '<p>Here is your live <b>PADMA RMS</b> shop summary:</p>' +
+        html: '<p><b>PADMA RMS</b> Shop Summary:</p>' +
               '<table><thead><tr><th>Metric</th><th class="num">Value</th></tr></thead><tbody>' +
                 '<tr><td>Today\'s Sales (' + Calc.todayTxn() + ' bills)</td><td class="num"><b>' + money(todaySales) + '</b></td></tr>' +
                 '<tr><td>This Month\'s Sales</td><td class="num"><b>' + money(monthSales) + '</b></td></tr>' +
                 '<tr><td>Total Revenue</td><td class="num">' + money(Calc.totalRevenue()) + '</td></tr>' +
                 '<tr><td>Net Profit</td><td class="num"><b>' + money(Calc.netProfit()) + '</b></td></tr>' +
-                '<tr><td>Customer Receivables (Pending)</td><td class="num"><b>' + money(Calc.receivables()) + '</b></td></tr>' +
-                '<tr><td>Supplier Payables</td><td class="num">' + money(Calc.payables()) + '</td></tr>' +
-                '<tr><td>Cash in Hand</td><td class="num">' + money(Calc.cashBalance()) + '</td></tr>' +
-                '<tr><td>Active Staff</td><td class="num">' + D.staff.length + '</td></tr>' +
+                '<tr><td>Customer Receivables</td><td class="num"><b>' + money(Calc.receivables()) + '</b></td></tr>' +
+                '<tr><td>Cash Balance</td><td class="num">' + money(Calc.cashBalance()) + '</td></tr>' +
               '</tbody></table>',
         actions: [
           { label: 'View Analytics', route: 'analytics' },
@@ -2910,10 +2936,7 @@ const CosmoAI = (function(){
       };
     }
 
-    /* 9. Strict Domain Guardrail for any unrelated / general-knowledge queries */
-    return {
-      html: '<p>' + esc(OFF_TOPIC_MSG) + '</p>'
-    };
+    return { html: '<p>' + esc(OFF_TOPIC_MSG) + '</p>' };
   }
 
   return { processCommand: processCommand };
@@ -3700,27 +3723,37 @@ function showWhatsAppAndroidOnlyPopup(){
   }
 }
 
-function loadWatermarkImage(logoSrc){
+function loadPadmaWatermarkLogo(){
   return new Promise(function(resolve){
-    const candidates = [];
-    if (logoSrc) candidates.push(logoSrc);
-    candidates.push('padma.png');
-    let idx = 0;
-    function tryNext(){
-      if (idx >= candidates.length){ resolve(null); return; }
-      const url = candidates[idx++];
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = function(){ resolve(img); };
-      img.onerror = function(){ tryNext(); };
-      img.src = url;
-    }
-    tryNext();
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function(){ resolve(img); };
+    img.onerror = function(){
+      const shopLogo = Store && Store.data && Store.data.shop && Store.data.shop.logo;
+      if (!shopLogo){ resolve(null); return; }
+      const fb = new Image();
+      fb.crossOrigin = 'anonymous';
+      fb.onload = function(){ resolve(fb); };
+      fb.onerror = function(){ resolve(null); };
+      fb.src = shopLogo;
+    };
+    img.src = 'padma.png';
   });
 }
 
-/* Generates a crisp, high-DPI 80mm (608px wide @ 2x retina) PNG bill image
-   in our original PADMA RMS invoice layout with centered PADMA RMS watermark */
+function loadShopHeaderLogo(logoSrc){
+  return new Promise(function(resolve){
+    if (!logoSrc){ resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function(){ resolve(img); };
+    img.onerror = function(){ resolve(null); };
+    img.src = logoSrc;
+  });
+}
+
+/* Generates a clean, crisp 80mm (608px wide @ 2x retina) PNG bill image
+   with PADMA RMS logo + "PADMA RMS" watermark and clean receipt layout */
 async function generate80mmBillPngBase64(sale){
   const shop = Store.data.shop || {};
   const isGST = (sale.gstMode || 'none') === 'regular';
@@ -3730,14 +3763,13 @@ async function generate80mmBillPngBase64(sale){
   const sym = (shop.currencySymbol === '₹') ? 'Rs.' : (shop.currencySymbol || 'Rs.');
   function fmtAmt(n){ return sym + ' ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  const wmImg = await loadWatermarkImage(shop.logo);
+  const headerLogo = await loadShopHeaderLogo(shop.logo);
+  const wmLogo = await loadPadmaWatermarkLogo();
 
-  /* 80mm thermal width = 304 CSS px -> render at 2x = 608px crisp vector-sharp canvas */
   const W = 608;
-  const pad = 28;
+  const pad = 26;
   const contentW = W - pad * 2;
 
-  /* Pre-calculate height dynamically */
   const measCanvas = document.createElement('canvas');
   const mctx = measCanvas.getContext('2d');
   function wrapLines(text, maxW, font){
@@ -3758,25 +3790,25 @@ async function generate80mmBillPngBase64(sale){
     return lines.length ? lines : [''];
   }
 
-  let estH = 36; // top margin
-  if (wmImg) estH += 72;
-  estH += 34; // shop name
-  if (shop.address || shop.city) estH += 24;
-  if (shop.phone) estH += 22;
-  if (isGST && shop.gstin) estH += 22;
-  estH += 20; // divider
-  estH += 64; // invoice title, no, date
-  if (sale.customerName && sale.customerName !== 'Walk-in') estH += 28;
-  estH += 44; // table header
+  let estH = 36;
+  if (headerLogo) estH += 74;
+  estH += 34;
+  if (shop.address || shop.city) estH += 26;
+  if (shop.phone) estH += 24;
+  if (isGST && shop.gstin) estH += 24;
+  estH += 28;
+  estH += 68;
+  if (sale.customerName && sale.customerName !== 'Walk-in') estH += 30;
+  estH += 44;
 
   const itemBlocks = items.map(function(it){
-    const nameLines = wrapLines(it.name || '', contentW - 180, '700 21px Inter, Segoe UI, sans-serif');
-    const h = Math.max(46, nameLines.length * 26 + 22);
+    const nameLines = wrapLines(it.name || '', contentW - 190, '700 20px "Courier New", Consolas, monospace');
+    const h = Math.max(46, nameLines.length * 24 + 20);
     estH += h;
     return { it: it, nameLines: nameLines, h: h };
   });
 
-  estH += 22; // divider
+  estH += 24;
   const summaryRows = [];
   if (isGST){
     const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
@@ -3793,53 +3825,47 @@ async function generate80mmBillPngBase64(sale){
   if (Number(sale.additionalCharges) > 0) summaryRows.push(['Additional', fmtAmt(sale.additionalCharges)]);
 
   estH += summaryRows.length * 28;
-  estH += 56; // Grand Total bar
-  estH += 64; // Paid & Balance Due
-  estH += 64; // Footer + PADMA RMS badge
+  estH += 56;
+  estH += 62;
+  estH += 64;
 
-  const H = Math.max(520, estH);
+  const H = Math.max(540, estH);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  /* Crisp white thermal paper background */
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
-  /* Outer subtle receipt border */
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(10, 10, W - 20, H - 20);
-
-  /* ---- CENTERED PADMA RMS LOGO WATERMARK ---- */
+  /* ---- CENTERED PADMA RMS LOGO + "PADMA RMS" WATERMARK ---- */
   ctx.save();
-  ctx.globalAlpha = 0.085;
-  const wmSize = 270;
-  if (wmImg){
-    ctx.drawImage(wmImg, (W - wmSize) / 2, (H - wmSize) / 2, wmSize, wmSize);
+  ctx.globalAlpha = 0.095;
+  const wmImgSize = 180;
+  const wmCenterY = H * 0.48;
+  if (wmLogo){
+    ctx.drawImage(wmLogo, (W - wmImgSize) / 2, wmCenterY - wmImgSize / 2 - 22, wmImgSize, wmImgSize);
   }
   ctx.fillStyle = '#111827';
-  ctx.font = '800 34px Inter, Segoe UI, sans-serif';
+  ctx.font = '800 32px Inter, "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('PADMA RMS', W / 2, (H + wmSize) / 2 + 34);
+  ctx.fillText('PADMA RMS', W / 2, wmCenterY + wmImgSize / 2 + 16);
   ctx.restore();
 
-  let y = 38;
+  let y = 34;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#111827';
 
-  /* Top Shop / Brand Logo */
-  if (wmImg){
-    ctx.drawImage(wmImg, (W - 60) / 2, y, 60, 60);
-    y += 72;
+  if (headerLogo){
+    ctx.drawImage(headerLogo, (W - 62) / 2, y, 62, 62);
+    y += 74;
   }
 
-  ctx.font = '800 26px Inter, Segoe UI, sans-serif';
-  ctx.fillText((shop.name || 'PADMA STORE').toUpperCase(), W / 2, y + 20);
-  y += 32;
+  ctx.font = '700 24px "Courier New", Consolas, monospace';
+  ctx.fillText((shop.name || 'PADMA STORE').toUpperCase(), W / 2, y + 18);
+  y += 30;
 
-  ctx.font = '500 18px Inter, Segoe UI, sans-serif';
+  ctx.font = '500 17px "Courier New", Consolas, monospace';
   ctx.fillStyle = '#374151';
   const addr = [shop.address, shop.city, shop.state].filter(Boolean).join(', ');
   if (addr){
@@ -3851,16 +3877,16 @@ async function generate80mmBillPngBase64(sale){
     y += 24;
   }
   if (isGST && shop.gstin){
-    ctx.font = '700 18px Inter, Segoe UI, sans-serif';
+    ctx.font = '700 17px "Courier New", Consolas, monospace';
     ctx.fillText('GSTIN: ' + shop.gstin, W / 2, y + 16);
     y += 24;
   }
 
   function dashedLine(yy){
     ctx.save();
-    ctx.strokeStyle = '#111827';
+    ctx.strokeStyle = '#6b7280';
     ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 5]);
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.moveTo(pad, yy);
     ctx.lineTo(W - pad, yy);
@@ -3868,75 +3894,65 @@ async function generate80mmBillPngBase64(sale){
     ctx.restore();
   }
 
-  y += 8;
-  dashedLine(y);
-  y += 26;
-
-  /* Invoice Heading & Meta */
+  y += 10;
   ctx.fillStyle = '#111827';
-  ctx.font = '800 22px Inter, Segoe UI, sans-serif';
+  ctx.font = '700 20px "Courier New", Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillText(heading, W / 2, y);
-  y += 26;
+  y += 24;
 
-  ctx.font = '600 18px Inter, Segoe UI, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('Bill No: ' + (sale.invoiceNo || ''), pad, y);
-  ctx.textAlign = 'right';
-  ctx.fillText(fmtDateTime(sale.date), W - pad, y);
+  ctx.font = '600 17px "Courier New", Consolas, monospace';
+  ctx.fillText(sale.invoiceNo || '', W / 2, y);
+  y += 22;
+
+  ctx.font = '500 16px "Courier New", Consolas, monospace';
+  ctx.fillStyle = '#4b5563';
+  ctx.fillText(fmtDateTime(sale.date), W / 2, y);
+  y += 22;
+
+  dashedLine(y);
   y += 24;
 
   if (sale.customerName && sale.customerName !== 'Walk-in'){
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 18px "Courier New", Consolas, monospace';
     ctx.textAlign = 'left';
-    ctx.font = '700 19px Inter, Segoe UI, sans-serif';
     ctx.fillText('Bill To: ' + sale.customerName, pad, y);
     y += 26;
   }
 
-  dashedLine(y);
-  y += 24;
-
-  /* Table Header */
   ctx.fillStyle = '#111827';
-  ctx.font = '800 18px Inter, Segoe UI, sans-serif';
+  ctx.font = '700 17px "Courier New", Consolas, monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('ITEM', pad, y);
+  ctx.fillText('Item', pad, y);
   ctx.textAlign = 'right';
-  ctx.fillText('AMOUNT', W - pad, y);
+  ctx.fillText('Qty   Rate   Amount', W - pad, y);
   y += 12;
   dashedLine(y);
   y += 24;
 
-  /* Line Items */
   itemBlocks.forEach(function(blk){
     const it = blk.it;
     const amt = Number(it.lineTotal || (it.price * it.qty)) || 0;
     ctx.fillStyle = '#111827';
-    ctx.font = '700 20px Inter, Segoe UI, sans-serif';
+    ctx.font = '700 19px "Courier New", Consolas, monospace';
     ctx.textAlign = 'left';
     blk.nameLines.forEach(function(ln, li){
-      ctx.fillText(ln, pad, y + li * 25);
+      ctx.fillText(ln, pad, y + li * 23);
     });
-    const subY = y + (blk.nameLines.length - 1) * 25 + 22;
-    ctx.fillStyle = '#4b5563';
-    ctx.font = '500 17px Inter, Segoe UI, sans-serif';
-    ctx.fillText(it.qty + ' x ' + fmtAmt(it.price), pad, subY);
-
-    ctx.fillStyle = '#111827';
-    ctx.font = '800 20px Inter, Segoe UI, sans-serif';
+    const metaY = y + Math.max(0, (blk.nameLines.length - 1) * 23);
+    ctx.font = '600 18px "Courier New", Consolas, monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(fmtAmt(amt), W - pad, y + 4);
-
+    ctx.fillText(it.qty + '  ' + fmtAmt(it.price) + '  ' + fmtAmt(amt), W - pad, metaY);
     y += blk.h;
   });
 
   dashedLine(y);
-  y += 24;
+  y += 26;
 
-  /* Summary Rows */
   summaryRows.forEach(function(r){
-    ctx.fillStyle = '#374151';
-    ctx.font = '600 19px Inter, Segoe UI, sans-serif';
+    ctx.fillStyle = '#111827';
+    ctx.font = '600 18px "Courier New", Consolas, monospace';
     ctx.textAlign = 'left';
     ctx.fillText(r[0], pad, y);
     ctx.textAlign = 'right';
@@ -3944,43 +3960,35 @@ async function generate80mmBillPngBase64(sale){
     y += 28;
   });
 
-  /* Grand Total */
   ctx.fillStyle = '#111827';
-  ctx.fillRect(pad, y - 16, contentW, 42);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 23px Inter, Segoe UI, sans-serif';
+  ctx.font = '800 22px "Courier New", Consolas, monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('TOTAL', pad + 12, y + 12);
+  ctx.fillText('Total', pad, y);
   ctx.textAlign = 'right';
-  ctx.fillText(fmtAmt(sale.total || 0), W - pad - 12, y + 12);
-  y += 46;
+  ctx.fillText(fmtAmt(sale.total || 0), W - pad, y);
+  y += 30;
 
-  /* Paid & Balance Due */
   ctx.fillStyle = '#111827';
-  ctx.font = '700 19px Inter, Segoe UI, sans-serif';
+  ctx.font = '600 18px "Courier New", Consolas, monospace';
   ctx.textAlign = 'left';
   ctx.fillText('Paid', pad, y);
   ctx.textAlign = 'right';
   ctx.fillText(fmtAmt(sale.amountPaid || 0), W - pad, y);
-  y += 26;
+  y += 28;
 
   const bal = Math.max(0, Number(sale.balance) || 0);
   ctx.fillStyle = bal > 0.009 ? '#b91c1c' : '#047857';
-  ctx.font = '800 20px Inter, Segoe UI, sans-serif';
+  ctx.font = '800 19px "Courier New", Consolas, monospace';
   ctx.textAlign = 'left';
   ctx.fillText('Balance Due', pad, y);
   ctx.textAlign = 'right';
   ctx.fillText(fmtAmt(bal), W - pad, y);
-  y += 24;
-
-  dashedLine(y);
   y += 26;
 
-  /* Footer */
-  ctx.fillStyle = '#374151';
-  ctx.font = '600 17px Inter, Segoe UI, sans-serif';
+  ctx.fillStyle = '#4b5563';
+  ctx.font = '500 16px "Courier New", Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(Store.data.settings.invoiceFooter || 'Thank you for shopping with us!', W / 2, y);
+  ctx.fillText(Store.data.settings.invoiceFooter || 'Thank you for shopping with us!', W / 2, y + 10);
 
   const dataUrl = canvas.toDataURL('image/png');
   return dataUrl.slice(dataUrl.indexOf(',') + 1);
@@ -4111,31 +4119,23 @@ async function launchWhatsAppShare(sale, rawPhone, isReminder){
   try {
     const pngBase64 = await generate80mmBillPngBase64(sale);
 
-    /* Native Android APK: direct image share to WhatsApp (zero text fallback) */
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.shareWhatsAppImage === 'function'){
-      window.PadmaNativePrint.shareWhatsAppImage(pngBase64, safeName, phone, caption);
-      return;
-    }
-
-    /* Web Share API with PNG File on Android Chrome / WebView */
-    if (navigator.share && navigator.canShare){
+    /* Save PNG to Downloads/cache so the user has the 80mm PNG bill ready */
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
+      window.PadmaNativePrint.saveFile(pngBase64, safeName, 'image/png');
+    } else if (!isAndroidDevice()){
       const bin = atob(pngBase64);
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      const file = new File([arr], safeName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })){
-        await navigator.share({ files: [file], title: caption, text: caption });
-        return;
-      }
+      downloadBlob(new Blob([arr], { type: 'image/png' }), safeName);
     }
 
-    /* Fallback for Desktop / Windows / Browser: download 80mm PNG & open WhatsApp */
-    const bin = atob(pngBase64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    downloadBlob(new Blob([arr], { type: 'image/png' }), safeName);
+    /* Native Android APK direct WhatsApp chat intent (never triggers Android share-sheet) */
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.openWhatsAppDirect === 'function'){
+      window.PadmaNativePrint.openWhatsAppDirect(phone, caption);
+      return;
+    }
 
-    const encoded = encodeURIComponent(buildWhatsAppReceiptText(sale));
+    const encoded = encodeURIComponent(caption);
     if (isAndroidDevice()){
       window.location.href = phone
         ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
