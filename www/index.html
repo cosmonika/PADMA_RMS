@@ -3838,18 +3838,14 @@ async function generate80mmBillPngBase64(sale){
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
-  /* ---- CENTERED PADMA RMS LOGO + "PADMA RMS" WATERMARK ---- */
+  /* ---- CENTERED PADMA LOGO WATERMARK (NO TEXT) ---- */
   ctx.save();
-  ctx.globalAlpha = 0.095;
-  const wmImgSize = 180;
+  ctx.globalAlpha = 0.11;
+  const wmImgSize = 210;
   const wmCenterY = H * 0.48;
   if (wmLogo){
-    ctx.drawImage(wmLogo, (W - wmImgSize) / 2, wmCenterY - wmImgSize / 2 - 22, wmImgSize, wmImgSize);
+    ctx.drawImage(wmLogo, (W - wmImgSize) / 2, wmCenterY - wmImgSize / 2, wmImgSize, wmImgSize);
   }
-  ctx.fillStyle = '#111827';
-  ctx.font = '800 32px Inter, "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('PADMA RMS', W / 2, wmCenterY + wmImgSize / 2 + 16);
   ctx.restore();
 
   let y = 34;
@@ -4110,6 +4106,10 @@ window.__padmaPrintDone = function(ok, message){
 };
 
 async function launchWhatsAppShare(sale, rawPhone, isReminder){
+  if (!isAndroidApp()){
+    showWhatsAppAndroidOnlyPopup();
+    return;
+  }
   const phone = formatWhatsAppPhone(rawPhone);
   const safeName = String((sale && sale.invoiceNo) || ('BILL-' + todayISO())).replace(/[^a-zA-Z0-9_-]+/g, '_') + '_80mm.png';
   const caption = isReminder
@@ -4119,33 +4119,17 @@ async function launchWhatsAppShare(sale, rawPhone, isReminder){
   try {
     const pngBase64 = await generate80mmBillPngBase64(sale);
 
-    /* Save PNG to Downloads/cache so the user has the 80mm PNG bill ready */
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.saveFile === 'function'){
-      window.PadmaNativePrint.saveFile(pngBase64, safeName, 'image/png');
-    } else if (!isAndroidDevice()){
-      const bin = atob(pngBase64);
-      const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      downloadBlob(new Blob([arr], { type: 'image/png' }), safeName);
-    }
-
-    /* Native Android APK direct WhatsApp chat intent (never triggers Android share-sheet) */
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.openWhatsAppDirect === 'function'){
-      window.PadmaNativePrint.openWhatsAppDirect(phone, caption);
+    /* Native Android APK: attach 80mm PNG directly into WhatsApp chat for `phone` (no Downloads save, no manual pick) */
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.shareWhatsAppImage === 'function'){
+      window.PadmaNativePrint.shareWhatsAppImage(pngBase64, safeName, phone, caption);
       return;
     }
 
+    /* Fallback if older APK without shareWhatsAppImage */
     const encoded = encodeURIComponent(caption);
-    if (isAndroidDevice()){
-      window.location.href = phone
-        ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
-        : 'whatsapp://send?text=' + encoded;
-    } else {
-      const webUrl = phone
-        ? 'https://wa.me/' + phone + '?text=' + encoded
-        : 'https://wa.me/?text=' + encoded;
-      window.open(webUrl, '_blank', 'noopener,noreferrer');
-    }
+    window.location.href = phone
+      ? 'whatsapp://send?phone=' + phone + '&text=' + encoded
+      : 'whatsapp://send?text=' + encoded;
   } catch(e){
     toast('Could not generate 80mm bill image: ' + ((e && e.message) || e), 'error');
   }
@@ -4332,7 +4316,7 @@ function showInvoice(sale){
         '<button type="button" data-psize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
         '<button type="button" data-psize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
-      '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-btn">'+waSvg+' Share on WhatsApp</button>'+
+      '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="inv-wa-btn" aria-disabled="'+(!androidApp)+'">'+waSvg+' Share on WhatsApp</button>'+
     '</div>'+
     nativePrinterBar+
     '<div class="inv-wa-prompt" id="inv-wa-prompt">'+
@@ -4475,6 +4459,10 @@ function showInvoice(sale){
 
     if (waBtn){
       waBtn.onclick = function(){
+        if (!isAndroidApp()){
+          showWhatsAppAndroidOnlyPopup();
+          return;
+        }
         if (savedMobile && formatWhatsAppPhone(savedMobile)){
           launchWhatsAppShare(sale, savedMobile);
         } else if (waPrompt){
@@ -5212,7 +5200,7 @@ function showCreditLedgerBill(sale){
         '<button type="button" data-clsize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
       (pending > 0.009
-        ? '<button type="button" class="btn btn-sm btn-wa" id="cl-wa-remind">'+waSvg+' Send Reminder</button>'
+        ? '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="cl-wa-remind" aria-disabled="'+(!androidApp)+'">'+waSvg+' Send Reminder</button>'
         : '')+
     '</div>'+
     '<div class="invoice'+(paperSize==='80mm'?' thermal-80':paperSize==='58mm'?' thermal-58':'')+'" id="credit-bill-print">'+
@@ -5265,7 +5253,7 @@ function showCreditLedgerBill(sale){
     const remBtn = document.getElementById('cl-wa-remind');
     if (remBtn){
       remBtn.onclick = function(){
-
+        if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
         launchWhatsAppShare(sale, savedMobile, true);
       };
     }
@@ -5461,7 +5449,7 @@ ROUTES.ledger = function(c){
         '<td>' + statusBadge + '</td>'+
         '<td><div class="tbl-actions">'+
           (!isPaid ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-sale="' + esc(s.id) + '">' + icon('banknote', 14) + ' Mark Paid</button>' : '') +
-          (!isPaid ? '<button type="button" class="btn btn-sm btn-wa" data-lremind-sale="' + esc(s.id) + '" title="Send WhatsApp Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          (!isPaid ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-sale="' + esc(s.id) + '" title="Send WhatsApp Bill Reminder">' + waSvg + ' Remind</button>' : '') +
           '<button type="button" class="btn-icon" data-linv="' + esc(s.id) + '" title="Print Credit Bill">' + icon('printer', 15) + '</button>'+
         '</div></td>'+
       '</tr>';
@@ -5495,7 +5483,7 @@ ROUTES.ledger = function(c){
         '<td>' + (isPaid ? '<span class="badge badge-success">Settled</span>' : '<span class="badge badge-warning">' + r.unpaidBills + ' Pending</span>') + '</td>'+
         '<td><div class="tbl-actions">'+
           (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-primary" data-lpay-cust="' + esc(r.id) + '">' + icon('banknote', 14) + ' Receive</button>' : '') +
-          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-wa" data-lremind-cust="' + esc(r.id) + '" title="Send Pending Bill Reminder">' + waSvg + ' Remind</button>' : '') +
+          (!isPaid && r.id ? '<button type="button" class="btn btn-sm btn-wa' + (androidApp ? '' : ' is-disabled') + '" data-lremind-cust="' + esc(r.id) + '" title="Send Pending Bill Reminder">' + waSvg + ' Remind</button>' : '') +
           (r.id ? '<button type="button" class="btn btn-sm btn-ghost" data-lfilter-cust="' + esc(r.id) + '">History</button>' : '') +
         '</div></td>'+
       '</tr>';
@@ -5609,7 +5597,7 @@ ROUTES.ledger = function(c){
   });
   $$('[data-lremind-sale]', c).forEach(function(b){
     b.onclick = function(){
-      
+      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
       const s = Store.find('sales', b.dataset.lremindSale);
       if (!s) return;
       const cu = s.customerId ? Store.find('customers', s.customerId) : null;
@@ -5619,7 +5607,7 @@ ROUTES.ledger = function(c){
   });
   $$('[data-lremind-cust]', c).forEach(function(b){
     b.onclick = function(){
-      
+      if (!isAndroidApp()){ showWhatsAppAndroidOnlyPopup(); return; }
       const cid = b.dataset.lremindCust;
       const cu = Store.find('customers', cid);
       const pendingBill = ld.creditSales.find(function(s){
