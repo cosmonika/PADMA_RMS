@@ -1,4 +1,4 @@
-name: Build PADMA RMS Flutter APK
+name: Build PADMA RMS Android APK
 
 on:
   workflow_dispatch:
@@ -11,111 +11,1073 @@ permissions:
 
 jobs:
   build:
-    name: Build PADMA RMS (Flutter)
+    name: Build PADMA RMS
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout repository
+      # --------------------------------------------------
+      # 1. GET PROJECT FILES
+      # --------------------------------------------------
+      - name: Get project files
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
-      - name: Set up Java 21
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
         with:
-          channel: stable
-          cache: true
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
-      - name: Scaffold Android project while preserving app files
+      - name: Install Python image library
         run: |
-          mkdir -p /tmp/padma_keep/lib
-          cp pubspec.yaml /tmp/padma_keep/pubspec.yaml
-          cp padma.png /tmp/padma_keep/padma.png
-          if [ -d lib ]; then cp -r lib/. /tmp/padma_keep/lib/; fi
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
 
-          flutter create --project-name padma_rms --org com.padma --platforms=android .
+      # --------------------------------------------------
+      # 2. INSTALL DEPENDENCIES
+      # --------------------------------------------------
+      - name: Install project dependencies
+        run: npm install
 
-          cp /tmp/padma_keep/pubspec.yaml pubspec.yaml
-          cp /tmp/padma_keep/padma.png padma.png
-          mkdir -p lib
-          if [ -d /tmp/padma_keep/lib ]; then cp -r /tmp/padma_keep/lib/. lib/; fi
+      - name: Install Capacitor splash screen
+        run: npm install @capacitor/splash-screen@^7.0.0
 
-      - name: Cache Gradle & Maven dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
-
-      - name: Install Flutter packages & generate launcher icon
+      - name: Check required files
         run: |
-          flutter pub get
-          dart run flutter_launcher_icons
+          set -e
+          test -f www/index.html
+          test -f padma.png
+          test -f padma-icon.png
+          test -f google-services.json
+          test -f src/push-notifications.js
+          test -f capacitor.config.json
+          echo "All PADMA RMS files found."
 
-      - name: Configure Gradle SDK 36 & core library desugaring
+      # --------------------------------------------------
+      # 3. CONFIGURE WHITE SPLASH SCREEN
+      # --------------------------------------------------
+      - name: Configure PADMA splash screen
         run: |
           python3 - <<'PY'
-          import re
+          import json
           from pathlib import Path
 
-          kts = Path("android/app/build.gradle.kts")
-          if kts.exists():
-              txt = kts.read_text(encoding="utf-8")
-              txt = re.sub(r'compileSdk\s*=\s*[^\s\n]+', 'compileSdk = 36', txt)
-              txt = re.sub(r'minSdk\s*=\s*[^\s\n]+', 'minSdk = 23', txt)
-              txt = re.sub(r'targetSdk\s*=\s*[^\s\n]+', 'targetSdk = 36', txt)
-              if "isCoreLibraryDesugaringEnabled" not in txt:
-                  txt = re.sub(
-                      r'(compileOptions\s*\{)',
-                      r'\1\n        isCoreLibraryDesugaringEnabled = true',
-                      txt,
-                      count=1,
-                  )
-              if "desugar_jdk_libs" not in txt:
-                  txt += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
-              kts.write_text(txt, encoding="utf-8")
+          p = Path("capacitor.config.json")
+          config = json.loads(p.read_text(encoding="utf-8"))
 
-          groovy = Path("android/app/build.gradle")
-          if groovy.exists():
-              txt = groovy.read_text(encoding="utf-8")
-              txt = re.sub(r'compileSdkVersion\s+[^\s\n]+', 'compileSdkVersion 36', txt)
-              txt = re.sub(r'minSdkVersion\s+[^\s\n]+', 'minSdkVersion 23', txt)
-              txt = re.sub(r'targetSdkVersion\s+[^\s\n]+', 'targetSdkVersion 36', txt)
-              if "coreLibraryDesugaringEnabled" not in txt:
-                  txt = re.sub(
-                      r'(compileOptions\s*\{)',
-                      r'\1\n        coreLibraryDesugaringEnabled true',
-                      txt,
-                      count=1,
-                  )
-              if "desugar_jdk_libs" not in txt:
-                  txt += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
-              groovy.write_text(txt, encoding="utf-8")
+          config["backgroundColor"] = "#ffffff"
+          config.setdefault("plugins", {})
 
-          print("Gradle SDK 36 & desugaring configured.")
+          config["plugins"]["SplashScreen"] = {
+              "launchShowDuration": 3000,
+              "launchAutoHide": True,
+              "backgroundColor": "#ffffff",
+              "showSpinner": False
+          }
+
+          p.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+          print("White splash screen configured.")
           PY
 
-      - name: Configure AndroidManifest.xml permissions & App Links
+      # --------------------------------------------------
+      # 4. PREPARE PADMA LOGO, COSMO AI LOGO & SPLASH IMAGE
+      # --------------------------------------------------
+      - name: Prepare app icon, splash screen and Cosmo AI assets
+        run: |
+          mkdir -p assets www
+
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          image = Image.open("padma.png").convert("RGBA")
+
+          icon = Image.new("RGBA", (1024, 1024), (255, 255, 255, 0))
+          image.thumbnail((900, 900))
+          x = (1024 - image.width) // 2
+          y = (1024 - image.height) // 2
+          icon.alpha_composite(image, (x, y))
+          icon.save("assets/icon.png")
+
+          logo = Image.open("padma.png").convert("RGBA")
+          logo.thumbnail((1200, 1200))
+          splash = Image.new("RGBA", (2732, 2732), "white")
+          x = (2732 - logo.width) // 2
+          y = (2732 - logo.height) // 2
+          splash.alpha_composite(logo, (x, y))
+          splash.convert("RGB").save("assets/splash.png")
+
+          ai_src = Path("cosmoai.png") if Path("cosmoai.png").exists() else Path("padma.png")
+          ai_img = Image.open(ai_src).convert("RGBA")
+          ai_img.thumbnail((256, 256))
+          ai_img.save("www/cosmoai.png")
+
+          print("PADMA logo, white splash, and Cosmo AI icon prepared.")
+          PY
+
+          cp padma.png www/padma.png
+
+      # --------------------------------------------------
+      # 5. BUILD NOTIFICATIONS
+      # --------------------------------------------------
+      - name: Build push notification JavaScript
+        run: npm run build:push
+
+      - name: Verify notification bundle
+        run: |
+          set -e
+          test -f www/padma-push.js
+          echo "Notification bundle OK:"
+          wc -c www/padma-push.js
+
+      # --------------------------------------------------
+      # 6. CREATE ANDROID PROJECT
+      # --------------------------------------------------
+      - name: Create Android project
+        run: npx cap add android
+
+      # --------------------------------------------------
+      # 7. CONFIGURE FIREBASE
+      # --------------------------------------------------
+      - name: Configure Firebase
+        run: |
+          set -e
+          cp google-services.json android/app/google-services.json
+
+          python3 - <<'PY'
+          import json
+
+          with open("google-services.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          package = data["client"][0]["client_info"]["android_client_info"]["package_name"]
+
+          if package != "com.padma.rms":
+              raise SystemExit(f"Wrong Firebase package: {package}")
+
+          print("Firebase package verified:", package)
+          PY
+
+      # --------------------------------------------------
+      # 8. PERMANENT ANDROID SIGNING KEY
+      # --------------------------------------------------
+      - name: Set up permanent Android signing key
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/.android"
+
+          if [ -f padma-debug.keystore ]; then
+            echo "Using existing permanent PADMA signing key."
+          else
+            echo "Generating permanent PADMA signing key."
+
+            keytool -genkeypair \
+              -v \
+              -keystore padma-debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+
+            git config user.name "PADMA Bot"
+            git config user.email "bot@padma.local"
+
+            git add padma-debug.keystore
+            if ! git diff --cached --quiet; then
+              git commit -m "Add permanent PADMA signing key [skip ci]" || true
+              git push origin HEAD:main || echo "Note: Could not push keystore automatically; continuing build."
+            fi
+          fi
+
+          cp padma-debug.keystore "$HOME/.android/debug.keystore"
+
+          FINGERPRINT=$(keytool -list -v \
+            -keystore padma-debug.keystore \
+            -alias androiddebugkey \
+            -storepass android \
+            -keypass android |
+            grep "SHA256:" |
+            head -1 |
+            sed 's/.*SHA256: //')
+
+          test -n "$FINGERPRINT"
+          echo "PADMA_APP_LINK_SHA256=$FINGERPRINT" >> "$GITHUB_ENV"
+
+          echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      # --------------------------------------------------
+      # 9. INSTALL NATIVE PRINTING, FILE EXPORT & DIRECT WHATSAPP PNG SHARE
+      # --------------------------------------------------
+      - name: Install native Android printing, file export and WhatsApp image share
+        shell: bash
+        run: |
+          set -e
+
+          EXISTING=$(find android/app/src/main/java \
+            -name MainActivity.java | head -1)
+
+          if [ -z "$EXISTING" ]; then
+            echo "ERROR: MainActivity.java not found."
+            exit 1
+          fi
+
+          PKG_NAME=$(grep -m1 '^package ' "$EXISTING" |
+            sed 's/package //;s/;//')
+
+          if [ "$PKG_NAME" != "com.padma.rms" ]; then
+            echo "ERROR: Unexpected package: $PKG_NAME"
+            exit 1
+          fi
+
+          mkdir -p android/app/src/main/res/xml
+
+          cat > android/app/src/main/res/xml/padma_file_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <cache-path name="bills" path="bills/" />
+          </paths>
+          XML
+
+          cat > "$EXISTING" <<'JAVA'
+          package __PKG_NAME__;
+
+          import android.Manifest;
+          import android.app.DownloadManager;
+          import android.app.PendingIntent;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothManager;
+          import android.bluetooth.BluetoothSocket;
+          import android.content.BroadcastReceiver;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.hardware.usb.UsbConstants;
+          import android.hardware.usb.UsbDevice;
+          import android.hardware.usb.UsbDeviceConnection;
+          import android.hardware.usb.UsbEndpoint;
+          import android.hardware.usb.UsbInterface;
+          import android.hardware.usb.UsbManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.print.PrintAttributes;
+          import android.print.PrintManager;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          import androidx.annotation.NonNull;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import androidx.core.content.FileProvider;
+
+          import com.getcapacitor.BridgeActivity;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+          import java.lang.reflect.Method;
+          import java.util.ArrayList;
+          import java.util.HashMap;
+          import java.util.List;
+          import java.util.Set;
+          import java.util.UUID;
+
+          public class MainActivity extends BridgeActivity {
+
+              private static final String ACTION_USB_PERMISSION = "com.padma.rms.USB_PERMISSION";
+              private static final int REQ_BT_PERMISSIONS = 4101;
+              private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+
+              private final List<WebView> printViews = new ArrayList<>();
+              private int pendingUsbDeviceId = -1;
+              private byte[] pendingUsbPayload = null;
+              private boolean usbReceiverRegistered = false;
+
+              private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context context, Intent intent) {
+                      if (!ACTION_USB_PERMISSION.equals(intent.getAction())) return;
+                      UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                      boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
+                      byte[] payload = pendingUsbPayload;
+                      int targetId = pendingUsbDeviceId;
+                      pendingUsbPayload = null;
+                      pendingUsbDeviceId = -1;
+
+                      if (granted && device != null && payload != null && (targetId == -1 || device.getDeviceId() == targetId)) {
+                          sendBytesToUsbDevice(device, payload);
+                      } else if (!granted) {
+                          notifyJsPrintResult(false, "USB printer permission denied");
+                      }
+                  }
+              };
+
+              private void applyPadmaSystemBars() {
+                  getWindow().setStatusBarColor(Color.WHITE);
+                  getWindow().setNavigationBarColor(Color.WHITE);
+
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      android.view.View decor = getWindow().getDecorView();
+                      int flags = decor.getSystemUiVisibility();
+
+                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                      flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_FULLSCREEN;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+
+                      decor.setSystemUiVisibility(flags);
+                  }
+              }
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  applyPadmaSystemBars();
+
+                  IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      registerReceiver(usbPermissionReceiver, filter, Context.RECEIVER_EXPORTED);
+                  } else {
+                      registerReceiver(usbPermissionReceiver, filter);
+                  }
+                  usbReceiverRegistered = true;
+
+                  WebView appWebView = this.bridge != null ? this.bridge.getWebView() : null;
+                  if (appWebView == null) {
+                      return;
+                  }
+
+                  appWebView.addJavascriptInterface(
+                      new PadmaPrintBridge(this),
+                      "PadmaNativePrint"
+                  );
+
+                  installPrintHook(appWebView, 0);
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (usbReceiverRegistered) {
+                      try {
+                          unregisterReceiver(usbPermissionReceiver);
+                      } catch (Exception ignored) {}
+                      usbReceiverRegistered = false;
+                  }
+                  super.onDestroy();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      applyPadmaSystemBars();
+                  }
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == REQ_BT_PERMISSIONS) {
+                      evalJs("window.dispatchEvent(new Event('padma-printers-updated'));");
+                  }
+              }
+
+              private boolean hasBluetoothConnectPermission() {
+                  if (Build.VERSION.SDK_INT < 31) return true;
+                  return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                      == PackageManager.PERMISSION_GRANTED;
+              }
+
+              private BluetoothAdapter getBtAdapter() {
+                  BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+                  if (bm != null && bm.getAdapter() != null) return bm.getAdapter();
+                  return BluetoothAdapter.getDefaultAdapter();
+              }
+
+              private void evalJs(String js) {
+                  new Handler(Looper.getMainLooper()).post(() -> {
+                      if (bridge != null && bridge.getWebView() != null) {
+                          bridge.getWebView().evaluateJavascript(js, null);
+                      }
+                  });
+              }
+
+              private void notifyJsPrintResult(boolean ok, String message) {
+                  String safeMsg = JSONObject.quote(message == null ? "" : message);
+                  evalJs("if(window.__padmaPrintDone){window.__padmaPrintDone(" + ok + "," + safeMsg + ");}");
+              }
+
+              private void notifyJsFileSaved(boolean ok, String filename, String uriStr, String mimeType) {
+                  String qName = JSONObject.quote(filename == null ? "" : filename);
+                  String qUri  = JSONObject.quote(uriStr == null ? "" : uriStr);
+                  String qMime = JSONObject.quote(mimeType == null ? "text/csv" : mimeType);
+                  evalJs("if(window.__padmaFileSaved){window.__padmaFileSaved(" + ok + "," + qName + "," + qUri + "," + qMime + ");}");
+              }
+
+              private byte[] wrapEscPosReceipt(byte[] body) {
+                  try {
+                      ByteArrayOutputStream out = new ByteArrayOutputStream();
+                      out.write(new byte[]{0x1B, 0x40});
+                      out.write(body);
+                      out.write(new byte[]{0x1B, 0x64, 0x04});
+                      out.write(new byte[]{0x1D, 0x56, 0x42, 0x00});
+                      return out.toByteArray();
+                  } catch (Exception e) {
+                      return body;
+                  }
+              }
+
+              private void sendBytesToUsbDevice(UsbDevice device, byte[] payload) {
+                  new Thread(() -> {
+                      UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                      if (usbManager == null) {
+                          notifyJsPrintResult(false, "USB service unavailable");
+                          return;
+                      }
+                      UsbInterface targetIface = null;
+                      UsbEndpoint targetEp = null;
+
+                      for (int i = 0; i < device.getInterfaceCount(); i++) {
+                          UsbInterface iface = device.getInterface(i);
+                          for (int j = 0; j < iface.getEndpointCount(); j++) {
+                              UsbEndpoint ep = iface.getEndpoint(j);
+                              if (ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK
+                                  && ep.getDirection() == UsbConstants.USB_DIR_OUT) {
+                                  targetIface = iface;
+                                  targetEp = ep;
+                                  if (iface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                      break;
+                                  }
+                              }
+                          }
+                          if (targetEp != null && targetIface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                              break;
+                          }
+                      }
+
+                      if (targetIface == null || targetEp == null) {
+                          notifyJsPrintResult(false, "No printable USB endpoint found");
+                          return;
+                      }
+
+                      UsbDeviceConnection conn = usbManager.openDevice(device);
+                      if (conn == null) {
+                          notifyJsPrintResult(false, "Could not open USB printer connection");
+                          return;
+                      }
+
+                      try {
+                          if (!conn.claimInterface(targetIface, true)) {
+                              notifyJsPrintResult(false, "Could not claim USB printer interface");
+                              return;
+                          }
+                          int offset = 0;
+                          int chunkSize = 4096;
+                          while (offset < payload.length) {
+                              int len = Math.min(chunkSize, payload.length - offset);
+                              byte[] chunk = new byte[len];
+                              System.arraycopy(payload, offset, chunk, 0, len);
+                              int transferred = conn.bulkTransfer(targetEp, chunk, len, 5000);
+                              if (transferred < 0) {
+                                  throw new Exception("USB bulk transfer failed");
+                              }
+                              offset += len;
+                          }
+                          notifyJsPrintResult(true, "Printed via USB");
+                      } catch (Exception e) {
+                          notifyJsPrintResult(false, "USB print error: " + e.getMessage());
+                      } finally {
+                          try { conn.releaseInterface(targetIface); } catch (Exception ignored) {}
+                          try { conn.close(); } catch (Exception ignored) {}
+                      }
+                  }).start();
+              }
+
+              private void installPrintHook(WebView webView, int attempt) {
+                  if (attempt >= 40) return;
+
+                  String script =
+                      "(function() {" +
+                      " if (document.readyState !== 'complete') return;" +
+                      " if (window.__padmaPrintHookInstalled) return;" +
+                      " if (!window.PadmaNativePrint) return;" +
+                      " window.__padmaPrintHookInstalled = true;" +
+                      " window.open = function() {" +
+                      "   var html = '';" +
+                      "   var printed = false;" +
+                      "   return {" +
+                      "     document: {" +
+                      "       write: function(content) { html += String(content); }," +
+                      "       close: function() {}" +
+                      "     }," +
+                      "     print: function() {" +
+                      "       if (printed || !html) return;" +
+                      "       printed = true;" +
+                      "       var match = html.match(/<title>([\\\\s\\\\S]*?)<\\\\/title>/i);" +
+                      "       var title = match ? match[1] : 'PADMA Invoice';" +
+                      "       window.PadmaNativePrint.printHtml(html, title);" +
+                      "     }" +
+                      "   };" +
+                      " };" +
+                      "})();";
+
+                  webView.evaluateJavascript(script, null);
+
+                  new Handler(Looper.getMainLooper()).postDelayed(
+                      () -> installPrintHook(webView, attempt + 1),
+                      300
+                  );
+              }
+
+              private class PadmaPrintBridge {
+                  private final Context context;
+
+                  PadmaPrintBridge(Context context) {
+                      this.context = context;
+                  }
+
+                  @JavascriptInterface
+                  public boolean isNativeAndroid() {
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void shareWhatsAppImage(String base64Png, String fileName, String phone, String caption) {
+                      if (base64Png == null || base64Png.isEmpty()) return;
+                      new Handler(Looper.getMainLooper()).post(() -> {
+                          try {
+                              byte[] bytes = Base64.decode(base64Png, Base64.DEFAULT);
+                              File dir = new File(context.getCacheDir(), "bills");
+                              if (!dir.exists()) dir.mkdirs();
+                              String safeName = (fileName == null || fileName.trim().isEmpty())
+                                  ? "bill_80mm.png"
+                                  : fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                              File outFile = new File(dir, safeName);
+                              try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                  fos.write(bytes);
+                                  fos.flush();
+                              }
+                              Uri contentUri = FileProvider.getUriForFile(
+                                  context,
+                                  context.getPackageName() + ".fileprovider",
+                                  outFile
+                              );
+                              Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                              sendIntent.setType("image/png");
+                              sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                              if (caption != null && !caption.trim().isEmpty()) {
+                                  sendIntent.putExtra(Intent.EXTRA_TEXT, caption);
+                              }
+                              String digits = (phone == null) ? "" : phone.replaceAll("\\D", "");
+                              if (!digits.isEmpty()) {
+                                  sendIntent.putExtra("jid", digits + "@s.whatsapp.net");
+                              }
+                              sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+                              PackageManager pm = context.getPackageManager();
+                              String targetPkg = null;
+                              String[] waPackages = new String[]{"com.whatsapp", "com.whatsapp.w4b"};
+                              for (String pkg : waPackages) {
+                                  try {
+                                      pm.getPackageInfo(pkg, 0);
+                                      targetPkg = pkg;
+                                      break;
+                                  } catch (Exception ignored) {}
+                              }
+
+                              if (targetPkg != null) {
+                                  sendIntent.setPackage(targetPkg);
+                                  context.startActivity(sendIntent);
+                              } else {
+                                  Intent chooser = Intent.createChooser(sendIntent, "Share 80mm Bill");
+                                  chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  context.startActivity(chooser);
+                              }
+                          } catch (Exception e) {
+                              evalJs("if(typeof window.toast==='function'){window.toast('WhatsApp share failed: '+JSON.stringify(" + JSONObject.quote(e.getMessage()) + "),'error');}");
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void saveFile(String base64Data, String filename, String mimeType) {
+                      if (base64Data == null || base64Data.isEmpty()) {
+                          notifyJsFileSaved(false, "No file content to export", "", mimeType);
+                          return;
+                      }
+                      final String safeName = (filename == null || filename.trim().isEmpty())
+                          ? ("padma-export-" + System.currentTimeMillis() + ".csv")
+                          : filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+                      final String safeMime = (mimeType == null || mimeType.trim().isEmpty())
+                          ? "application/octet-stream"
+                          : mimeType.split(";")[0].trim();
+
+                      new Thread(() -> {
+                          try {
+                              byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                              String savedUriStr = "";
+
+                              if (Build.VERSION.SDK_INT >= 29) {
+                                  ContentValues values = new ContentValues();
+                                  values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                                  values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                                  values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                                  values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                                  Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                                  Uri itemUri = getContentResolver().insert(collection, values);
+                                  if (itemUri == null) {
+                                      throw new Exception("Unable to create file in Downloads");
+                                  }
+
+                                  try (OutputStream os = getContentResolver().openOutputStream(itemUri)) {
+                                      if (os == null) throw new Exception("Unable to write to Downloads");
+                                      os.write(bytes);
+                                      os.flush();
+                                  }
+
+                                  values.clear();
+                                  values.put(MediaStore.Downloads.IS_PENDING, 0);
+                                  getContentResolver().update(itemUri, values, null, null);
+                                  savedUriStr = itemUri.toString();
+                              } else {
+                                  File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                                  if (!dir.exists()) dir.mkdirs();
+                                  File outFile = new File(dir, safeName);
+                                  try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                      fos.write(bytes);
+                                      fos.flush();
+                                  }
+                                  savedUriStr = Uri.fromFile(outFile).toString();
+                              }
+
+                              notifyJsFileSaved(true, safeName, savedUriStr, safeMime);
+                          } catch (Exception e) {
+                              notifyJsFileSaved(false, "Export failed: " + e.getMessage(), "", safeMime);
+                          }
+                      }).start();
+                  }
+
+                  @JavascriptInterface
+                  public void openSavedFile(String uriStr, String mimeType) {
+                      new Handler(Looper.getMainLooper()).post(() -> {
+                          try {
+                              if (uriStr != null && !uriStr.isEmpty()) {
+                                  Uri uri = Uri.parse(uriStr);
+                                  String safeMime = (mimeType != null && !mimeType.isEmpty())
+                                      ? mimeType.split(";")[0].trim()
+                                      : "*/*";
+                                  Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                                  viewIntent.setDataAndType(uri, safeMime);
+                                  viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  Intent chooser = Intent.createChooser(viewIntent, "Open file with");
+                                  chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  startActivity(chooser);
+                                  return;
+                              }
+                          } catch (Exception ignored) {}
+
+                          try {
+                              Intent dlIntent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+                              dlIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(dlIntent);
+                          } catch (Exception ignored) {}
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void requestBluetoothPermission() {
+                      if (Build.VERSION.SDK_INT >= 31) {
+                          new Handler(Looper.getMainLooper()).post(() -> {
+                              ActivityCompat.requestPermissions(
+                                  MainActivity.this,
+                                  new String[]{
+                                      Manifest.permission.BLUETOOTH_CONNECT,
+                                      Manifest.permission.BLUETOOTH_SCAN
+                                  },
+                                  REQ_BT_PERMISSIONS
+                              );
+                          });
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public String getPrinters() {
+                      JSONObject res = new JSONObject();
+                      JSONArray btArr = new JSONArray();
+                      JSONArray usbArr = new JSONArray();
+
+                      try {
+                          boolean btPerm = hasBluetoothConnectPermission();
+                          BluetoothAdapter adapter = getBtAdapter();
+                          boolean btEnabled = (adapter != null && adapter.isEnabled());
+                          res.put("btPermission", btPerm);
+                          res.put("btEnabled", btEnabled);
+
+                          if (btPerm && adapter != null && btEnabled) {
+                              Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                              if (bonded != null) {
+                                  for (BluetoothDevice d : bonded) {
+                                      JSONObject item = new JSONObject();
+                                      String name = d.getName();
+                                      item.put("name", (name != null && !name.isEmpty()) ? name : d.getAddress());
+                                      item.put("address", d.getAddress());
+                                      btArr.put(item);
+                                  }
+                              }
+                          }
+
+                          UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                          if (usbManager != null) {
+                              HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
+                              for (UsbDevice d : devices.values()) {
+                                  boolean hasBulkOut = false;
+                                  boolean isPrinterClass = (d.getDeviceClass() == UsbConstants.USB_CLASS_PRINTER);
+                                  for (int i = 0; i < d.getInterfaceCount(); i++) {
+                                      UsbInterface iface = d.getInterface(i);
+                                      if (iface.getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                          isPrinterClass = true;
+                                      }
+                                      for (int j = 0; j < iface.getEndpointCount(); j++) {
+                                          UsbEndpoint ep = iface.getEndpoint(j);
+                                          if (ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK
+                                              && ep.getDirection() == UsbConstants.USB_DIR_OUT) {
+                                              hasBulkOut = true;
+                                          }
+                                      }
+                                  }
+                                  if (hasBulkOut) {
+                                      JSONObject item = new JSONObject();
+                                      String pName = Build.VERSION.SDK_INT >= 21 ? d.getProductName() : null;
+                                      if (pName == null || pName.trim().isEmpty()) {
+                                          pName = "USB Thermal Printer (" + d.getVendorId() + ":" + d.getProductId() + ")";
+                                      }
+                                      item.put("name", pName);
+                                      item.put("deviceId", d.getDeviceId());
+                                      item.put("isPrinterClass", isPrinterClass);
+                                      usbArr.put(item);
+                                  }
+                              }
+                          }
+
+                          res.put("bluetooth", btArr);
+                          res.put("usb", usbArr);
+                      } catch (Exception e) {
+                          try { res.put("error", e.getMessage()); } catch (Exception ignored) {}
+                      }
+                      return res.toString();
+                  }
+
+                  @JavascriptInterface
+                  public void printEscPos(String mode, String targetId, String base64Data) {
+                      if (base64Data == null || base64Data.isEmpty()) {
+                          notifyJsPrintResult(false, "Empty receipt data");
+                          return;
+                      }
+
+                      final byte[] rawBytes;
+                      try {
+                          rawBytes = Base64.decode(base64Data, Base64.DEFAULT);
+                      } catch (Exception e) {
+                          notifyJsPrintResult(false, "Invalid receipt encoding");
+                          return;
+                      }
+
+                      final byte[] payload = wrapEscPosReceipt(rawBytes);
+
+                      if ("usb".equalsIgnoreCase(mode)) {
+                          UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
+                          if (usbManager == null) {
+                              notifyJsPrintResult(false, "USB host not supported on this device");
+                              return;
+                          }
+                          HashMap<String, UsbDevice> list = usbManager.getDeviceList();
+                          if (list == null || list.isEmpty()) {
+                              notifyJsPrintResult(false, "No USB printer connected");
+                              return;
+                          }
+
+                          UsbDevice chosen = null;
+                          int wantedId = -1;
+                          try {
+                              if (targetId != null && !targetId.isEmpty() && !"auto".equals(targetId)) {
+                                  wantedId = Integer.parseInt(targetId);
+                              }
+                          } catch (Exception ignored) {}
+
+                          for (UsbDevice d : list.values()) {
+                              if (wantedId != -1 && d.getDeviceId() == wantedId) {
+                                  chosen = d;
+                                  break;
+                              }
+                              if (chosen == null) chosen = d;
+                              for (int i = 0; i < d.getInterfaceCount(); i++) {
+                                  if (d.getInterface(i).getInterfaceClass() == UsbConstants.USB_CLASS_PRINTER) {
+                                      chosen = d;
+                                  }
+                              }
+                          }
+
+                          if (chosen == null) {
+                              notifyJsPrintResult(false, "USB printer not found");
+                              return;
+                          }
+
+                          if (!usbManager.hasPermission(chosen)) {
+                              pendingUsbDeviceId = chosen.getDeviceId();
+                              pendingUsbPayload = payload;
+                              int flags = Build.VERSION.SDK_INT >= 31
+                                  ? (PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                                  : PendingIntent.FLAG_UPDATE_CURRENT;
+                              PendingIntent pi = PendingIntent.getBroadcast(
+                                  MainActivity.this,
+                                  0,
+                                  new Intent(ACTION_USB_PERMISSION),
+                                  flags
+                              );
+                              usbManager.requestPermission(chosen, pi);
+                              return;
+                          }
+
+                          sendBytesToUsbDevice(chosen, payload);
+                          return;
+                      }
+
+                      if (!hasBluetoothConnectPermission()) {
+                          requestBluetoothPermission();
+                          notifyJsPrintResult(false, "Please allow Bluetooth permission and tap Print again");
+                          return;
+                      }
+
+                      BluetoothAdapter adapter = getBtAdapter();
+                      if (adapter == null || !adapter.isEnabled()) {
+                          notifyJsPrintResult(false, "Turn on Bluetooth first");
+                          return;
+                      }
+
+                      if (targetId == null || targetId.trim().isEmpty()) {
+                          notifyJsPrintResult(false, "Select a paired Bluetooth printer first");
+                          return;
+                      }
+
+                      new Thread(() -> {
+                          BluetoothSocket socket = null;
+                          try {
+                              BluetoothDevice device = adapter.getRemoteDevice(targetId.trim());
+                              try {
+                                  adapter.cancelDiscovery();
+                              } catch (Exception ignored) {}
+
+                              try {
+                                  socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
+                                  socket.connect();
+                              } catch (Exception primaryErr) {
+                                  try { if (socket != null) socket.close(); } catch (Exception ignored) {}
+                                  Method m = device.getClass().getMethod("createRfcommSocket", int.class);
+                                  socket = (BluetoothSocket) m.invoke(device, 1);
+                                  socket.connect();
+                              }
+
+                              OutputStream os = socket.getOutputStream();
+                              os.write(payload);
+                              os.flush();
+                              Thread.sleep(300);
+                              os.close();
+                              socket.close();
+                              socket = null;
+                              notifyJsPrintResult(true, "Printed via Bluetooth");
+                          } catch (Exception e) {
+                              notifyJsPrintResult(false, "Bluetooth print failed: " + e.getMessage());
+                          } finally {
+                              if (socket != null) {
+                                  try { socket.close(); } catch (Exception ignored) {}
+                              }
+                          }
+                      }).start();
+                  }
+
+                  @JavascriptInterface
+                  public void printHtml(String html, String title) {
+                      if (html == null || html.isEmpty()) return;
+
+                      new Handler(Looper.getMainLooper()).post(() -> {
+                          WebView printWebView = new WebView(context);
+
+                          printWebView.setBackgroundColor(Color.WHITE);
+                          printWebView.getSettings().setJavaScriptEnabled(false);
+
+                          printViews.add(printWebView);
+
+                          printWebView.setWebViewClient(new WebViewClient() {
+                              private boolean started = false;
+
+                              @Override
+                              public void onPageFinished(WebView view, String url) {
+                                  if (started) return;
+                                  started = true;
+
+                                  PrintManager printManager =
+                                      (PrintManager) getSystemService(
+                                          Context.PRINT_SERVICE
+                                      );
+
+                                  if (printManager == null) return;
+
+                                  String safeTitle =
+                                      (title == null || title.trim().isEmpty())
+                                      ? "PADMA Invoice"
+                                      : title.replaceAll(
+                                          "[^a-zA-Z0-9_-]", "_"
+                                      );
+
+                                  android.print.PrintDocumentAdapter adapter =
+                                      view.createPrintDocumentAdapter(safeTitle);
+
+                                  PrintAttributes attributes =
+                                      new PrintAttributes.Builder()
+                                          .setMediaSize(
+                                              PrintAttributes.MediaSize.ISO_A4
+                                          )
+                                          .setResolution(
+                                              new PrintAttributes.Resolution(
+                                                  "padma",
+                                                  "PADMA RMS",
+                                                  300,
+                                                  300
+                                              )
+                                          )
+                                          .setMinMargins(
+                                              PrintAttributes.Margins.NO_MARGINS
+                                          )
+                                          .build();
+
+                                  printManager.print(
+                                      safeTitle,
+                                      adapter,
+                                      attributes
+                                  );
+                              }
+                          });
+
+                          printWebView.loadDataWithBaseURL(
+                              null,
+                              html,
+                              "text/html",
+                              "UTF-8",
+                              null
+                          );
+                      });
+                  }
+              }
+          }
+          JAVA
+
+          sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING"
+          echo "Native Bluetooth + USB + A4 printing and direct WhatsApp 80mm PNG share installed."
+
+      # --------------------------------------------------
+      # 10. GENERATE APP ICONS AND SPLASH
+      # --------------------------------------------------
+      - name: Generate Android icons and splash screen
+        run: npx capacitor-assets generate --android
+
+      # --------------------------------------------------
+      # 11. CONFIGURE ANDROID SDK & AUTO VERSION
+      # --------------------------------------------------
+      - name: Configure Android SDK and Version
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, re
+
+          g = Path("android/variables.gradle")
+          if g.exists():
+              updated, count = re.subn(
+                  r'targetSdkVersion\s*=\s*\d+',
+                  'targetSdkVersion = 34',
+                  g.read_text(encoding="utf-8")
+              )
+              if count:
+                  g.write_text(updated, encoding="utf-8")
+
+          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          parts = str(pkg.get("version", "1.3.0")).split(".")
+          major_minor = ".".join(parts[:2]) if len(parts) >= 2 else "1.3"
+          build_num = int(os.environ.get("BUILD_NUM", "1"))
+          ver_name = f"{major_minor}.{build_num}"
+
+          bg = Path("android/app/build.gradle")
+          if bg.exists():
+              txt = bg.read_text(encoding="utf-8")
+              txt = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', txt)
+              txt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', txt)
+              bg.write_text(txt, encoding="utf-8")
+              print(f"Android version set to {ver_name} (versionCode {build_num})")
+
+          idx = Path("www/index.html")
+          if idx.exists():
+              html = idx.read_text(encoding="utf-8")
+              html = html.replace("v1.3", f"v{ver_name}")
+              idx.write_text(html, encoding="utf-8")
+          PY
+
+      # --------------------------------------------------
+      # 12. CONFIGURE VERIFIED APP LINKS, FILEPROVIDER & PERMISSIONS
+      # --------------------------------------------------
+      - name: Configure PADMA App Links, FileProvider, Printer and Notification Permissions
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
+
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           android = "{http://schemas.android.com/apk/res/android}"
 
           tree = ET.parse(manifest)
           root = tree.getroot()
 
-          def ensure_perm(name, extra=None):
+          def ensure_permission(name, extra=None):
               for el in root.findall("uses-permission"):
                   if el.get(android + "name") == name:
                       return
@@ -125,70 +1087,226 @@ jobs:
                       attrs[android + k] = v
               ET.SubElement(root, "uses-permission", attrs)
 
-          ensure_perm("android.permission.INTERNET")
-          ensure_perm("android.permission.CAMERA")
-          ensure_perm("android.permission.POST_NOTIFICATIONS")
-          ensure_perm("android.permission.BLUETOOTH", {"maxSdkVersion": "30"})
-          ensure_perm("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"})
-          ensure_perm("android.permission.BLUETOOTH_CONNECT")
-          ensure_perm("android.permission.BLUETOOTH_SCAN", {"usesPermissionFlags": "neverForLocation"})
+          ensure_permission("android.permission.POST_NOTIFICATIONS")
+          ensure_permission("android.permission.SCHEDULE_EXACT_ALARM")
+          ensure_permission("android.permission.WRITE_EXTERNAL_STORAGE", {"maxSdkVersion": "28"})
+          ensure_permission("android.permission.BLUETOOTH", {"maxSdkVersion": "30"})
+          ensure_permission("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"})
+          ensure_permission("android.permission.BLUETOOTH_CONNECT")
+          ensure_permission("android.permission.BLUETOOTH_SCAN", {"usesPermissionFlags": "neverForLocation"})
 
           def ensure_feature(name):
               for el in root.findall("uses-feature"):
                   if el.get(android + "name") == name:
                       return
-              ET.SubElement(root, "uses-feature", {android + "name": name, android + "required": "false"})
+              ET.SubElement(root, "uses-feature", {
+                  android + "name": name,
+                  android + "required": "false"
+              })
 
           ensure_feature("android.hardware.usb.host")
           ensure_feature("android.hardware.bluetooth")
-          ensure_feature("android.hardware.camera")
 
           app = root.find("application")
-          if app is not None:
-              app.set(android + "label", "PADMA RMS")
-              for act in app.findall("activity"):
-                  if act.get(android + "name", "").endswith("MainActivity"):
-                      intent = ET.SubElement(act, "intent-filter")
-                      intent.set(android + "autoVerify", "true")
-                      ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
-                      ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
-                      ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
-                      ET.SubElement(intent, "data", {android + "scheme": "https", "host": "padma.cosmonika.com"})
+          if app is None:
+              raise SystemExit("Application element not found.")
+
+          activity = None
+          for item in app.findall("activity"):
+              if item.get(android + "name", "").endswith("MainActivity"):
+                  activity = item
+                  break
+          if activity is None:
+              raise SystemExit("MainActivity not found.")
+
+          for existing in list(activity.findall("intent-filter")):
+              data_elements = existing.findall("data")
+              if any(data.get(android + "host") == "padma.cosmonika.com" for data in data_elements):
+                  activity.remove(existing)
+
+          intent = ET.SubElement(activity, "intent-filter")
+          intent.set(android + "autoVerify", "true")
+          ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+          ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+          ET.SubElement(intent, "data", {android + "scheme": "https", "host": "padma.cosmonika.com"})
+
+          fp_auth = "com.padma.rms.fileprovider"
+          has_fp = False
+          for prov in app.findall("provider"):
+              if prov.get(android + "authorities") == fp_auth:
+                  has_fp = True
+          if not has_fp:
+              prov = ET.SubElement(app, "provider", {
+                  android + "name": "androidx.core.content.FileProvider",
+                  android + "authorities": fp_auth,
+                  android + "exported": "false",
+                  android + "grantUriPermissions": "true"
+              })
+              ET.SubElement(prov, "meta-data", {
+                  android + "name": "android.support.FILE_PROVIDER_PATHS",
+                  android + "resource": "@xml/padma_file_paths"
+              })
 
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          print("AndroidManifest.xml configured successfully.")
+          print("PADMA App Links, FileProvider and Permissions configured.")
           PY
 
-      - name: Restore PADMA signing key
+      # --------------------------------------------------
+      # 13. INJECT NOTIFICATIONS & SYNC CAPACITOR
+      # --------------------------------------------------
+      - name: Inject notification loader into www copy
         run: |
-          mkdir -p "$HOME/.android"
-          if [ -f padma-debug.keystore ]; then
-            cp padma-debug.keystore "$HOME/.android/debug.keystore"
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Build Android APK (with Maven 429 backoff retry)
+          p = Path("www/index.html")
+          js = Path("www/padma-push.js")
+
+          if not p.exists():
+              raise SystemExit("www/index.html not found.")
+          if not js.exists():
+              raise SystemExit("www/padma-push.js not found.")
+
+          html = p.read_text(encoding="utf-8")
+          if "padma-push.js" not in html:
+              marker = "</body>"
+              if marker not in html:
+                  raise SystemExit("Closing body tag not found in www/index.html.")
+              before, after = html.rsplit(marker, 1)
+              html = before + '<script defer src="padma-push.js"></script>\n' + marker + after
+              p.write_text(html, encoding="utf-8")
+              print("Notification loader injected into www/index.html.")
+          else:
+              print("Notification loader already present.")
+          PY
+
+      - name: Sync PADMA RMS plugins and assets
+        run: npx cap sync android
+
+      # --------------------------------------------------
+      # 14. PREPARE NOTIFICATION ICON
+      # --------------------------------------------------
+      - name: Prepare PADMA notification icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+
+          python3 - <<'PY'
+          from PIL import Image
+
+          icon = Image.open("padma-icon.png").convert("RGBA")
+          alpha = icon.getchannel("A")
+
+          if alpha.getextrema() == (255, 255):
+              raise SystemExit("ERROR: padma-icon.png must have a transparent background.")
+
+          white_icon = Image.new("RGBA", icon.size, (255, 255, 255, 0))
+          white_icon.putalpha(alpha)
+          white_icon.thumbnail((96, 96))
+
+          white_icon.save("android/app/src/main/res/drawable/ic_stat_padma.png")
+          print("PADMA notification icon generated.")
+          PY
+
+      # --------------------------------------------------
+      # 15. VERIFY ANDROID CONFIGURATION
+      # --------------------------------------------------
+      - name: Verify Android configuration
         run: |
           set -e
-          delays=(15 30 60)
-          attempt=0
-          while true; do
-            if flutter build apk --debug --no-tree-shake-icons; then
-              break
-            fi
-            if [ "$attempt" -ge "${#delays[@]}" ]; then
-              echo "APK build failed after retries."
-              exit 1
-            fi
-            sleep_sec="${delays[$attempt]}"
-            echo "Build attempt $((attempt + 1)) failed (likely transient Maven 429 rate limit). Waiting ${sleep_sec}s before retry..."
-            sleep "$sleep_sec"
-            attempt=$((attempt + 1))
-          done
 
+          JAVA_FILE=$(find android/app/src/main/java \
+            -name MainActivity.java | head -1)
+
+          test -f "$JAVA_FILE"
+          test -f android/app/src/main/res/xml/padma_file_paths.xml
+
+          grep -q 'PadmaNativePrint' "$JAVA_FILE"
+          grep -q 'shareWhatsAppImage' "$JAVA_FILE"
+          grep -q 'printEscPos' "$JAVA_FILE"
+          grep -q 'saveFile' "$JAVA_FILE"
+          grep -q 'openSavedFile' "$JAVA_FILE"
+          grep -q 'extends BridgeActivity' "$JAVA_FILE"
+          grep -q 'super.onCreate' "$JAVA_FILE"
+          grep -q 'setStatusBarColor' "$JAVA_FILE"
+          grep -q 'setNavigationBarColor' "$JAVA_FILE"
+
+          grep -q 'padma.cosmonika.com' android/app/src/main/AndroidManifest.xml
+          grep -q 'autoVerify' android/app/src/main/AndroidManifest.xml
+          grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
+          grep -q 'POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
+
+          test -f android/app/google-services.json
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/padma-push.js
+
+          echo "All Android configuration checks passed."
+
+      # --------------------------------------------------
+      # 16. RESTORE SIGNING KEY
+      # --------------------------------------------------
+      - name: Restore PADMA signing key and verify fingerprint
+        run: |
+          set -e
+
+          if [ ! -f padma-debug.keystore ]; then
+            echo "ERROR: padma-debug.keystore is missing."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.android"
+          cp padma-debug.keystore "$HOME/.android/debug.keystore"
+
+          FINGERPRINT=$(keytool -list -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey |
+            grep "SHA256:" |
+            head -1 |
+            sed 's/.*SHA256: //')
+
+          echo "PADMA App Links SHA-256: $FINGERPRINT"
+          echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
+          echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
+
+      # --------------------------------------------------
+      # 17. BUILD APK
+      # --------------------------------------------------
+      - name: Build Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      # --------------------------------------------------
+      # 18. VERIFY APK
+      # --------------------------------------------------
+      - name: Verify generated APK
+        run: |
+          set -e
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          ls -lh "$APK"
+          echo "PADMA RMS APK successfully generated."
+
+      # --------------------------------------------------
+      # 19. UPLOAD APK
+      # --------------------------------------------------
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
         with:
-          name: PADMA-RMS-Flutter-APK
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: PADMA-RMS-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      # --------------------------------------------------
+      # 20. BACKUP SIGNING KEY
+      # --------------------------------------------------
+      - name: Save permanent App Links signing key
+        uses: actions/upload-artifact@v4
+        with:
+          name: PADMA-App-Link-Signing-Key
+          path: padma-debug.keystore
+          if-no-files-found: error
+          retention-days: 90
