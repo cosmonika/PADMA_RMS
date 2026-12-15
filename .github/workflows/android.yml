@@ -35,21 +35,31 @@ jobs:
           mkdir -p /tmp/padma_keep/lib
           cp pubspec.yaml /tmp/padma_keep/pubspec.yaml
           cp padma.png /tmp/padma_keep/padma.png
-          cp -r lib/. /tmp/padma_keep/lib/
+          if [ -d lib ]; then cp -r lib/. /tmp/padma_keep/lib/; fi
 
           flutter create --project-name padma_rms --org com.padma --platforms=android .
 
           cp /tmp/padma_keep/pubspec.yaml pubspec.yaml
           cp /tmp/padma_keep/padma.png padma.png
           mkdir -p lib
-          cp -r /tmp/padma_keep/lib/. lib/
+          if [ -d /tmp/padma_keep/lib ]; then cp -r /tmp/padma_keep/lib/. lib/; fi
+
+      - name: Cache Gradle & Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Install Flutter packages & generate launcher icon
         run: |
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Configure Gradle SDK versions & core library desugaring
+      - name: Configure Gradle SDK 36 & core library desugaring
         run: |
           python3 - <<'PY'
           import re
@@ -58,9 +68,9 @@ jobs:
           kts = Path("android/app/build.gradle.kts")
           if kts.exists():
               txt = kts.read_text(encoding="utf-8")
-              txt = re.sub(r'compileSdk\s*=\s*[^\s\n]+', 'compileSdk = 35', txt)
+              txt = re.sub(r'compileSdk\s*=\s*[^\s\n]+', 'compileSdk = 36', txt)
               txt = re.sub(r'minSdk\s*=\s*[^\s\n]+', 'minSdk = 23', txt)
-              txt = re.sub(r'targetSdk\s*=\s*[^\s\n]+', 'targetSdk = 35', txt)
+              txt = re.sub(r'targetSdk\s*=\s*[^\s\n]+', 'targetSdk = 36', txt)
               if "isCoreLibraryDesugaringEnabled" not in txt:
                   txt = re.sub(
                       r'(compileOptions\s*\{)',
@@ -75,9 +85,9 @@ jobs:
           groovy = Path("android/app/build.gradle")
           if groovy.exists():
               txt = groovy.read_text(encoding="utf-8")
-              txt = re.sub(r'compileSdkVersion\s+[^\s\n]+', 'compileSdkVersion 35', txt)
+              txt = re.sub(r'compileSdkVersion\s+[^\s\n]+', 'compileSdkVersion 36', txt)
               txt = re.sub(r'minSdkVersion\s+[^\s\n]+', 'minSdkVersion 23', txt)
-              txt = re.sub(r'targetSdkVersion\s+[^\s\n]+', 'targetSdkVersion 35', txt)
+              txt = re.sub(r'targetSdkVersion\s+[^\s\n]+', 'targetSdkVersion 36', txt)
               if "coreLibraryDesugaringEnabled" not in txt:
                   txt = re.sub(
                       r'(compileOptions\s*\{)',
@@ -89,7 +99,7 @@ jobs:
                   txt += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
               groovy.write_text(txt, encoding="utf-8")
 
-          print("Gradle SDK & desugaring configured.")
+          print("Gradle SDK 36 & desugaring configured.")
           PY
 
       - name: Configure AndroidManifest.xml permissions & App Links
@@ -156,8 +166,24 @@ jobs:
             cp padma-debug.keystore "$HOME/.android/debug.keystore"
           fi
 
-      - name: Build Android APK
-        run: flutter build apk --debug --no-tree-shake-icons
+      - name: Build Android APK (with Maven 429 backoff retry)
+        run: |
+          set -e
+          delays=(15 30 60)
+          attempt=0
+          while true; do
+            if flutter build apk --debug --no-tree-shake-icons; then
+              break
+            fi
+            if [ "$attempt" -ge "${#delays[@]}" ]; then
+              echo "APK build failed after retries."
+              exit 1
+            fi
+            sleep_sec="${delays[$attempt]}"
+            echo "Build attempt $((attempt + 1)) failed (likely transient Maven 429 rate limit). Waiting ${sleep_sec}s before retry..."
+            sleep "$sleep_sec"
+            attempt=$((attempt + 1))
+          done
 
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
