@@ -21,11 +21,14 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:usb_serial/usb_serial.dart';
 
 // ============================================================================
 // PADMA RMS — UNIVERSAL FLUTTER EDITION (Android, Windows, Web)
-// Compatible with existing PADMA RMS PHP/MySQL Cloud Backend (`asset/api.js`)
+// Matches `www/asset/api.js`:
+//   - `api.php?endpoint=<name>` with `{ ok: true, data: ... }`
+//   - `auth.php?action=login|check-shop|set-password|forgot|logout`
 // ============================================================================
 
 void main() async {
@@ -40,7 +43,7 @@ void main() async {
 }
 
 // ============================================================================
-// 1. DESIGN SYSTEM & PALETTE (Matches PADMA RMS Indigo + Pastel Aesthetics)
+// 1. DESIGN SYSTEM & PALETTE
 // ============================================================================
 class PadmaTheme {
   static const Color primary = Color(0xFF6366F1);
@@ -272,7 +275,6 @@ class HardwareService {
   HardwareService._();
   static final HardwareService instance = HardwareService._();
 
-  // --- Bluetooth Thermal ---
   Future<List<BluetoothInfo>> getPairedBluetoothPrinters() async {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return [];
     try {
@@ -306,7 +308,6 @@ class HardwareService {
     }
   }
 
-  // --- USB Serial Thermal ---
   Future<List<UsbDevice>> getUsbDevices() async {
     if (kIsWeb || !Platform.isAndroid) return [];
     try {
@@ -444,7 +445,6 @@ class HardwareService {
     return bytes;
   }
 
-  // --- Vector PDF Invoice & Local File Storage ---
   Future<Uint8List> buildInvoicePdfBytes(
     Map<String, dynamic> sale,
     Map<String, dynamic> shop,
@@ -623,90 +623,169 @@ class HardwareService {
 }
 
 // ============================================================================
-// 5. CLOUD API CLIENT (100% Compatible with PADMA RMS PHP/MySQL Backend)
+// 5. CLOUD API CLIENT — Exact match to `www/asset/api.js`
+//    - Data endpoint: `api.php?endpoint=<endpoint>` -> `{ ok: true, data: ... }`
+//    - Auth endpoint: `auth.php?action=login|check-shop|set-password|forgot|logout`
 // ============================================================================
 class PadmaApi {
-  static const String baseUrl = 'https://padma.cosmonika.com/api.php';
+  static const String origin = 'https://padma.cosmonika.com';
+  String dataBase = '$origin/api.php';
+  String authBase = '$origin/auth.php';
   String? token;
 
-  Map<String, String> _headers() {
-    final h = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    if (token != null && token!.isNotEmpty) {
-      h['Authorization'] = 'Bearer $token';
+  Future<void> syncConfigFromApiJs() async {
+    String? jsText;
+    try {
+      jsText = await rootBundle.loadString('www/asset/api.js');
+    } catch (_) {}
+
+    if (jsText == null || jsText.isEmpty) {
+      for (final candidate in [
+        '$origin/www/asset/api.js',
+        '$origin/asset/api.js',
+      ]) {
+        try {
+          final r = await http.get(Uri.parse(candidate)).timeout(const Duration(seconds: 6));
+          if (r.statusCode == 200 && r.body.isNotEmpty) {
+            jsText = r.body;
+            break;
+          }
+        } catch (_) {}
+      }
     }
-    return h;
+
+    if (jsText != null && jsText.isNotEmpty) {
+      final baseMatch = RegExp("base\\s*:\\s*['\"]([^'\"]+)['\"]").firstMatch(jsText);
+      if (baseMatch != null && baseMatch.group(1) != null && baseMatch.group(1)!.trim().isNotEmpty) {
+        dataBase = _resolveUrl(baseMatch.group(1)!.trim());
+      }
+      final authMatch = RegExp("auth\\.php").firstMatch(jsText);
+      if (authMatch != null) {
+        authBase = '$origin/auth.php';
+      }
+    }
   }
 
-  Future<Map<String, dynamic>> post(String action, [Map<String, dynamic>? body]) async {
-    final uri = Uri.parse('$baseUrl?action=${Uri.encodeComponent(action)}');
-    final resp = await http
-        .post(uri, headers: _headers(), body: jsonEncode(body ?? {}))
+  String _resolveUrl(String raw) {
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (raw.startsWith('/')) return '$origin$raw';
+    return '$origin/$raw';
+  }
+
+  Map<String, dynamic> _unwrapResponse(http.Response res) {
+    Map<String, dynamic>? json;
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) json = decoded;
+    } catch (_) {
+      throw Exception('Invalid server response (${res.statusCode})');
+    }
+
+    final msg = (json?['message'] ?? json?['error'] ?? '').toString().trim();
+    if (res.statusCode == 401) {
+      throw Exception(msg.isNotEmpty ? msg : '401 Unauthorized');
+    }
+    if (json == null || json['ok'] != true) {
+      throw Exception(msg.isNotEmpty ? msg : 'Request failed (${res.statusCode})');
+    }
+    final payload = json['data'];
+    if (payload is Map<String, dynamic>) return payload;
+    return <String, dynamic>{'data': payload, 'ok': true};
+  }
+
+  // Matches `API.call(endpoint, data)` -> `POST api.php?endpoint=<endpoint>`
+  Future<Map<String, dynamic>> call(String endpoint, [dynamic data, bool isForm = false]) async {
+    final uri = Uri.parse('$dataBase?endpoint=${Uri.encodeComponent(endpoint)}');
+    final headers = <String, String>{};
+    if (token != null && token!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    Object? body;
+    if (isForm && data is Map<String, String>) {
+      final req = http.MultipartRequest('POST', uri);
+      req.headers.addAll(headers);
+      if (data['filePath'] != null) {
+        req.files.add(await http.MultipartFile.fromPath('file', data['filePath']!));
+      }
+      if (data['purpose'] != null) {
+        req.fields['purpose'] = data['purpose']!;
+      }
+      final streamed = await req.send().timeout(const Duration(seconds: 25));
+      final res = await http.Response.fromStream(streamed);
+      return _unwrapResponse(res);
+    } else {
+      headers['Content-Type'] = 'application/json';
+      body = jsonEncode(data ?? {});
+      final res = await http
+          .post(uri, headers: headers, body: body)
+          .timeout(const Duration(seconds: 20));
+      return _unwrapResponse(res);
+    }
+  }
+
+  // Matches `auth.php?action=<action>`
+  Future<Map<String, dynamic>> postAuthAction(String action, Map<String, dynamic> body, {bool withAuth = false}) async {
+    await syncConfigFromApiJs();
+    final uri = Uri.parse('$authBase?action=${Uri.encodeComponent(action)}');
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (withAuth && token != null && token!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    final res = await http
+        .post(uri, headers: headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 20));
-    final decoded = jsonDecode(resp.body);
-    if (decoded is! Map<String, dynamic>) {
-      throw Exception('Invalid server response');
-    }
-    if (resp.statusCode == 401 || decoded['error'] == 'Unauthorized') {
-      throw Exception('401 Unauthorized');
-    }
-    if (resp.statusCode >= 400 || decoded['ok'] == false) {
-      throw Exception(decoded['error'] ?? decoded['message'] ?? 'Request failed (${resp.statusCode})');
-    }
-    return decoded;
+    return _unwrapResponse(res);
   }
 
   Future<Map<String, dynamic>> login(String shopId, String email, String password) async {
-    final res = await post('auth.login', {
-      'shopId': shopId.trim(),
+    final data = await postAuthAction('login', {
+      'shop_id': shopId.trim(),
       'email': email.trim(),
       'password': password,
     });
-    token = (res['token'] ?? '').toString();
-    return res;
+    token = (data['token'] ?? '').toString();
+    return data;
   }
 
-  Future<Map<String, dynamic>> verifyShop(String shopId) =>
-      post('auth.verify_shop', {'shopId': shopId.trim()});
+  Future<Map<String, dynamic>> checkShop(String shopId) =>
+      postAuthAction('check-shop', {'shop_id': shopId.trim()});
 
-  Future<Map<String, dynamic>> registerSetPassword(String shopId, String password) =>
-      post('auth.register', {'shopId': shopId.trim(), 'password': password});
+  Future<Map<String, dynamic>> setPassword(String shopId, String password, String password2) =>
+      postAuthAction('set-password', {
+        'shop_id': shopId.trim(),
+        'password': password,
+        'password2': password2,
+      });
 
-  Future<Map<String, dynamic>> bootstrap() => post('bootstrap');
+  Future<Map<String, dynamic>> forgotPassword(String shopId, String email) =>
+      postAuthAction('forgot', {
+        'shop_id': shopId.trim(),
+        'email': email.trim(),
+      });
 
-  Future<Map<String, dynamic>> syncChanges(String? since) =>
-      post('sync.changes', {'since': since});
+  Future<void> logoutRemote() async {
+    try {
+      await postAuthAction('logout', {}, withAuth: true);
+    } catch (_) {}
+  }
 
+  Future<Map<String, dynamic>> bootstrap() => call('bootstrap', {});
+  Future<Map<String, dynamic>> saveSale(Map<String, dynamic> sale) => call('sale.create', {'sale': sale});
+  Future<Map<String, dynamic>> cancelSale(String id) => call('sale.cancel', {'id': id});
+  Future<Map<String, dynamic>> savePurchase(Map<String, dynamic> purchase) => call('purchase.create', {'purchase': purchase});
   Future<Map<String, dynamic>> crud(String entity, String op, [String? id, Map<String, dynamic>? data]) =>
-      post('crud', {'entity': entity, 'op': op, 'id': id, 'data': data});
-
-  Future<Map<String, dynamic>> saveSale(Map<String, dynamic> sale) =>
-      post('sale.create', {'sale': sale});
-
-  Future<Map<String, dynamic>> cancelSale(String id) =>
-      post('sale.cancel', {'id': id});
-
-  Future<Map<String, dynamic>> savePurchase(Map<String, dynamic> purchase) =>
-      post('purchase.create', {'purchase': purchase});
-
+      call('crud', {'entity': entity, 'op': op, 'id': id, 'data': data ?? {}});
   Future<Map<String, dynamic>> purchasePayment(String id, double amount, String method, String reference) =>
-      post('purchase.payment', {'id': id, 'amount': amount, 'method': method, 'reference': reference});
-
+      call('purchase.payment', {'id': id, 'amount': amount, 'method': method, 'reference': reference});
   Future<Map<String, dynamic>> attendanceBulk(List<Map<String, dynamic>> records) =>
-      post('attendance.bulk', {'records': records});
-
+      call('attendance.bulk', {'records': records});
   Future<Map<String, dynamic>> payrollGenerate(int month, int year, List<Map<String, dynamic>> recoverAdvances, List<Map<String, dynamic>> rows) =>
-      post('payroll.generate', {'month': month, 'year': year, 'recoverAdvances': recoverAdvances, 'rows': rows});
-
-  Future<Map<String, dynamic>> payrollPay(dynamic id) =>
-      post('payroll.pay', {'id': id});
-
+      call('payroll.generate', {'month': month, 'year': year, 'recoverAdvances': recoverAdvances, 'rows': rows});
+  Future<Map<String, dynamic>> payrollPay(dynamic id) => call('payroll.pay', {'id': id});
   Future<Map<String, dynamic>> updateSettings(Map<String, dynamic> shop, Map<String, dynamic> settings) =>
-      post('settings.update', {'shop': shop, 'settings': settings});
-
-  Future<Map<String, dynamic>> exportAll() => post('export.all');
+      call('settings.update', {'shop': shop, 'settings': settings});
+  Future<Map<String, dynamic>> syncChanges(String? since) => call('sync.changes', {'since': since});
+  Future<Map<String, dynamic>> exportAll() => call('export', {});
 }
 
 // ============================================================================
@@ -802,6 +881,7 @@ class PadmaStore extends ChangeNotifier {
     final savedTheme = _prefs.getString('padma_theme');
     if (savedTheme == 'dark') themeMode = ThemeMode.dark;
 
+    await api.syncConfigFromApiJs();
     api.token = _prefs.getString('padma_token');
     _loadQueue();
 
@@ -856,12 +936,13 @@ class PadmaStore extends ChangeNotifier {
       isAuthenticated = true;
       await boot();
     } else {
-      throw Exception(res['error'] ?? 'Login failed');
+      throw Exception(res['message'] ?? res['error'] ?? 'Login failed');
     }
   }
 
   Future<void> logout() async {
     _syncTimer?.cancel();
+    await api.logoutRemote();
     api.token = null;
     isAuthenticated = false;
     await _prefs.remove('padma_token');
@@ -880,7 +961,7 @@ class PadmaStore extends ChangeNotifier {
       isOnline = true;
       lastSync = bootRes['serverTime']?.toString() ?? nowISO();
     } catch (e) {
-      if (e.toString().contains('401')) {
+      if (e.toString().contains('401') || e.toString().toLowerCase().contains('session expired')) {
         await logout();
         rethrow;
       }
@@ -1049,7 +1130,6 @@ class PadmaStore extends ChangeNotifier {
     _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) => syncNow());
   }
 
-  // --- CRUD Mutations (Optimistic Local + Auto-Queue Offline) ---
   void addRecord(String collection, Map<String, dynamic> rec) {
     final norm = collection == 'cash_txns' ? 'cashTxns' : collection;
     rec['id'] ??= uid(collection.substring(0, math.min(4, collection.length)));
@@ -1105,7 +1185,6 @@ class PadmaStore extends ChangeNotifier {
     });
   }
 
-  // --- POS & Sale Completion ---
   void addToCart(Map<String, dynamic> prod) {
     final idx = posCart.indexWhere((e) => e['productId'] == prod['id']);
     if (idx > -1) {
@@ -1190,7 +1269,6 @@ class PadmaStore extends ChangeNotifier {
       'notes': notes,
     };
 
-    // Apply locally
     (data['sales'] as List).insert(0, sale);
     (data['shop'] as Map)['invoiceNext'] = nextNum + 1;
     for (final it in posCart) {
@@ -1254,7 +1332,6 @@ class PadmaStore extends ChangeNotifier {
     return sale;
   }
 
-  // --- Computed Metrics ---
   double get todaySalesTotal {
     final t = todayISO();
     return listOf('sales')
@@ -1283,7 +1360,7 @@ class PadmaStore extends ChangeNotifier {
 }
 
 // ============================================================================
-// 7. ROOT APP & AUTH SCREEN
+// 7. ROOT APP & AUTH SCREEN (Matches `api.js` Auth Flow + Separate Buy License)
 // ============================================================================
 class PadmaRmsApp extends StatelessWidget {
   const PadmaRmsApp({super.key});
@@ -1323,7 +1400,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (_shopCtrl.text.trim().isEmpty || _emailCtrl.text.trim().isEmpty || _passCtrl.text.isEmpty) {
-      setState(() => _error = 'Please fill in Shop ID, Email, and Password.');
+      setState(() => _error = 'Please fill all fields');
       return;
     }
     setState(() {
@@ -1332,6 +1409,11 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       await PadmaStore.instance.login(_shopCtrl.text, _emailCtrl.text, _passCtrl.text);
+      if (mounted) {
+        _shopCtrl.clear();
+        _emailCtrl.clear();
+        _passCtrl.clear();
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -1341,11 +1423,71 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _openRegisterDialog() {
+  Future<void> _handleForgot() async {
+    final sidCtrl = TextEditingController(text: _shopCtrl.text.trim());
+    final emCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Forgot Password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: sidCtrl, decoration: const InputDecoration(labelText: 'Shop ID', hintText: 'PAD-100001')),
+            const SizedBox(height: 10),
+            TextField(controller: emCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Registered Email')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              if (sidCtrl.text.trim().isEmpty || emCtrl.text.trim().isEmpty) return;
+              try {
+                final res = await PadmaStore.instance.api.forgotPassword(sidCtrl.text, emCtrl.text);
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text((res['message'] ?? 'Reset instructions sent').toString())),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                  );
+                }
+              }
+            },
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openWhatsAppContact() async {
+    final uri = Uri.parse(
+      'https://wa.me/919751191709?text=${Uri.encodeComponent('Hi, I want to buy a PADMA RMS license.')}',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('WhatsApp: +91 97511 91709')),
+        );
+      }
+    }
+  }
+
+  void _openRegisterModal() {
     final regShopCtrl = TextEditingController();
     final pass1Ctrl = TextEditingController();
     final pass2Ctrl = TextEditingController();
-    String? verifiedName;
+    int tab = 0; // 0 = I have a Shop ID, 1 = Buy License (WhatsApp)
+    bool step2 = false;
+    String infoText = '';
     String? regErr;
     bool busy = false;
 
@@ -1353,73 +1495,132 @@ class _AuthScreenState extends State<AuthScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Activate Shop ID'),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Register'),
+              IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+            ],
+          ),
           content: SizedBox(
-            width: 380,
+            width: 400,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
-                  controller: regShopCtrl,
-                  decoration: const InputDecoration(labelText: 'Shop ID', hintText: 'PAD-100001'),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment<int>(value: 0, label: Text('I have a Shop ID')),
+                    ButtonSegment<int>(value: 1, label: Text('Buy License')),
+                  ],
+                  selected: {tab},
+                  onSelectionChanged: (sel) => setS(() {
+                    tab = sel.first;
+                    regErr = null;
+                  }),
                 ),
-                if (verifiedName != null) ...[
-                  const SizedBox(height: 12),
+                const SizedBox(height: 16),
+                if (tab == 0) ...[
+                  if (!step2) ...[
+                    TextField(
+                      controller: regShopCtrl,
+                      decoration: const InputDecoration(labelText: 'Shop ID', hintText: 'PAD-100001'),
+                    ),
+                  ] else ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: PadmaTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(infoText, style: const TextStyle(color: PadmaTheme.primaryDark, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(controller: pass1Ctrl, obscureText: true, decoration: const InputDecoration(labelText: 'New Password (min 8 chars)')),
+                    const SizedBox(height: 10),
+                    TextField(controller: pass2Ctrl, obscureText: true, decoration: const InputDecoration(labelText: 'Confirm Password')),
+                  ],
+                  if (regErr != null) ...[
+                    const SizedBox(height: 10),
+                    Text(regErr!, style: const TextStyle(color: PadmaTheme.danger, fontSize: 12.5, fontWeight: FontWeight.w500)),
+                  ],
+                ] else ...[
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: PadmaTheme.primarySoft,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text('Shop Verified: $verifiedName', style: const TextStyle(color: PadmaTheme.primaryDark, fontWeight: FontWeight.w600)),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Purchase a PADMA RMS License', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: PadmaTheme.primaryDark)),
+                        SizedBox(height: 6),
+                        Text(
+                          'Connect with us on WhatsApp to purchase a license and receive your Shop ID.',
+                          style: TextStyle(fontSize: 12.5, height: 1.45),
+                        ),
+                        SizedBox(height: 8),
+                        Text('WhatsApp: +91 97511 91709', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(controller: pass1Ctrl, obscureText: true, decoration: const InputDecoration(labelText: 'New Password (min 8 chars)')),
-                  const SizedBox(height: 10),
-                  TextField(controller: pass2Ctrl, obscureText: true, decoration: const InputDecoration(labelText: 'Confirm Password')),
-                ],
-                if (regErr != null) ...[
-                  const SizedBox(height: 10),
-                  Text(regErr!, style: const TextStyle(color: PadmaTheme.danger, fontSize: 12.5)),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), minimumSize: const Size.fromHeight(44)),
+                    onPressed: _openWhatsAppContact,
+                    icon: const Icon(Icons.chat_rounded),
+                    label: const Text('Open WhatsApp'),
+                  ),
                 ],
               ],
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      setS(() {
-                        busy = true;
-                        regErr = null;
-                      });
-                      try {
-                        if (verifiedName == null) {
-                          final res = await PadmaStore.instance.api.verifyShop(regShopCtrl.text);
-                          setS(() => verifiedName = (res['shop']?['name'] ?? regShopCtrl.text).toString());
-                        } else {
-                          if (pass1Ctrl.text.length < 8 || pass1Ctrl.text != pass2Ctrl.text) {
-                            throw Exception('Passwords must match and be at least 8 characters');
+            if (tab == 0)
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setS(() {
+                          busy = true;
+                          regErr = null;
+                        });
+                        try {
+                          if (!step2) {
+                            final sid = regShopCtrl.text.trim();
+                            if (sid.isEmpty) throw Exception('Enter your Shop ID');
+                            final d = await PadmaStore.instance.api.checkShop(sid);
+                            if (d['has_password'] == true) {
+                              throw Exception('Password already set. Use login or Forgot password.');
+                            }
+                            setS(() {
+                              infoText = 'Shop: ${d['shop_name'] ?? sid} · Email: ${d['email_masked'] ?? ''} · Mobile: ${d['mobile_masked'] ?? ''}';
+                              step2 = true;
+                            });
+                          } else {
+                            final p1 = pass1Ctrl.text;
+                            final p2 = pass2Ctrl.text;
+                            if (p1.length < 8) throw Exception('Password must be at least 8 characters');
+                            if (p1 != p2) throw Exception('Passwords do not match');
+                            await PadmaStore.instance.api.setPassword(regShopCtrl.text.trim(), p1, p2);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            _shopCtrl.text = regShopCtrl.text.trim();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Password set. You can now log in.')),
+                              );
+                            }
                           }
-                          await PadmaStore.instance.api.registerSetPassword(regShopCtrl.text, pass1Ctrl.text);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          _shopCtrl.text = regShopCtrl.text.trim();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Password set! You can now sign in.')),
-                            );
-                          }
+                        } catch (e) {
+                          setS(() => regErr = e.toString().replaceFirst('Exception: ', ''));
+                        } finally {
+                          setS(() => busy = false);
                         }
-                      } catch (e) {
-                        setS(() => regErr = e.toString().replaceFirst('Exception: ', ''));
-                      } finally {
-                        setS(() => busy = false);
-                      }
-                    },
-              child: Text(verifiedName == null ? 'Continue' : 'Set Password'),
-            ),
+                      },
+                child: Text(!step2 ? 'Continue' : 'Set Password'),
+              ),
           ],
         ),
       ),
@@ -1495,13 +1696,18 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                       child: _loading
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Login', style: TextStyle(fontWeight: FontWeight.w600)),
+                          : const Text('Signing in...', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(height: 14),
                     OutlinedButton(
-                      onPressed: _openRegisterDialog,
+                      onPressed: _openRegisterModal,
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                      child: const Text('Register / Activate Shop ID'),
+                      child: const Text('Register'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextButton(
+                      onPressed: _handleForgot,
+                      child: const Text('Forgot password?'),
                     ),
                   ],
                 ),
@@ -1572,7 +1778,6 @@ class MainShell extends StatelessWidget {
           ],
         ),
         actions: [
-          // Cloud / Offline Sync Status Indicator
           Tooltip(
             message: store.isSyncing
                 ? 'Syncing...'
@@ -1920,7 +2125,7 @@ class DashboardPage extends StatelessWidget {
 }
 
 // ============================================================================
-// 10. BILLING / POS PAGE (With Native Camera Barcode Scanner & Receipt Output)
+// 10. BILLING / POS PAGE
 // ============================================================================
 class PosPage extends StatefulWidget {
   const PosPage({super.key});
@@ -2344,7 +2549,7 @@ class _PosPageState extends State<PosPage> {
 }
 
 // ============================================================================
-// 11. INVOICE PREVIEW DIALOG (Bluetooth Thermal + USB Thermal + A4 PDF + Share)
+// 11. INVOICE PREVIEW DIALOG
 // ============================================================================
 void showInvoicePreviewDialog(BuildContext context, Map<String, dynamic> sale) {
   final store = PadmaStore.instance;
@@ -2367,7 +2572,6 @@ void showInvoicePreviewDialog(BuildContext context, Map<String, dynamic> sale) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Native Bluetooth & USB Print Bar
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -3068,7 +3272,7 @@ class AttendancePage extends StatelessWidget {
                               (store.data['attendance'] as List).removeWhere((a) => a['date'] == today && a['staffId'] == st['id']);
                               (store.data['attendance'] as List).insert(0, item);
                               store.notifyListeners();
-                              store.api.attendanceBulk([item]).catchError((_) => <String, dynamic>{});
+                              store.api.call('attendance.bulk', {'records': [item]}).catchError((_) => <String, dynamic>{});
                             },
                           );
                         }).toList(),
