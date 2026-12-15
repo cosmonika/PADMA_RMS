@@ -228,15 +228,9 @@ class LocalNotificationService {
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const iosInit = DarwinInitializationSettings();
-      const winInit = WindowsInitializationSettings(
-        appName: 'PADMA RMS',
-        appUserModelId: 'Com.Padma.Rms',
-        guid: 'b8a1f2c0-7e44-4d8a-9c12-1a2b3c4d5e6f',
-      );
       const settings = InitializationSettings(
         android: androidInit,
         iOS: iosInit,
-        windows: winInit,
       );
       await _plugin.initialize(settings);
       if (Platform.isAndroid) {
@@ -462,7 +456,7 @@ class HardwareService {
 
     pw.MemoryImage? logoImg;
     try {
-      final byteData = await rootBundle.load('assets/padma.png');
+      final byteData = await rootBundle.load('padma.png');
       logoImg = pw.MemoryImage(byteData.buffer.asUint8List());
     } catch (_) {}
 
@@ -1172,7 +1166,7 @@ class PadmaStore extends ChangeNotifier {
         final p = toD(it['price']);
         return {
           ...it,
-          'lineTotal': +(q * p).toFixed(2),
+          'lineTotal': double.parse((q * p).toStringAsFixed(2)),
         };
       }).toList(),
       'subtotal': posSubtotal,
@@ -1451,7 +1445,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: Image.asset(
-                            'assets/padma.png',
+                            'padma.png',
                             width: 42,
                             height: 42,
                             errorBuilder: (_, __, ___) => Container(
@@ -1768,7 +1762,7 @@ class _SidebarContent extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.asset(
-                  'assets/padma.png',
+                  'padma.png',
                   width: 32,
                   height: 32,
                   errorBuilder: (_, __, ___) => Container(
