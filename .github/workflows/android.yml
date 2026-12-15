@@ -30,14 +30,67 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android & Windows platform folders
+      - name: Scaffold Android project while preserving app files
         run: |
-          flutter create . --org com.padma --project-name padma_rms --platforms=android,windows
+          mkdir -p /tmp/padma_keep/lib
+          cp pubspec.yaml /tmp/padma_keep/pubspec.yaml
+          cp padma.png /tmp/padma_keep/padma.png
+          cp -r lib/. /tmp/padma_keep/lib/
 
-      - name: Install Flutter packages & app icon
+          flutter create --project-name padma_rms --org com.padma --platforms=android .
+
+          cp /tmp/padma_keep/pubspec.yaml pubspec.yaml
+          cp /tmp/padma_keep/padma.png padma.png
+          mkdir -p lib
+          cp -r /tmp/padma_keep/lib/. lib/
+
+      - name: Install Flutter packages & generate launcher icon
         run: |
           flutter pub get
           dart run flutter_launcher_icons
+
+      - name: Configure Gradle SDK versions & core library desugaring
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          kts = Path("android/app/build.gradle.kts")
+          if kts.exists():
+              txt = kts.read_text(encoding="utf-8")
+              txt = re.sub(r'compileSdk\s*=\s*[^\s\n]+', 'compileSdk = 35', txt)
+              txt = re.sub(r'minSdk\s*=\s*[^\s\n]+', 'minSdk = 23', txt)
+              txt = re.sub(r'targetSdk\s*=\s*[^\s\n]+', 'targetSdk = 35', txt)
+              if "isCoreLibraryDesugaringEnabled" not in txt:
+                  txt = re.sub(
+                      r'(compileOptions\s*\{)',
+                      r'\1\n        isCoreLibraryDesugaringEnabled = true',
+                      txt,
+                      count=1,
+                  )
+              if "desugar_jdk_libs" not in txt:
+                  txt += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              kts.write_text(txt, encoding="utf-8")
+
+          groovy = Path("android/app/build.gradle")
+          if groovy.exists():
+              txt = groovy.read_text(encoding="utf-8")
+              txt = re.sub(r'compileSdkVersion\s+[^\s\n]+', 'compileSdkVersion 35', txt)
+              txt = re.sub(r'minSdkVersion\s+[^\s\n]+', 'minSdkVersion 23', txt)
+              txt = re.sub(r'targetSdkVersion\s+[^\s\n]+', 'targetSdkVersion 35', txt)
+              if "coreLibraryDesugaringEnabled" not in txt:
+                  txt = re.sub(
+                      r'(compileOptions\s*\{)',
+                      r'\1\n        coreLibraryDesugaringEnabled true',
+                      txt,
+                      count=1,
+                  )
+              if "desugar_jdk_libs" not in txt:
+                  txt += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              groovy.write_text(txt, encoding="utf-8")
+
+          print("Gradle SDK & desugaring configured.")
+          PY
 
       - name: Configure AndroidManifest.xml permissions & App Links
         run: |
@@ -104,7 +157,7 @@ jobs:
           fi
 
       - name: Build Android APK
-        run: flutter build apk --debug
+        run: flutter build apk --debug --no-tree-shake-icons
 
       - name: Upload PADMA RMS APK
         uses: actions/upload-artifact@v4
