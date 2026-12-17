@@ -4,8 +4,8 @@ const PADMA_REMOTE_ORIGIN = 'https://padma.cosmonika.com';
 
 function resolveServerUrl(relPath){
   try {
-    const proto = (window.location && window.location.protocol) || '';
-    if (proto === 'http:' || proto === 'https:'){
+    const host = (window.location && window.location.hostname) || '';
+    if (host === 'padma.cosmonika.com'){
       return relPath;
     }
   } catch(e){}
@@ -22,13 +22,13 @@ async function parseJsonResponse(res){
   }
   const trimmed = String(raw || '').trim();
   if (!trimmed){
-    throw new Error('Empty server response (HTTP ' + res.status + ')');
+    throw new Error('Server returned HTTP ' + res.status + ' with empty body');
   }
   try {
     return JSON.parse(trimmed);
   } catch(e){
     const snippet = trimmed.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-    throw new Error(snippet ? ('Server error: ' + snippet) : ('Invalid server response (HTTP ' + res.status + ')'));
+    throw new Error(snippet ? ('Server error (HTTP ' + res.status + '): ' + snippet) : ('Invalid server response (HTTP ' + res.status + ')'));
   }
 }
 
