@@ -8681,18 +8681,26 @@ window.openCustomerModal = openCustomerModal;
         /* Primary: authenticate against api.php?endpoint=staff.login */
         if (checkDeviceOnline()){
           try {
-            const resp = await fetch('api.php?endpoint=staff.login', {
+            const loginUrl = (typeof resolveServerUrl === 'function')
+              ? resolveServerUrl('api.php?endpoint=staff.login')
+              : 'api.php?endpoint=staff.login';
+            const resp = await fetch(loginUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              credentials: 'omit',
               body: JSON.stringify({ staffLoginId: staffLoginId, mobile: mobile })
             });
-            const json = await resp.json().catch(function(){ return null; });
+            const json = (typeof parseJsonResponse === 'function')
+              ? await parseJsonResponse(resp).catch(function(pe){ serverReason = pe.message; return null; })
+              : await resp.json().catch(function(){ return null; });
             if (resp.ok && json && json.ok && json.data && json.data.staffAccess){
               matched = json.data.staffAccess;
               serverToken = json.data.token || null;
               serverShop = json.data.shop || null;
             } else if (json && json.message){
               serverReason = json.message;
+            } else if (!resp.ok && !serverReason){
+              serverReason = 'Server returned HTTP ' + resp.status;
             }
           } catch(e){}
         }
