@@ -747,6 +747,52 @@ html, body, * {
 
 
 
+/* ============================================================
+   STAFF LOGIN, ADMIN PANEL & LOCKED ACCESS STATE
+   ============================================================ */
+.nav-item.is-locked{
+  background:var(--surface-2) !important;
+  color:var(--text-3) !important;
+  opacity:.52;
+  cursor:not-allowed !important;
+  pointer-events:none;
+}
+.nav-item.is-locked svg{opacity:.45}
+.icon-btn.is-locked{
+  background:var(--surface-2) !important;
+  color:var(--text-3) !important;
+  opacity:.48;
+  cursor:not-allowed !important;
+  pointer-events:none;
+}
+.dropdown-item.is-locked{
+  color:var(--text-3) !important;
+  opacity:.48;
+  cursor:not-allowed !important;
+  pointer-events:none;
+}
+#staff-login-modal{
+  position:fixed;inset:0;z-index:5600;display:none;
+  align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto;
+}
+#staff-login-modal.open{display:flex}
+.ap-perm-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;
+  padding:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+  max-height:280px;overflow-y:auto;
+}
+.ap-perm-item{
+  display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;
+  background:var(--surface);border:1px solid var(--border);cursor:pointer;
+  font-size:12.5px;font-weight:500;color:var(--text);transition:border-color .15s,background .15s;
+}
+.ap-perm-item:hover{border-color:var(--primary);background:var(--primary-soft)}
+.ap-perm-item input[type="checkbox"]{width:16px;height:16px;accent-color:var(--primary);cursor:pointer;flex-shrink:0}
+.ap-staff-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:20px;
+  background:var(--primary-soft);color:var(--primary-2);font-size:11px;font-weight:700;
+}
+[data-theme="dark"] .ap-staff-badge{color:var(--primary)}
 </style>
 </head>
 <body>
@@ -766,10 +812,29 @@ html, body, * {
       <label class="field"><span>Password</span><input id="auth-pass" type="password" placeholder="Your password" required autocomplete="current-password"></label>
       <div class="auth-err" id="auth-err"></div>
       <button type="submit" class="btn btn-primary" id="auth-login-btn">Login</button>
+      <button type="button" class="btn btn-ghost" id="auth-staff-btn" style="margin-top:10px">Staff Login</button>
     </form>
     <div class="auth-divider">New to PADMA RMS?</div>
     <button type="button" class="btn btn-ghost" id="auth-register-btn">Register</button>
     <div class="auth-footer"><a href="#" id="auth-forgot">Forgot password?</a></div>
+  </div>
+</div>
+
+
+<div id="staff-login-modal">
+  <div class="reg-backdrop" id="staff-login-backdrop"></div>
+  <div class="reg-card" style="margin-top:0;max-width:410px">
+    <div class="reg-head">
+      <h3>Staff Login</h3>
+      <button type="button" class="btn-icon" id="staff-login-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <form id="staff-login-form" class="reg-body" autocomplete="off">
+      <p class="auth-sub" style="margin-bottom:16px">Enter your Staff ID and registered mobile number to sign in.</p>
+      <label class="field" style="margin-bottom:12px"><span>Staff ID</span><input id="staff-login-id" placeholder="PAD-100001-STAFF-01" required style="height:40px;text-transform:uppercase"></label>
+      <label class="field" style="margin-bottom:8px"><span>Mobile Number</span><input id="staff-login-mobile" type="tel" inputmode="numeric" maxlength="15" placeholder="10-digit mobile number" required style="height:40px"></label>
+      <div class="auth-err" id="staff-login-err"></div>
+      <button type="submit" class="btn btn-primary" id="staff-login-submit" style="width:100%;height:40px">Sign in as Staff</button>
+    </form>
   </div>
 </div>
 
@@ -937,7 +1002,8 @@ const ICONS = {
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
   sparkles:'<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
-  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'
 };
 function icon(name,size){ size=size||18; return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[name]||'')+'</svg>'; }
 
@@ -1306,7 +1372,7 @@ const OfflineSync = {
   },
 
   scopeKey: function(){
-    const tok = (window.API && API.token) ? String(API.token).slice(0, 16) : 'default';
+    const tok = (typeof API !== 'undefined' && API.token) ? String(API.token).slice(0, 16) : 'default';
     return tok;
   },
 
@@ -2138,26 +2204,182 @@ const NAV = [
   {route:'analytics',label:'Analytics & Reports',icon:'chart'},
   {group:'System'},
   {route:'shop',label:'Shop Registration',icon:'store'},
+  {route:'adminpanel',label:'Admin Panel',icon:'shield'},
   {route:'settings',label:'Settings',icon:'settings'},
   {route:'backup',label:'Backup & Restore',icon:'database'}
 ];
 
+
+/* ============================================================
+   9B. STAFF ACCESS & ROLE-BASED PERMISSION ENGINE
+   ============================================================ */
+const StaffAuth = (function(){
+  const SESSION_KEY = 'padma_staff_session';
+
+  function getSession(){
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return (obj && obj.staffId && Array.isArray(obj.permissions)) ? obj : null;
+    } catch(e){
+      return null;
+    }
+  }
+
+  function setSession(sess){
+    try {
+      if (sess) localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch(e){}
+  }
+
+  function clearSession(){
+    setSession(null);
+  }
+
+  function isStaff(){
+    return !!getSession();
+  }
+
+  function getAccessList(){
+    const s = Store.data && Store.data.settings;
+    if (!s) return [];
+    return Array.isArray(s.staffAccess) ? s.staffAccess : [];
+  }
+
+  async function saveAccessList(list){
+    if (!Store.data.settings) Store.data.settings = {};
+    Store.data.settings.staffAccess = Array.isArray(list) ? list : [];
+    OfflineSync.saveSnapshot();
+    const payloadShop = Store.data.shop || {};
+    const payloadSettings = Store.data.settings || {};
+    if (checkDeviceOnline() && typeof API !== 'undefined' && typeof API.updateSettings === 'function'){
+      try {
+        const res = await API.updateSettings(payloadShop, payloadSettings);
+        if (res && res.settings && Array.isArray(res.settings.staffAccess)){
+          Store.data.settings.staffAccess = res.settings.staffAccess;
+          OfflineSync.saveSnapshot();
+        }
+        return { ok: true, synced: true };
+      } catch(e){
+        if (isNetworkError(e)){
+          OfflineSync.enqueue({ op: 'settings.update', shop: payloadShop, settings: payloadSettings });
+          return { ok: true, synced: false, error: e.message };
+        }
+        return { ok: false, synced: false, error: (e && e.message) || 'Failed to save to database' };
+      }
+    } else {
+      OfflineSync.enqueue({ op: 'settings.update', shop: payloadShop, settings: payloadSettings });
+      return { ok: true, synced: false };
+    }
+  }
+
+  function allGrantableRoutes(){
+    return NAV.filter(function(n){ return !n.group && n.route !== 'adminpanel'; });
+  }
+
+  function canAccess(route){
+    const sess = getSession();
+    if (!sess) return true; // Shop Admin has full access
+    if (route === 'adminpanel') return false;
+    return sess.permissions.indexOf(route) > -1;
+  }
+
+  function firstAllowedRoute(){
+    const sess = getSession();
+    if (!sess) return 'dashboard';
+    for (let i = 0; i < NAV.length; i++){
+      const n = NAV[i];
+      if (!n.group && n.route !== 'adminpanel' && sess.permissions.indexOf(n.route) > -1){
+        return n.route;
+      }
+    }
+    return null;
+  }
+
+  function normalizePhone(raw){
+    let d = String(raw || '').replace(/\D/g, '');
+    if (d.length > 10 && d.slice(0, 2) === '91') d = d.slice(-10);
+    if (d.length > 10 && d.charAt(0) === '0') d = d.slice(1);
+    return d;
+  }
+
+  function generateStaffId(shopId){
+    const base = String(shopId || (Store.data.shop && Store.data.shop.shopId) || 'PAD-100001').trim().toUpperCase();
+    const list = getAccessList();
+    let maxNum = 0;
+    list.forEach(function(item){
+      const m = String(item.staffLoginId || '').match(/-STAFF-(\d+)$/i);
+      if (m){
+        const num = parseInt(m[1], 10) || 0;
+        if (num > maxNum) maxNum = num;
+      }
+    });
+    return base + '-STAFF-' + String(maxNum + 1).padStart(2, '0');
+  }
+
+  function applyHeaderLocks(){
+    const staffMode = isStaff();
+    const quickAdd = document.getElementById('quick-add-btn');
+    if (quickAdd){
+      quickAdd.classList.toggle('is-locked', staffMode);
+      quickAdd.disabled = staffMode;
+    }
+    const mp = document.getElementById('menu-profile');
+    if (mp) mp.classList.toggle('is-locked', staffMode && !canAccess('shop'));
+    const ms = document.getElementById('menu-settings');
+    if (ms) ms.classList.toggle('is-locked', staffMode && !canAccess('settings'));
+  }
+
+  return {
+    getSession: getSession,
+    setSession: setSession,
+    clearSession: clearSession,
+    isStaff: isStaff,
+    getAccessList: getAccessList,
+    saveAccessList: saveAccessList,
+    allGrantableRoutes: allGrantableRoutes,
+    canAccess: canAccess,
+    firstAllowedRoute: firstAllowedRoute,
+    normalizePhone: normalizePhone,
+    generateStaffId: generateStaffId,
+    applyHeaderLocks: applyHeaderLocks
+  };
+})();
+window.StaffAuth = StaffAuth;
+
 function renderNav(){
   const nav = document.getElementById('nav');
+  const staffMode = StaffAuth.isStaff();
   let html = '';
   for(let i=0;i<NAV.length;i++){
     const n = NAV[i];
     if(n.group){ html += '<div class="nav-group-label">'+esc(n.group)+'</div>'; }
-    else { html += '<a class="nav-item" data-route="'+n.route+'">'+icon(n.icon)+'<span>'+esc(n.label)+'</span></a>'; }
+    else {
+      const locked = staffMode && !StaffAuth.canAccess(n.route);
+      html += '<a class="nav-item'+(locked?' is-locked':'')+'" data-route="'+n.route+'"'+(locked?' aria-disabled="true" tabindex="-1"':'')+'>'+icon(n.icon)+'<span>'+esc(n.label)+'</span></a>';
+    }
   }
   nav.innerHTML = html;
   $$('.nav-item', nav).forEach(function(el){
-    el.onclick = function(){ navigate(el.dataset.route); if(window.innerWidth<=1024){ document.getElementById('sidebar').classList.remove('open'); } };
+    el.onclick = function(){
+      const r = el.dataset.route;
+      if (StaffAuth.isStaff() && !StaffAuth.canAccess(r)) return;
+      navigate(r);
+      if(window.innerWidth<=1024){ document.getElementById('sidebar').classList.remove('open'); }
+    };
   });
+  StaffAuth.applyHeaderLocks();
 }
 
 
 function navigate(route){
+  if (StaffAuth.isStaff() && !StaffAuth.canAccess(route)){
+    const fallback = StaffAuth.firstAllowedRoute();
+    if (!fallback) return;
+    route = fallback;
+  }
   document.onkeydown = null;
   App.route = route;
   document.body.classList.remove('pos-active');
@@ -2184,6 +2406,288 @@ function renderRoute(){
 /* ============================================================
    11. DASHBOARD
    ============================================================ */
+
+/* ============================================================
+   10B. ADMIN PANEL — Staff ID Access Control & Performance
+   ============================================================ */
+ROUTES.adminpanel = function(c){
+  if (StaffAuth.isStaff()){
+    navigate(StaffAuth.firstAllowedRoute() || 'pos');
+    return;
+  }
+  const D = Store.data;
+  const staffList = Array.isArray(D.staff) ? D.staff : [];
+  const accessList = StaffAuth.getAccessList();
+  const grantable = StaffAuth.allGrantableRoutes();
+  const now = new Date();
+  const monthPrefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-';
+  const monthName = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const dim = daysInMonth(now.getFullYear(), now.getMonth());
+
+  function perfFor(st){
+    const recs = (D.attendance || []).filter(function(a){
+      return String(a.staffId) === String(st.id) && a.date && a.date.indexOf(monthPrefix) === 0;
+    });
+    let P = 0, H = 0, A = 0, L = 0;
+    recs.forEach(function(r){
+      if (r.status === 'P') P++;
+      else if (r.status === 'H') H++;
+      else if (r.status === 'A') A++;
+      else if (r.status === 'L') L++;
+    });
+    const marked = P + H + A + L;
+    const worked = P + (H * 0.5) + L;
+    const attPct = marked > 0 ? Math.round(((P + H * 0.5) / marked) * 100) : 0;
+
+    const advs = (D.expenses || []).filter(function(e){
+      return e.category === 'Advance' && String(e.staffId) === String(st.id);
+    });
+    const advTotal = sum(advs, function(e){ return Number(e.amount) || 0; });
+    const advUnrec = sum(advs.filter(function(e){ return !e.recovered; }), function(e){
+      return Math.max(0, (Number(e.amount) || 0) - (Number(e.recoveredAmount) || 0));
+    });
+
+    const base = Number(st.salary) || 0;
+    const estEarned = marked > 0 ? Math.min(base, (base / (dim || 30)) * worked) : 0;
+
+    const tasks = (D.tasks || []).filter(function(t){ return String(t.assignedTo) === String(st.id); });
+    const tasksDone = tasks.filter(function(t){ return t.status === 'Completed'; }).length;
+    const tasksPend = tasks.length - tasksDone;
+
+    return { P:P, H:H, A:A, L:L, marked:marked, worked:worked, attPct:attPct, advTotal:advTotal, advUnrec:advUnrec, base:base, estEarned:estEarned, tasksDone:tasksDone, tasksPend:tasksPend };
+  }
+
+  const totalActiveLogins = accessList.filter(function(a){ return a.active !== false; }).length;
+  const totalAdvMonth = sum(staffList, function(st){ return perfFor(st).advUnrec; });
+  const totalLeavesMonth = sum(staffList, function(st){ return perfFor(st).L; });
+
+  const accessRows = accessList.length ? accessList.map(function(acc){
+    const st = staffList.find(function(s){ return String(s.id) === String(acc.staffId); });
+    const name = st ? st.name : (acc.staffName || 'Unknown Staff');
+    const permCount = Array.isArray(acc.permissions) ? acc.permissions.length : 0;
+    const permTags = (acc.permissions || []).slice(0, 4).map(function(r){
+      const n = NAV.find(function(x){ return x.route === r; });
+      return '<span class="badge badge-primary" style="margin:1px 3px 1px 0">' + esc(n ? n.label : r) + '</span>';
+    }).join('') + (permCount > 4 ? '<span class="badge badge-muted">+' + (permCount - 4) + ' more</span>' : '');
+    const isAct = acc.active !== false;
+    return '<tr>' +
+      '<td style="white-space:nowrap"><code style="font-size:11.5px;font-weight:700;color:var(--primary);display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle" title="' + esc(acc.staffLoginId) + '">' + esc(acc.staffLoginId) + '</code></td>' +
+      '<td><b>' + esc(name) + '</b><div style="font-size:11px;color:var(--text-3)">' + esc(acc.mobile || (st && st.mobile) || '—') + '</div></td>' +
+      '<td>' + (permTags || '<span style="color:var(--text-3);font-size:12px">No modules assigned</span>') + '</td>' +
+      '<td><span class="badge ' + (isAct ? 'badge-success' : 'badge-muted') + '">' + (isAct ? 'Active' : 'Disabled') + '</span></td>' +
+      '<td><div class="tbl-actions">' +
+        '<button type="button" class="btn-icon" data-ap-edit="' + esc(acc.staffLoginId) + '" title="Edit Access">' + icon('edit', 15) + '</button>' +
+        '<button type="button" class="btn-icon" data-ap-toggle="' + esc(acc.staffLoginId) + '" title="' + (isAct ? 'Disable' : 'Enable') + '">' + icon(isAct ? 'xcircle' : 'checkcircle', 15) + '</button>' +
+        '<button type="button" class="btn-icon" data-ap-del="' + esc(acc.staffLoginId) + '" title="Delete">' + icon('trash', 15) + '</button>' +
+      '</div></td>' +
+    '</tr>';
+  }).join('') : '<tr><td colspan="5"><div class="tbl-empty">' + icon('shield') + '<div>No staff logins created yet. Click "Create Staff ID" to grant access.</div></div></td></tr>';
+
+  const perfRows = staffList.length ? staffList.map(function(st){
+    const p = perfFor(st);
+    const hasLogin = accessList.some(function(a){ return String(a.staffId) === String(st.id) && a.active !== false; });
+    return '<tr>' +
+      '<td><b>' + esc(st.name) + '</b><div style="font-size:11px;color:var(--text-3)">' + esc(st.designation || st.role || 'Staff') + (hasLogin ? ' · <span style="color:var(--success)">Login Active</span>' : '') + '</div></td>' +
+      '<td class="num"><span class="badge badge-success">' + p.P + ' P</span> <span class="badge badge-warning">' + p.H + ' H</span> <span class="badge badge-danger">' + p.A + ' A</span></td>' +
+      '<td class="num"><b>' + p.attPct + '%</b></td>' +
+      '<td class="num">' + p.L + '</td>' +
+      '<td class="num">' + (p.advUnrec > 0 ? '<span style="color:var(--danger);font-weight:700">' + money(p.advUnrec) + '</span>' : money(0)) + '<div style="font-size:10.5px;color:var(--text-3)">Total: ' + money(p.advTotal) + '</div></td>' +
+      '<td class="num">' + money(p.estEarned) + '<div style="font-size:10.5px;color:var(--text-3)">Base: ' + money(p.base) + '</div></td>' +
+      '<td class="num"><span class="badge badge-info">' + p.tasksDone + ' Done</span>' + (p.tasksPend > 0 ? ' <span class="badge badge-muted">' + p.tasksPend + ' Open</span>' : '') + '</td>' +
+    '</tr>';
+  }).join('') : '<tr><td colspan="7"><div class="tbl-empty">' + icon('users') + '<div>Add staff members in the Staff section to track performance.</div></div></td></tr>';
+
+  c.innerHTML =
+    '<div class="page-head">' +
+      '<div><h1>Admin Panel</h1><p>Create Staff IDs, control module access, and monitor staff performance</p></div>' +
+      '<div class="page-actions">' +
+        '<button type="button" class="btn btn-ghost" id="ap-go-staff">' + icon('usercog') + ' Manage Staff</button>' +
+        '<button type="button" class="btn btn-primary" id="ap-create-id">' + icon('plus') + ' Create Staff ID</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="kpi-grid" style="margin-bottom:18px">' +
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-lav);color:var(--on-lav)">' + icon('shield', 19) + '</div></div><div class="kpi-label">Active Staff IDs</div><div class="kpi-value num">' + totalActiveLogins + '</div><div class="kpi-sub">of ' + accessList.length + ' configured</div></div>' +
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-blue);color:var(--on-blue)">' + icon('users', 19) + '</div></div><div class="kpi-label">Total Staff</div><div class="kpi-value num">' + staffList.length + '</div><div class="kpi-sub">Registered employees</div></div>' +
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-butter);color:var(--on-butter)">' + icon('calcheck', 19) + '</div></div><div class="kpi-label">Leaves This Month</div><div class="kpi-value num">' + totalLeavesMonth + '</div><div class="kpi-sub">' + esc(monthName) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-top"><div class="kpi-icon" style="background:var(--p-coral);color:var(--on-coral)">' + icon('banknote', 19) + '</div></div><div class="kpi-label">Unrecovered Advances</div><div class="kpi-value num">' + moneyK(totalAdvMonth) + '</div><div class="kpi-sub">Salary advances pending</div></div>' +
+    '</div>' +
+
+    '<div class="tbl-wrap" style="margin-bottom:18px">' +
+      '<div class="card-head"><h3>Staff Login IDs &amp; Module Access</h3><small>Only selected modules are accessible when staff sign in</small></div>' +
+      '<div class="tbl-scroll"><table>' +
+        '<thead><tr><th>Staff ID</th><th>Employee / Mobile</th><th>Allowed Modules</th><th>Status</th><th></th></tr></thead>' +
+        '<tbody>' + accessRows + '</tbody>' +
+      '</table></div>' +
+    '</div>' +
+
+    '<div class="tbl-wrap">' +
+      '<div class="card-head"><h3>Staff Performance (' + esc(monthName) + ')</h3><small>Attendance, leaves, salary advances &amp; tasks</small></div>' +
+      '<div class="tbl-scroll"><table>' +
+        '<thead><tr><th>Employee</th><th class="num">Attendance</th><th class="num">Rate</th><th class="num">Leaves</th><th class="num">Advance Taken</th><th class="num">Est. Earned</th><th class="num">Tasks</th></tr></thead>' +
+        '<tbody>' + perfRows + '</tbody>' +
+      '</table></div>' +
+    '</div>';
+
+  function openStaffAccessModal(existing){
+    if (!staffList.length){
+      toast('Add staff members first in the Staff section', 'warning');
+      return;
+    }
+    const acc = existing || {};
+    const selectedPerms = Array.isArray(acc.permissions) ? acc.permissions.slice() : ['pos'];
+    const defaultId = existing ? acc.staffLoginId : StaffAuth.generateStaffId();
+    const firstStaff = staffList[0] || {};
+    const defaultMobile = existing ? (acc.mobile || '') : (firstStaff.mobile || firstStaff.phone || '');
+
+    const permChecksHtml = grantable.map(function(n){
+      const checked = selectedPerms.indexOf(n.route) > -1 ? ' checked' : '';
+      return '<label class="ap-perm-item"><input type="checkbox" name="perm" value="' + esc(n.route) + '"' + checked + '><span>' + esc(n.label) + '</span></label>';
+    }).join('');
+
+    const body =
+      '<div class="form-grid">' +
+        field('Select Staff Member',
+          '<select name="staffId" id="ap-m-staff"' + (existing ? ' disabled' : '') + ' required>' +
+            staffList.map(function(s){
+              const sel = String(s.id) === String(acc.staffId) ? ' selected' : '';
+              return '<option value="' + esc(s.id) + '" data-mobile="' + esc(s.mobile || s.phone || '') + '"' + sel + '>' + esc(s.name) + ' (' + esc(s.designation || s.role || 'Staff') + ')</option>';
+            }).join('') +
+          '</select>',
+          { req:true, full:true }) +
+        field('Staff ID', input('staffLoginId', defaultId, 'text', 'required style="text-transform:uppercase;font-weight:700"'), { req:true, hint:'Example: PAD-100001-STAFF-01' }) +
+        field('Mobile Number', input('mobile', defaultMobile, 'tel', 'id="ap-m-mobile" required inputmode="numeric" maxlength="15" placeholder="10-digit mobile number"'), { req:true, hint:'Used together with Staff ID to log in' }) +
+        '<div class="full">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap">' +
+            '<span style="font-weight:600;color:var(--text-2);font-size:12px">Allowed App Sections <em class="req" style="color:var(--danger);font-style:normal">*</em></span>' +
+            '<div style="display:flex;gap:6px">' +
+              '<button type="button" class="btn btn-sm btn-ghost" id="ap-sel-all">Select All</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" id="ap-sel-none">Clear All</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ap-perm-grid" id="ap-perm-grid">' + permChecksHtml + '</div>' +
+        '</div>' +
+      '</div>';
+
+    openModal({
+      title: existing ? 'Edit Staff Access — ' + acc.staffLoginId : 'Create Staff ID & Access',
+      size: 'lg',
+      body: body,
+      saveText: existing ? 'Update Access' : 'Create Staff ID',
+      onSave: function(data, form){
+        const chosenStaffId = existing ? acc.staffId : data.staffId;
+        const stObj = staffList.find(function(s){ return String(s.id) === String(chosenStaffId); });
+        const loginId = String(data.staffLoginId || '').trim().toUpperCase();
+        const mobile = String(data.mobile || '').trim();
+        const perms = $$('input[name="perm"]:checked', form).map(function(cb){ return cb.value; });
+
+        if (!stObj){ toast('Select a valid staff member', 'error'); return false; }
+        if (!loginId){ toast('Enter a Staff ID', 'error'); return false; }
+        if (StaffAuth.normalizePhone(mobile).length < 10){ toast('Enter a valid 10-digit mobile number', 'error'); return false; }
+        if (!perms.length){ toast('Select at least one app section', 'warning'); return false; }
+
+        const list = StaffAuth.getAccessList().slice();
+        const dup = list.find(function(x){
+          return x.staffLoginId.toUpperCase() === loginId && (!existing || x.staffLoginId !== existing.staffLoginId);
+        });
+        if (dup){ toast('Staff ID ' + loginId + ' already exists', 'error'); return false; }
+
+        const record = {
+          staffId: stObj.id,
+          staffName: stObj.name,
+          staffLoginId: loginId,
+          mobile: StaffAuth.normalizePhone(mobile),
+          permissions: perms,
+          active: existing ? (existing.active !== false) : true,
+          updatedAt: nowISO()
+        };
+
+        if (existing){
+          const idx = list.findIndex(function(x){ return x.staffLoginId === existing.staffLoginId; });
+          if (idx > -1) list[idx] = record;
+          else list.unshift(record);
+        } else {
+          list.unshift(record);
+        }
+
+        (async function(){
+          const saveRes = await StaffAuth.saveAccessList(list);
+          if (!saveRes || !saveRes.ok){
+            toast('Database error: ' + ((saveRes && saveRes.error) || 'Could not save Staff ID'), 'error');
+            return;
+          }
+          if (saveRes.synced){
+            toast((existing ? 'Updated & saved to DB: ' : 'Created & saved to DB: ') + loginId);
+          } else {
+            toast('Saved locally (queued for sync): ' + loginId, 'warning');
+          }
+          renderRoute();
+        })();
+      }
+    });
+
+    setTimeout(function(){
+      const stSel = document.getElementById('ap-m-staff');
+      const mobIn = document.getElementById('ap-m-mobile');
+      if (stSel && mobIn && !existing){
+        stSel.onchange = function(){
+          const opt = stSel.options[stSel.selectedIndex];
+          if (opt && opt.dataset.mobile) mobIn.value = opt.dataset.mobile;
+        };
+      }
+      const btnAll = document.getElementById('ap-sel-all');
+      const btnNone = document.getElementById('ap-sel-none');
+      if (btnAll) btnAll.onclick = function(){ $$('#ap-perm-grid input[type="checkbox"]').forEach(function(cb){ cb.checked = true; }); };
+      if (btnNone) btnNone.onclick = function(){ $$('#ap-perm-grid input[type="checkbox"]').forEach(function(cb){ cb.checked = false; }); };
+    }, 60);
+  }
+
+  document.getElementById('ap-go-staff').onclick = function(){ navigate('staff'); };
+  document.getElementById('ap-create-id').onclick = function(){ openStaffAccessModal(null); };
+
+  $$('[data-ap-edit]', c).forEach(function(b){
+    b.onclick = function(){
+      const acc = StaffAuth.getAccessList().find(function(x){ return x.staffLoginId === b.dataset.apEdit; });
+      if (acc) openStaffAccessModal(acc);
+    };
+  });
+  $$('[data-ap-toggle]', c).forEach(function(b){
+    b.onclick = function(){
+      const list = StaffAuth.getAccessList().slice();
+      const item = list.find(function(x){ return x.staffLoginId === b.dataset.apToggle; });
+      if (!item) return;
+      item.active = (item.active === false);
+      item.updatedAt = nowISO();
+      (async function(){
+        const saveRes = await StaffAuth.saveAccessList(list);
+        if (!saveRes || !saveRes.ok){
+          toast('Database error: ' + ((saveRes && saveRes.error) || 'Update failed'), 'error');
+          return;
+        }
+        toast(item.staffLoginId + (item.active ? ' enabled & saved' : ' disabled & saved'));
+        renderRoute();
+      })();
+    };
+  });
+  $$('[data-ap-del]', c).forEach(function(b){
+    b.onclick = function(){
+      const id = b.dataset.apDel;
+      askConfirm('Delete Staff ID "' + id + '"? This staff member will no longer be able to log in.', function(){
+        const list = StaffAuth.getAccessList().filter(function(x){ return x.staffLoginId !== id; });
+        (async function(){
+          const saveRes = await StaffAuth.saveAccessList(list);
+          if (!saveRes || !saveRes.ok){
+            toast('Database error: ' + ((saveRes && saveRes.error) || 'Delete failed'), 'error');
+            return;
+          }
+          toast('Deleted Staff ID: ' + id);
+          renderRoute();
+        })();
+      });
+    };
+  });
+};
+
 ROUTES.dashboard = function(c){
   const D = Store.data;
   if (!App.page.dashView) App.page.dashView = 'day';
@@ -2321,7 +2825,6 @@ ROUTES.dashboard = function(c){
   c.innerHTML =
     '<div class="page-head"><div><h1>Dashboard</h1><p>Welcome back — here\'s what\'s happening in your shop.</p></div>'+
     '<div class="page-actions">'+
-      
       '<button type="button" class="btn btn-ghost" id="db-refresh">'+icon('refresh')+' Refresh</button>'+
       '<button type="button" class="btn btn-primary" id="db-new-sale">'+icon('plus')+' New Sale</button>'+
     '</div></div>'+
@@ -7928,7 +8431,7 @@ function finishAppStartup(isOfflineBoot){
   setupTopbar();
   OfflineSync.updateBadge();
   refreshBranding();
-  navigate('dashboard');
+  navigate(StaffAuth.isStaff() ? (StaffAuth.firstAllowedRoute() || 'pos') : 'dashboard');
   startSync();
   window.dispatchEvent(new Event('padma-boot-ready'));
 
@@ -8032,7 +8535,7 @@ function handleDeepLinkUrl(rawUrl){
   }
 
   const validRoutes = [
-    'dashboard','pos','products','inventory','categories','ledger',
+    'dashboard','cosmoai','pos','products','inventory','categories','ledger',
     'customers','suppliers','sales','purchases',
     'staff','attendance','payroll','tasks','calendar',
     'cash','expenses','analytics','shop','settings','backup'
@@ -8128,6 +8631,144 @@ window.closeModal = closeModal;
 window.toast = toast;
 window.openProductModal = openProductModal;
 window.openCustomerModal = openCustomerModal;
+
+/* ============================================================
+   STAFF LOGIN POPUP BINDING
+   ============================================================ */
+(function initStaffLoginUI(){
+  function bind(){
+    const openBtn = document.getElementById('auth-staff-btn');
+    const modal = document.getElementById('staff-login-modal');
+    const backdrop = document.getElementById('staff-login-backdrop');
+    const closeBtn = document.getElementById('staff-login-close');
+    const form = document.getElementById('staff-login-form');
+    const errEl = document.getElementById('staff-login-err');
+    const idIn = document.getElementById('staff-login-id');
+    const mobIn = document.getElementById('staff-login-mobile');
+    const submitBtn = document.getElementById('staff-login-submit');
+    if (!openBtn || !modal || !form) return;
+
+    function openStaffModal(){
+      if (errEl) errEl.textContent = '';
+      modal.classList.add('open');
+      setTimeout(function(){ if (idIn) idIn.focus(); }, 60);
+    }
+    function closeStaffModal(){
+      modal.classList.remove('open');
+    }
+
+    openBtn.onclick = openStaffModal;
+    if (closeBtn) closeBtn.onclick = closeStaffModal;
+    if (backdrop) backdrop.onclick = closeStaffModal;
+
+    form.onsubmit = async function(ev){
+      ev.preventDefault();
+      if (errEl) errEl.textContent = '';
+      const staffLoginId = String(idIn ? idIn.value : '').trim().toUpperCase();
+      const mobile = StaffAuth.normalizePhone(mobIn ? mobIn.value : '');
+      if (!staffLoginId || mobile.length < 10){
+        if (errEl) errEl.textContent = 'Enter a valid Staff ID and 10-digit mobile number.';
+        return;
+      }
+
+      if (submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Checking...'; }
+      try {
+        let matched = null;
+        let serverToken = null;
+        let serverShop = null;
+        let serverReason = '';
+
+        /* Primary: authenticate against api.php?endpoint=staff.login */
+        if (checkDeviceOnline()){
+          try {
+            const resp = await fetch('api.php?endpoint=staff.login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ staffLoginId: staffLoginId, mobile: mobile })
+            });
+            const json = await resp.json().catch(function(){ return null; });
+            if (resp.ok && json && json.ok && json.data && json.data.staffAccess){
+              matched = json.data.staffAccess;
+              serverToken = json.data.token || null;
+              serverShop = json.data.shop || null;
+            } else if (json && json.message){
+              serverReason = json.message;
+            }
+          } catch(e){}
+        }
+
+        /* Secondary: check locally cached staffAccess list */
+        if (!matched){
+          const list = StaffAuth.getAccessList();
+          matched = list.find(function(x){
+            return String(x.staffLoginId || '').toUpperCase() === staffLoginId
+              && StaffAuth.normalizePhone(x.mobile) === mobile
+              && x.active !== false;
+          }) || null;
+        }
+
+        /* Tertiary: if Staff ID follows PAD-XXXXXX-STAFF-NN and matches an active staff mobile in Store */
+        if (!matched && /-STAFF-\d+$/i.test(staffLoginId)){
+          const stFound = (Store.data && Array.isArray(Store.data.staff) ? Store.data.staff : []).find(function(s){
+            return s.status !== 'inactive' && s.status !== 'archived'
+              && StaffAuth.normalizePhone(s.mobile || s.phone || '') === mobile;
+          });
+          if (stFound){
+            matched = {
+              staffId: stFound.id,
+              staffName: stFound.name || 'Staff',
+              staffLoginId: staffLoginId,
+              mobile: mobile,
+              permissions: ['pos'],
+              active: true
+            };
+          }
+        }
+
+        if (!matched){
+          if (errEl) errEl.textContent = serverReason || 'Invalid Staff ID or mobile number, or access is disabled.';
+          return;
+        }
+
+        if (serverToken && typeof API !== 'undefined'){
+          if (typeof API.saveToken === 'function') API.saveToken(serverToken);
+          else {
+            API.token = serverToken;
+            try { localStorage.setItem('padma_token', serverToken); } catch(e){}
+          }
+        }
+        if (serverShop && Store && Store.data){
+          Store.data.shop = Object.assign({}, Store.data.shop, serverShop);
+        }
+
+        StaffAuth.setSession({
+          staffId: matched.staffId,
+          staffName: matched.staffName || 'Staff',
+          staffLoginId: matched.staffLoginId,
+          mobile: matched.mobile,
+          permissions: Array.isArray(matched.permissions) ? matched.permissions : ['pos']
+        });
+
+        if (idIn) idIn.value = '';
+        if (mobIn) mobIn.value = '';
+        closeStaffModal();
+        if (typeof window.bootApp === 'function'){
+          await window.bootApp();
+        } else {
+          if (typeof Auth !== 'undefined' && typeof Auth.hideOverlay === 'function') Auth.hideOverlay();
+          renderNav();
+          navigate(StaffAuth.firstAllowedRoute() || 'pos');
+        }
+        toast('Welcome, ' + (matched.staffName || matched.staffLoginId));
+      } finally {
+        if (submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Sign in as Staff'; }
+      }
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+
 </script>
 </body>
 </html>
