@@ -1,4 +1,37 @@
 'use strict';
+
+const PADMA_REMOTE_ORIGIN = 'https://padma.cosmonika.com';
+
+function resolveServerUrl(relPath){
+  try {
+    const proto = (window.location && window.location.protocol) || '';
+    if (proto === 'http:' || proto === 'https:'){
+      return relPath;
+    }
+  } catch(e){}
+  const clean = String(relPath || '').replace(/^\/+/, '');
+  return PADMA_REMOTE_ORIGIN + '/' + clean;
+}
+
+async function parseJsonResponse(res){
+  let raw = '';
+  try {
+    raw = await res.text();
+  } catch(e){
+    throw new Error('Network error — unable to read server response');
+  }
+  const trimmed = String(raw || '').trim();
+  if (!trimmed){
+    throw new Error('Empty server response (HTTP ' + res.status + ')');
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch(e){
+    const snippet = trimmed.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    throw new Error(snippet ? ('Server error: ' + snippet) : ('Invalid server response (HTTP ' + res.status + ')'));
+  }
+}
+
 const API = {
   base: 'api.php',
   token: null,
@@ -8,7 +41,7 @@ const API = {
 
   async call(endpoint, data, opts){
     opts = opts || {};
-    const url = this.base + '?endpoint=' + encodeURIComponent(endpoint);
+    const url = resolveServerUrl(this.base) + '?endpoint=' + encodeURIComponent(endpoint);
     const headers = {};
     if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
     let body;
@@ -26,13 +59,13 @@ const API = {
       Auth.showOverlay();
       throw new Error('Session expired. Please log in again.');
     }
-    let json; try { json = await res.json(); } catch(e){ throw new Error('Invalid server response'); }
+    const json = await parseJsonResponse(res);
     if (!json || json.ok !== true) throw new Error((json && json.message) || 'Request failed');
     return json.data;
   },
 
   async staffLogin(staffLoginId, mobile){
-    const url = this.base + '?endpoint=staff.login';
+    const url = resolveServerUrl(this.base) + '?endpoint=staff.login';
     let res;
     try {
       res = await fetch(url, {
@@ -44,8 +77,7 @@ const API = {
     } catch(e){
       throw new Error('Network error — check your connection');
     }
-    let json;
-    try { json = await res.json(); } catch(e){ throw new Error('Invalid server response'); }
+    const json = await parseJsonResponse(res);
     if (!res.ok || !json || json.ok !== true){
       throw new Error((json && json.message) || 'Invalid Staff ID or mobile number');
     }
@@ -105,12 +137,13 @@ const Auth = {
     if (!sid || !em || !pw){ err.textContent='Please fill all fields'; return; }
     btn.disabled = true; btn.textContent = 'Signing in...';
     try {
-      const r = await fetch('auth.php?action=login', {
+      const r = await fetch(resolveServerUrl('auth.php?action=login'), {
         method:'POST',
         headers:{'Content-Type':'application/json'},
+        credentials:'omit',
         body: JSON.stringify({shop_id:sid, email:em, password:pw})
       });
-      const j = await r.json();
+      const j = await parseJsonResponse(r);
       if (!j.ok) throw new Error(j.message || 'Login failed');
       /* Always clear any previous staff session when logging in as Shop Owner */
       try { localStorage.removeItem('padma_staff_session'); } catch(e){}
@@ -133,10 +166,15 @@ const Auth = {
     const sid = prompt('Enter your Shop ID (e.g. PAD-100001):'); if (!sid) return;
     const em = prompt('Enter the registered email:'); if (!em) return;
     try {
-      const r = await fetch('auth.php?action=forgot', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid.trim(), email:em.trim()}) });
-      const j = await r.json();
+      const r = await fetch(resolveServerUrl('auth.php?action=forgot'), {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        credentials:'omit',
+        body: JSON.stringify({shop_id:sid.trim(), email:em.trim()})
+      });
+      const j = await parseJsonResponse(r);
       alert(j.ok ? j.data.message : (j.message || 'Request failed'));
-    } catch(e){ alert('Network error'); }
+    } catch(e){ alert(e.message || 'Network error'); }
   },
   async logout(){
     const tok = API.token || '';
@@ -155,7 +193,13 @@ const Auth = {
     if (window.Store) Store.data = window.DEFAULTS ? window.DEFAULTS() : {};
     this.showOverlay();
     if (tok){
-      try { await fetch('auth.php?action=logout', {method:'POST', headers:{'Authorization':'Bearer '+tok}}); } catch(e){}
+      try {
+        await fetch(resolveServerUrl('auth.php?action=logout'), {
+          method:'POST',
+          credentials:'omit',
+          headers:{'Authorization':'Bearer '+tok}
+        });
+      } catch(e){}
     }
   },
   showOverlay(){
@@ -203,8 +247,13 @@ const Auth = {
       const err = document.getElementById('reg-err'); err.textContent='';
       if (!sid){ err.textContent='Enter your Shop ID'; return; }
       try {
-        const r = await fetch('auth.php?action=check-shop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid})});
-        const j = await r.json();
+        const r = await fetch(resolveServerUrl('auth.php?action=check-shop'), {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          credentials:'omit',
+          body: JSON.stringify({shop_id: sid})
+        });
+        const j = await parseJsonResponse(r);
         if (!j.ok) throw new Error(j.message || 'Invalid Shop ID');
         if (j.data.has_password) { err.textContent = 'Password already set. Use login or Forgot password.'; return; }
         document.getElementById('reg-info').textContent = 'Shop: '+j.data.shop_name+' · Email: '+j.data.email_masked+' · Mobile: '+j.data.mobile_masked;
@@ -221,8 +270,13 @@ const Auth = {
       if (p1.length < 8){ err.textContent='Password must be at least 8 characters'; return; }
       if (p1 !== p2){ err.textContent='Passwords do not match'; return; }
       try {
-        const r = await fetch('auth.php?action=set-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid, password:p1, password2:p2})});
-        const j = await r.json();
+        const r = await fetch(resolveServerUrl('auth.php?action=set-password'), {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          credentials:'omit',
+          body: JSON.stringify({shop_id: sid, password:p1, password2:p2})
+        });
+        const j = await parseJsonResponse(r);
         if (!j.ok) throw new Error(j.message || 'Failed');
         this.closeRegister();
         document.getElementById('auth-shopid').value = sid;
