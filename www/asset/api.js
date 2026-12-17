@@ -1,9 +1,6 @@
 'use strict';
-const API_BASE = 'https://padma.cosmonika.com';
-const AUTH_URL = API_BASE + '/auth.php';
-
 const API = {
-  base: API_BASE + '/api.php',
+  base: 'api.php',
   token: null,
   loadToken(){ try{ this.token = localStorage.getItem('padma_token') || null; }catch(e){ this.token=null; } },
   saveToken(t){ this.token=t; try{ localStorage.setItem('padma_token', t); }catch(e){} },
@@ -23,17 +20,46 @@ const API = {
     try { res = await fetch(url, { method: opts.method||'POST', headers, body, credentials:'omit' }); }
     catch(e){ throw new Error('Network error — check your connection'); }
 
-    if (res.status === 401) { this.clearToken(); Auth.showOverlay(); throw new Error('Session expired. Please log in again.'); }
+    if (res.status === 401) {
+      this.clearToken();
+      try { localStorage.removeItem('padma_staff_session'); } catch(e){}
+      Auth.showOverlay();
+      throw new Error('Session expired. Please log in again.');
+    }
     let json; try { json = await res.json(); } catch(e){ throw new Error('Invalid server response'); }
     if (!json || json.ok !== true) throw new Error((json && json.message) || 'Request failed');
     return json.data;
   },
 
+  async staffLogin(staffLoginId, mobile){
+    const url = this.base + '?endpoint=staff.login';
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staffLoginId, mobile }),
+        credentials: 'omit'
+      });
+    } catch(e){
+      throw new Error('Network error — check your connection');
+    }
+    let json;
+    try { json = await res.json(); } catch(e){ throw new Error('Invalid server response'); }
+    if (!res.ok || !json || json.ok !== true){
+      throw new Error((json && json.message) || 'Invalid Staff ID or mobile number');
+    }
+    if (json.data && json.data.token){
+      this.saveToken(json.data.token);
+    }
+    return json.data;
+  },
+
   bootstrap(){ return this.call('bootstrap', {}); },
-  crud(entity, op, id, data){ return this.call('crud', {entity, op, id, data: data||{}}); },
   saveSale(sale){ return this.call('sale.create', {sale}); },
   cancelSale(id){ return this.call('sale.cancel', {id}); },
   savePurchase(purchase){ return this.call('purchase.create', {purchase}); },
+  crud(entity, op, id, data){ return this.call('crud', {entity, op, id, data: data||{}}); },
   purchasePayment(id, amount, method, reference){ return this.call('purchase.payment', {id, amount, method, reference}); },
   attendanceBulk(records){ return this.call('attendance.bulk', {records}); },
   payrollGenerate(month, year, recoverAdvances, rows){ return this.call('payroll.generate', {month, year, recoverAdvances: recoverAdvances||[], rows: rows||[]}); },
@@ -46,7 +72,10 @@ const API = {
 
 const Auth = {
   overlay: null,
+  _inited: false,
   init(){
+    if (this._inited) return;
+    this._inited = true;
     this.overlay = document.getElementById('auth-overlay');
     const form = document.getElementById('auth-form');
     if (form) form.addEventListener('submit', e => { e.preventDefault(); this.handleLogin(); });
@@ -55,6 +84,18 @@ const Auth = {
     const f = document.getElementById('auth-forgot');
     if (f) f.addEventListener('click', e => { e.preventDefault(); this.handleForgot(); });
   },
+  _resetLoginUI(){
+    const btn = document.getElementById('auth-login-btn');
+    if (btn){ btn.disabled = false; btn.textContent = 'Login'; }
+    const err = document.getElementById('auth-err');
+    if (err) err.textContent = '';
+    const sBtn = document.getElementById('staff-login-submit');
+    if (sBtn){ sBtn.disabled = false; sBtn.textContent = 'Sign in as Staff'; }
+    const sErr = document.getElementById('staff-login-err');
+    if (sErr) sErr.textContent = '';
+    const sModal = document.getElementById('staff-login-modal');
+    if (sModal) sModal.classList.remove('open');
+  },
   async handleLogin(){
     const sid = document.getElementById('auth-shopid').value.trim();
     const em  = document.getElementById('auth-email').value.trim();
@@ -62,38 +103,72 @@ const Auth = {
     const err = document.getElementById('auth-err'); err.textContent = '';
     const btn = document.getElementById('auth-login-btn');
     if (!sid || !em || !pw){ err.textContent='Please fill all fields'; return; }
-    btn.disabled = true; const orig = btn.textContent; btn.textContent = 'Signing in...';
+    btn.disabled = true; btn.textContent = 'Signing in...';
     try {
-      const r = await fetch(AUTH_URL + '?action=login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid, email:em, password:pw}) });
+      const r = await fetch('auth.php?action=login', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({shop_id:sid, email:em, password:pw})
+      });
       const j = await r.json();
       if (!j.ok) throw new Error(j.message || 'Login failed');
+      /* Always clear any previous staff session when logging in as Shop Owner */
+      try { localStorage.removeItem('padma_staff_session'); } catch(e){}
+      if (window.StaffAuth && typeof window.StaffAuth.clearSession === 'function'){
+        window.StaffAuth.clearSession();
+      }
       API.saveToken(j.data.token);
       document.getElementById('auth-shopid').value='';
       document.getElementById('auth-email').value='';
       document.getElementById('auth-pass').value='';
       await window.bootApp();
-    } catch(e){ err.textContent = e.message; btn.disabled=false; btn.textContent=orig; }
+    } catch(e){
+      err.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Login';
+    }
   },
   async handleForgot(){
     const sid = prompt('Enter your Shop ID (e.g. PAD-100001):'); if (!sid) return;
     const em = prompt('Enter the registered email:'); if (!em) return;
     try {
-      const r = await fetch(AUTH_URL + '?action=forgot', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid.trim(), email:em.trim()}) });
+      const r = await fetch('auth.php?action=forgot', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id:sid.trim(), email:em.trim()}) });
       const j = await r.json();
       alert(j.ok ? j.data.message : (j.message || 'Request failed'));
     } catch(e){ alert('Network error'); }
   },
   async logout(){
-    try { await fetch(AUTH_URL + '?action=logout', {method:'POST', headers:{'Authorization':'Bearer '+(API.token||'')}}); } catch(e){}
+    const tok = API.token || '';
     API.clearToken();
+    try { localStorage.removeItem('padma_staff_session'); } catch(e){}
+    if (window.StaffAuth && typeof window.StaffAuth.clearSession === 'function'){
+      window.StaffAuth.clearSession();
+    }
     if (window.__padma_sync_timer){ clearInterval(window.__padma_sync_timer); window.__padma_sync_timer = null; }
-    this.showOverlay();
-    if (window.Store) Store.data = window.DEFAULTS ? window.DEFAULTS() : {};
-    const c = document.getElementById('page-content'); if (c) c.innerHTML='';
+    document.body.classList.remove('pos-active');
+    const c = document.getElementById('page-content');
+    if (c){ c.classList.remove('pos-active'); c.innerHTML=''; }
     const n = document.getElementById('nav'); if (n) n.innerHTML='';
+    const sb = document.getElementById('sidebar'); if (sb) sb.classList.remove('open');
+    const am = document.getElementById('avatar-menu'); if (am) am.classList.remove('open');
+    if (window.Store) Store.data = window.DEFAULTS ? window.DEFAULTS() : {};
+    this.showOverlay();
+    if (tok){
+      try { await fetch('auth.php?action=logout', {method:'POST', headers:{'Authorization':'Bearer '+tok}}); } catch(e){}
+    }
   },
-  showOverlay(){ const el = document.getElementById('auth-overlay'); if (el) el.style.display='flex'; document.body.style.overflow='hidden'; },
-  hideOverlay(){ const el = document.getElementById('auth-overlay'); if (el) el.style.display='none'; document.body.style.overflow=''; },
+  showOverlay(){
+    this._resetLoginUI();
+    const el = document.getElementById('auth-overlay');
+    if (el) el.style.display='flex';
+    document.body.style.overflow='hidden';
+  },
+  hideOverlay(){
+    const el = document.getElementById('auth-overlay');
+    if (el) el.style.display='none';
+    document.body.style.overflow='';
+  },
 
   openRegister(){
     const m = document.getElementById('reg-modal'); if (m) m.style.display='flex';
@@ -128,7 +203,7 @@ const Auth = {
       const err = document.getElementById('reg-err'); err.textContent='';
       if (!sid){ err.textContent='Enter your Shop ID'; return; }
       try {
-        const r = await fetch(AUTH_URL + '?action=check-shop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid})});
+        const r = await fetch('auth.php?action=check-shop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid})});
         const j = await r.json();
         if (!j.ok) throw new Error(j.message || 'Invalid Shop ID');
         if (j.data.has_password) { err.textContent = 'Password already set. Use login or Forgot password.'; return; }
@@ -146,7 +221,7 @@ const Auth = {
       if (p1.length < 8){ err.textContent='Password must be at least 8 characters'; return; }
       if (p1 !== p2){ err.textContent='Passwords do not match'; return; }
       try {
-        const r = await fetch(AUTH_URL + '?action=set-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid, password:p1, password2:p2})});
+        const r = await fetch('auth.php?action=set-password', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({shop_id: sid, password:p1, password2:p2})});
         const j = await r.json();
         if (!j.ok) throw new Error(j.message || 'Failed');
         this.closeRegister();
