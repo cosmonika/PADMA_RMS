@@ -3399,24 +3399,28 @@ ROUTES.pos = function(c){
     }, 50);
   };
   document.getElementById('pos-cat').onchange = function(e){ catFilter = e.target.value; renderGrid(); };
+  const isDesktopElectron = !!(window.padmaDesktop && window.padmaDesktop.isWindows);
   const camBtn = document.getElementById('pos-cam-scan-btn');
-  if (camBtn) camBtn.onclick = function(){
-    const isDesktopElectron = !!(window.padmaDesktop && window.padmaDesktop.isWindows);
-    const isNativeApp = isAndroidApp() || isDesktopElectron;
-    if (!isNativeApp){
-      openModal({
-        title: 'App Required',
-        body: '<p style="font-size:13.5px;line-height:1.6">You need to have the <b>Android app</b> or <b>Windows version</b> to use this camera barcode scanner feature.</p>',
-        saveText: 'OK',
-        onSave: function(){ return true; }
-      });
-      return;
+  if (camBtn){
+    if (isDesktopElectron){
+      camBtn.style.display = 'none';
+    } else {
+      camBtn.onclick = function(){
+        if (!isAndroidApp()){
+          openModal({
+            title: 'App Required',
+            body: '<p style="font-size:13.5px;line-height:1.6">You need to have the <b>Android app</b> or <b>Windows version</b> to use this camera barcode scanner feature.</p>',
+            saveText: 'OK',
+            onSave: function(){ return true; }
+          });
+          return;
+        }
+        openCameraScannerModal(function(prod){
+          addToCart(prod);
+        });
+      };
     }
-    openCameraScannerModal(function(prod){
-      addToCart(prod);
-      playScanBeep();
-    });
-  };
+  }
 
   /* ---------------- Mobile bar / drawer ---------------- */
   const barInfo = document.getElementById('pos-cart-bar-info');
@@ -3650,15 +3654,34 @@ ROUTES.pos = function(c){
   renderGrid();
   renderCart();
 
-  /* ---------------- Keyboard shortcuts ---------------- */
+  /* ---------------- Keyboard shortcuts + Windows/HID scanner ---------------- */
+  let __hidBuf = '', __hidLastTs = 0;
   document.onkeydown = function(e){
     if(App.route!=='pos'){ document.onkeydown=null; return; }
-    if(e.key==='F2'){ e.preventDefault(); const el=document.getElementById('pos-search'); if(el) el.focus(); }
-    if(e.key==='F9'){ e.preventDefault(); const el=document.querySelector('[data-pay]'); if(el) el.click(); else { const dr = document.getElementById('pos-cart-bar-pay'); if(dr) dr.click(); } }
+    if(e.key==='F2'){ e.preventDefault(); const el=document.getElementById('pos-search'); if(el) el.focus(); return; }
+    if(e.key==='F9'){ e.preventDefault(); const el=document.querySelector('[data-pay]'); if(el) el.click(); else { const dr = document.getElementById('pos-cart-bar-pay'); if(dr) dr.click(); } return; }
     if(e.key==='Escape'){
       closeModal();
       const dr = document.getElementById('pos-cart-drawer');
       if(dr) dr.classList.remove('open');
+      return;
+    }
+    const active = document.activeElement;
+    const inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+    if (inInput) return;
+    const now = Date.now();
+    if (now - __hidLastTs > 80) __hidBuf = '';
+    __hidLastTs = now;
+    if (e.key === 'Enter' && __hidBuf.length >= 4){
+      const code = __hidBuf.trim().toLowerCase();
+      __hidBuf = '';
+      const exact = D.products.find(function(p){
+        return p.status !== 'archived' && (String(p.barcode||'').trim().toLowerCase() === code || String(p.sku||'').trim().toLowerCase() === code);
+      });
+      if (exact){ addToCart(exact); playScanBeep(); toast('Added ' + exact.name, 'success'); }
+      else { toast('Product not found for barcode: ' + code, 'warning'); }
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey){
+      __hidBuf += e.key;
     }
   };
 };
@@ -9251,20 +9274,41 @@ document.addEventListener('click', function(ev){
 });
 
 
+function isValidEan13(code){
+  if (!/^\d{13}$/.test(code)) return true;
+  let sumOdd = 0, sumEven = 0;
+  for (let i = 0; i < 12; i++){
+    const d = code.charCodeAt(i) - 48;
+    if (i % 2 === 0) sumOdd += d;
+    else sumEven += d;
+  }
+  const check = (10 - ((sumOdd + sumEven * 3) % 10)) % 10;
+  return check === (code.charCodeAt(12) - 48);
+}
+
 function openCameraScannerModal(onScanned){
   const scannedList = [];
+  let totalAdded = 0;
   const body =
     '<div style="display:flex;flex-direction:column;gap:12px">' +
-      '<video id="padma-cam-video" autoplay playsinline muted style="width:100%;max-height:260px;background:#000;border-radius:10px;object-fit:cover"></video>' +
+      '<div style="position:relative;width:100%;min-height:220px;max-height:270px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center">' +
+        '<video id="padma-cam-video" autoplay playsinline muted disablepicturepicture controlslist="nodownload noplaybackrate nofullscreen" style="width:100%;height:240px;object-fit:cover;display:block"></video>' +
+        '<div id="padma-cam-placeholder" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text-2);background:var(--surface-2)">' +
+          icon('eye', 28) +
+          '<span style="font-size:12.5px;font-weight:600">Align barcode inside frame</span>' +
+        '</div>' +
+      '</div>' +
       '<div style="display:flex;gap:8px">' +
-        '<input id="padma-cam-manual" placeholder="Scan or type barcode / SKU and press Enter..." style="flex:1;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)">' +
+        '<input id="padma-cam-manual" placeholder="Manual barcode / SKU + Enter..." style="flex:1;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)">' +
         '<button type="button" class="btn btn-primary btn-sm" id="padma-cam-add">Add</button>' +
       '</div>' +
       '<div class="card"><div class="card-head"><h3>Scanned Products (<span id="padma-cam-cnt">0</span>)</h3></div><div class="card-body" id="padma-cam-list" style="max-height:200px;overflow-y:auto;font-size:12.5px">No items scanned yet.</div></div>' +
     '</div>';
   let stream = null;
   let rafId = null;
+  let active = true;
   function stopCam(){
+    active = false;
     if (rafId) cancelAnimationFrame(rafId);
     if (stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
   }
@@ -9284,39 +9328,73 @@ function openCameraScannerModal(onScanned){
     const cntEl = document.getElementById('padma-cam-cnt');
     const inp = document.getElementById('padma-cam-manual');
     const addBtn = document.getElementById('padma-cam-add');
-    let lastCode = '', lastTs = 0;
-    function handleCode(raw){
+    const ph = document.getElementById('padma-cam-placeholder');
+    let lastAddedCode = '', lastAddedTs = 0;
+    let prevCandidate = '', prevHits = 0;
+    let missCode = '', missTs = 0;
+
+    function handleCode(raw, isManual){
       const code = String(raw||'').trim().toLowerCase();
       if (!code) return;
+      if (!isManual && !isValidEan13(code)) return;
       const now = Date.now();
-      if (code === lastCode && now - lastTs < 1200) return;
-      lastCode = code; lastTs = now;
+      if (code === lastAddedCode && now - lastAddedTs < 1400) return;
+
       const prod = (Store.data.products || []).find(function(p){
         return p.status !== 'archived' && (String(p.barcode||'').trim().toLowerCase() === code || String(p.sku||'').trim().toLowerCase() === code);
       });
-      if (!prod){ toast('Product not found for barcode: ' + raw, 'warning'); return; }
+      if (!prod){
+        if (isManual || code !== missCode || now - missTs > 2500){
+          missCode = code; missTs = now;
+          toast('Product not found for barcode: ' + raw, 'warning');
+        }
+        return;
+      }
+      lastAddedCode = code; lastAddedTs = now;
+      totalAdded += 1;
       const ex = scannedList.find(function(x){ return x.id === prod.id; });
       if (ex) ex.qty++; else scannedList.push({ id: prod.id, name: prod.name, barcode: prod.barcode || prod.sku || '', price: prod.sellingPrice || 0, qty: 1 });
-      if (cntEl) cntEl.textContent = String(scannedList.reduce(function(s,x){ return s+x.qty; }, 0));
+      if (cntEl) cntEl.textContent = String(totalAdded);
       if (listEl) listEl.innerHTML = scannedList.map(function(x){
         return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><b>'+esc(x.name)+'</b><span>'+money(x.price)+' × '+x.qty+'</span></div>';
       }).join('');
       if (onScanned) onScanned(prod);
+      toast('Added ' + prod.name + ' (' + totalAdded + ' scanned)', 'success');
     }
-    if (inp) inp.onkeydown = function(e){ if (e.key === 'Enter'){ e.preventDefault(); handleCode(inp.value); inp.value = ''; } };
-    if (addBtn && inp) addBtn.onclick = function(){ handleCode(inp.value); inp.value = ''; };
+
+    if (inp) inp.onkeydown = function(e){ if (e.key === 'Enter'){ e.preventDefault(); handleCode(inp.value, true); inp.value = ''; } };
+    if (addBtn && inp) addBtn.onclick = function(){ handleCode(inp.value, true); inp.value = ''; };
+
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(s){
+        if (!active){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
         stream = s;
         const vid = document.getElementById('padma-cam-video');
-        if (vid){ vid.srcObject = s; }
+        if (vid){
+          vid.removeAttribute('controls');
+          vid.srcObject = s;
+          vid.play().catch(function(){});
+        }
+        if (ph) ph.style.display = 'none';
         if ('BarcodeDetector' in window){
-          const det = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code'] });
+          const det = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39'] });
+          let busy = false;
           const tick = function(){
-            if (!stream || !vid) return;
-            det.detect(vid).then(function(codes){
-              if (codes && codes.length) handleCode(codes[0].rawValue);
-            }).catch(function(){});
+            if (!active || !stream || !vid) return;
+            if (!busy && vid.readyState >= 2){
+              busy = true;
+              det.detect(vid).then(function(codes){
+                if (codes && codes.length){
+                  const val = String(codes[0].rawValue || '').trim();
+                  if (val === prevCandidate) prevHits++;
+                  else { prevCandidate = val; prevHits = 1; }
+                  if (prevHits >= 2){
+                    prevHits = 0;
+                    handleCode(val, false);
+                  }
+                }
+              }).catch(function(){}).finally(function(){ busy = false; });
+            }
             rafId = requestAnimationFrame(tick);
           };
           rafId = requestAnimationFrame(tick);
@@ -9326,6 +9404,273 @@ function openCameraScannerModal(onScanned){
       });
     }
   }, 80);
+}
+
+/* ============================================================
+   STICKER / LABEL PRINTER (SEPARATE FROM 80MM THERMAL BILLS)
+   Supports USB, Bluetooth (Label Printer), Qty count, and Vector SVG download
+   ============================================================ */
+function buildStickerSvg(prod, widthMm, heightMm){
+  const code = String(prod.barcode || prod.sku || ('200' + String(Date.now()).slice(-9))).trim();
+  const w = Math.max(35, Number(widthMm) || 50);
+  const h = Math.max(15, Number(heightMm) || 30);
+  const shopName = String((Store.data.shop && Store.data.shop.name) || 'PADMA STORE').trim();
+  const prodName = String(prod.name || 'Product').trim();
+  const priceText = 'MRP ' + money(prod.mrp || prod.sellingPrice || 0);
+
+  // Determine layout density based on sticker size
+  const isBig = (w >= 50 && h >= 30);
+  const isWide = (w >= 70 && h <= 24);
+  const padX = isBig ? 4.2 : 3.0;
+  const padY = isBig ? 2.4 : 1.6;
+
+  // Build balanced, truly centered bar sequence from code digits/chars
+  const pattern = [];
+  const srcChars = code.length ? code : '8901764012600';
+  // Left guard
+  pattern.push(1.3, 0.9, 1.3, 0.9);
+  for (let i = 0; i < srcChars.length; i++){
+    const v = srcChars.charCodeAt(i);
+    const b1 = ((v % 3) === 0 ? 1.8 : ((v % 2) === 0 ? 1.2 : 0.8));
+    const s1 = ((v % 5) === 0 ? 1.1 : 0.75);
+    const b2 = (((v >> 1) % 3) === 0 ? 1.6 : 0.95);
+    const s2 = 0.8;
+    pattern.push(b1, s1, b2, s2);
+  }
+  // Right guard
+  pattern.push(1.3, 0.9, 1.3);
+
+  const rawTotalUnits = pattern.reduce(function(a, b){ return a + b; }, 0);
+  const maxBarWidth = w - (padX * 2) - (isWide ? 24 : 2);
+  const unitW = maxBarWidth / rawTotalUnits;
+  const actualBarWidth = rawTotalUnits * unitW;
+  const barStartX = isWide ? (w - padX - actualBarWidth) : ((w - actualBarWidth) / 2);
+
+  // Vertical layout coordinates
+  let shopY, nameY, barY, barH, codeY, priceY;
+  let shopSize, nameSize, codeSize, priceSize;
+
+  if (isWide){
+    // Horizontal wide tag (e.g. 80x20, 100x15)
+    shopSize = Math.min(3.0, h * 0.16);
+    nameSize = Math.min(2.6, h * 0.14);
+    codeSize = Math.min(2.8, h * 0.15);
+    priceSize = Math.min(3.2, h * 0.18);
+    barY = padY;
+    barH = Math.max(6, h - padY * 2 - codeSize - 1.4);
+    codeY = barY + barH + codeSize + 0.5;
+    shopY = h * 0.30;
+    nameY = h * 0.54;
+    priceY = h * 0.80;
+  } else {
+    // Standard / square / compact (e.g. 50x30, 40x20)
+    shopSize = Math.min(3.3, h * 0.115);
+    nameSize = Math.min(2.8, h * 0.095);
+    codeSize = Math.min(3.0, h * 0.105);
+    priceSize = Math.min(3.1, h * 0.11);
+    shopY = padY + shopSize;
+    nameY = shopY + nameSize + (isBig ? 0.9 : 0.6);
+    barY = nameY + (isBig ? 1.8 : 1.2);
+    const footerReserve = codeSize + priceSize + (isBig ? 3.2 : 2.1);
+    barH = Math.max(6.5, h - barY - footerReserve);
+    codeY = barY + barH + codeSize + 0.55;
+    priceY = h - padY - 0.15;
+  }
+
+  let barsSvg = '';
+  let cx = barStartX;
+  for (let i = 0; i < pattern.length; i++){
+    const segW = pattern[i] * unitW;
+    if (i % 2 === 0){
+      barsSvg += '<rect x="' + cx.toFixed(3) + '" y="' + barY.toFixed(3) + '" width="' + segW.toFixed(3) + '" height="' + barH.toFixed(3) + '" fill="#111827"/>';
+    }
+    cx += segW;
+  }
+
+  // Optional logo for bigger standard stickers
+  let headerSvg = '';
+  if (isWide){
+    const leftTextX = padX;
+    headerSvg =
+      '<text x="' + leftTextX + '" y="' + shopY.toFixed(2) + '" text-anchor="start" font-family="Arial,Helvetica,sans-serif" font-size="' + shopSize.toFixed(2) + '" font-weight="800" fill="#111827">' + esc(shopName.slice(0, 18)) + '</text>' +
+      '<text x="' + leftTextX + '" y="' + nameY.toFixed(2) + '" text-anchor="start" font-family="Arial,Helvetica,sans-serif" font-size="' + nameSize.toFixed(2) + '" font-weight="500" fill="#374151">' + esc(prodName.slice(0, 18)) + '</text>' +
+      '<text x="' + leftTextX + '" y="' + priceY.toFixed(2) + '" text-anchor="start" font-family="Arial,Helvetica,sans-serif" font-size="' + priceSize.toFixed(2) + '" font-weight="800" fill="#111827">' + esc(priceText) + '</text>';
+  } else {
+    headerSvg +=
+      '<text x="' + (w/2).toFixed(2) + '" y="' + shopY.toFixed(2) + '" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="' + shopSize.toFixed(2) + '" font-weight="800" fill="#111827">' + esc(shopName.slice(0, 26)) + '</text>';
+    headerSvg += '<text x="' + (w/2).toFixed(2) + '" y="' + nameY.toFixed(2) + '" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="' + nameSize.toFixed(2) + '" font-weight="500" fill="#374151">' + esc(prodName.slice(0, 30)) + '</text>';
+  }
+
+  const codeCenterX = isWide ? (barStartX + actualBarWidth / 2) : (w / 2);
+  const footerSvg =
+    '<text x="' + codeCenterX.toFixed(2) + '" y="' + codeY.toFixed(2) + '" text-anchor="middle" font-family="Courier New,monospace" font-size="' + codeSize.toFixed(2) + '" font-weight="700" letter-spacing="0.45" fill="#111827">' + esc(code) + '</text>' +
+    (isWide ? '' : '<text x="' + (w/2).toFixed(2) + '" y="' + priceY.toFixed(2) + '" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="' + priceSize.toFixed(2) + '" font-weight="800" fill="#111827">' + esc(priceText) + '</text>');
+
+  return '<svg id="padma-sticker-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + 'mm" height="' + h + 'mm" style="background:#ffffff;border-radius:4px;display:block;margin:0 auto">' +
+    '<rect x="0.35" y="0.35" width="' + (w - 0.7).toFixed(2) + '" height="' + (h - 0.7).toFixed(2) + '" rx="1.2" fill="#ffffff" stroke="#d1d5db" stroke-width="0.35"/>' +
+    headerSvg +
+    barsSvg +
+    footerSvg +
+  '</svg>';
+}
+
+function downloadStickerPng(prod, widthMm, heightMm){
+  const w = Math.max(35, Number(widthMm) || 50);
+  const h = Math.max(15, Number(heightMm) || 30);
+  // 300 DPI equivalent exact sticker-only rasterization (12 px per mm)
+  const scale = 12;
+  const pxW = Math.round(w * scale);
+  const pxH = Math.round(h * scale);
+
+  const svgStr = buildStickerSvg(prod, w, h)
+    .replace('width="' + w + 'mm"', 'width="' + pxW + '"')
+    .replace('height="' + h + 'mm"', 'height="' + pxH + '"')
+    .replace('stroke="#d1d5db"', 'stroke="#e5e7eb"');
+
+  const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const img = new Image();
+  img.onload = function(){
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = pxW;
+      canvas.height = pxH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, pxW, pxH);
+      ctx.drawImage(img, 0, 0, pxW, pxH);
+      canvas.toBlob(function(pngBlob){
+        URL.revokeObjectURL(url);
+        if (!pngBlob){ toast('Could not generate PNG image', 'error'); return; }
+        downloadBlob(pngBlob, 'barcode-' + (prod.barcode || prod.sku || prod.id) + '-' + w + 'x' + h + 'mm.png');
+      }, 'image/png', 1.0);
+    } catch(e){
+      URL.revokeObjectURL(url);
+      toast('PNG export failed: ' + (e.message || e), 'error');
+    }
+  };
+  img.onerror = function(){
+    URL.revokeObjectURL(url);
+    toast('Could not render barcode PNG', 'error');
+  };
+  img.src = url;
+}
+
+function openBarcodeLabelModal(prod){
+  let labelMode = 'bluetooth';
+  let labelSize = '50x30';
+  let savedLabelBt = '';
+  try {
+    labelMode = localStorage.getItem('padma_label_printer_mode') || 'bluetooth';
+    labelSize = localStorage.getItem('padma_label_size') || '50x30';
+    savedLabelBt = localStorage.getItem('padma_bt_label_printer') || '';
+  } catch(e){}
+
+  const dims = labelSize.split('x');
+  const wMm = Number(dims[0]) || 50;
+  const hMm = Number(dims[1]) || 30;
+
+  const body =
+    '<div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="inv-toolbar" style="margin-bottom:0">' +
+        '<div class="inv-size-pills" id="lbl-mode-pills">' +
+          '<button type="button" data-lmode="bluetooth" class="'+(labelMode==='bluetooth'?'active':'')+'">Bluetooth Label</button>' +
+          '<button type="button" data-lmode="usb" class="'+(labelMode==='usb'?'active':'')+'">USB Label</button>' +
+        '</div>' +
+        '<button type="button" class="btn btn-sm btn-ghost" id="lbl-dl-png">' + icon('download', 14) + ' Download HD PNG</button>' +
+      '</div>' +
+      '<div class="form-grid">' +
+        field('Sticker Size', selectEl('labelSize', [
+          {value:'50x30', label:'50 × 30 mm (Standard)'},
+          {value:'40x20', label:'40 × 20 mm (Compact)'},
+          {value:'80x20', label:'80 × 20 mm (Wide / Cable)'},
+          {value:'100x15', label:'100 × 15 mm (Jewellery)'}
+        ], labelSize, 'id="lbl-size-sel"')) +
+        field('How Many Stickers to Print', input('labelQty', '1', 'number', 'id="lbl-qty-in" min="1" max="500" required'), {req:true}) +
+        (hasNativeAndroidPrint() ? field('Dedicated Label Printer', '<div style="display:flex;gap:6px"><select id="lbl-printer-sel" style="flex:1;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)"></select><button type="button" class="btn btn-ghost btn-sm" id="lbl-printer-ref">'+icon('refresh',14)+'</button></div>', {full:true}) : '') +
+      '</div>' +
+      '<div id="lbl-preview-wrap" style="padding:18px;background:var(--surface-2);border-radius:10px;text-align:center;display:flex;align-items:center;justify-content:center;overflow-x:auto">' + buildStickerSvg(prod, wMm, hMm) + '</div>' +
+      '<small style="color:var(--text-3)">Exports exact-size 300 DPI PNG sticker only (no blank white screen) for use in any label printer app.</small>' +
+    '</div>';
+
+  openModal({
+    title: 'Sticker Label Printer — ' + prod.name,
+    size: 'lg',
+    body: body,
+    saveText: 'Print Stickers',
+    onSave: function(data){
+      const qty = Math.max(1, Math.min(500, parseInt(data.labelQty, 10) || 1));
+      const sz = (document.getElementById('lbl-size-sel') || {}).value || labelSize;
+      const [sw, sh] = sz.split('x').map(Number);
+      try {
+        localStorage.setItem('padma_label_printer_mode', labelMode);
+        localStorage.setItem('padma_label_size', sz);
+      } catch(e){}
+      const sel = document.getElementById('lbl-printer-sel');
+      const targetId = sel ? sel.value : savedLabelBt;
+      if (hasNativeAndroidPrint() && labelMode === 'bluetooth' && targetId){
+        try { localStorage.setItem('padma_bt_label_printer', targetId); } catch(e){}
+      }
+      const code = String(prod.barcode || prod.sku || ('200' + String(Date.now()).slice(-9)));
+      const pseudoSale = {
+        invoiceNo: 'LBL-' + code,
+        date: nowISO(),
+        customerName: prod.name,
+        items: [{ name: prod.name, qty: qty, price: prod.mrp || prod.sellingPrice || 0, lineTotal: (prod.mrp || prod.sellingPrice || 0) * qty }],
+        subtotal: 0, discount: 0, tax: 0, total: 0, amountPaid: 0, balance: 0
+      };
+      const wrap = document.createElement('div');
+      wrap.className = 'invoice ' + ((sw || 50) <= 58 ? 'thermal-58' : 'thermal-80');
+      let stickersHtml = '';
+      for (let i = 0; i < qty; i++){
+        stickersHtml += '<div style="page-break-after:always;margin-bottom:6px">' + buildStickerSvg(prod, sw || 50, sh || 30) + '</div>';
+      }
+      wrap.innerHTML = stickersHtml;
+      printInvoiceHtml(wrap, (sw || 50) <= 58 ? '58mm' : '80mm', pseudoSale, { mode: labelMode, targetId: targetId });
+      return false;
+    }
+  });
+
+  setTimeout(function(){
+    function refreshPreview(){
+      const sz = (document.getElementById('lbl-size-sel') || {}).value || '50x30';
+      const [sw, sh] = sz.split('x').map(Number);
+      const wrap = document.getElementById('lbl-preview-wrap');
+      if (wrap) wrap.innerHTML = buildStickerSvg(prod, sw || 50, sh || 30);
+    }
+    const szSel = document.getElementById('lbl-size-sel');
+    if (szSel) szSel.onchange = refreshPreview;
+    $$('#lbl-mode-pills button').forEach(function(btn){
+      btn.onclick = function(){
+        labelMode = btn.dataset.lmode;
+        $$('#lbl-mode-pills button').forEach(function(b){ b.classList.toggle('active', b.dataset.lmode === labelMode); });
+        populateLabelPrinters();
+      };
+    });
+    function populateLabelPrinters(){
+      if (!hasNativeAndroidPrint()) return;
+      const sel = document.getElementById('lbl-printer-sel');
+      if (!sel) return;
+      let info = { bluetooth:[], usb:[] };
+      try { info = JSON.parse(window.PadmaNativePrint.getPrinters() || '{}'); } catch(e){}
+      if (labelMode === 'usb'){
+        const list = info.usb || [];
+        sel.innerHTML = list.length ? list.map(function(u){ return '<option value="'+esc(String(u.deviceId))+'">'+esc(u.name)+'</option>'; }).join('') : '<option value="">No USB label printer</option>';
+      } else {
+        const list = info.bluetooth || [];
+        sel.innerHTML = list.length ? list.map(function(b){ return '<option value="'+esc(b.address)+'"'+(b.address===savedLabelBt?' selected':'')+'>'+esc(b.name)+'</option>'; }).join('') : '<option value="">No paired Bluetooth label printer</option>';
+      }
+    }
+    populateLabelPrinters();
+    const refBtn = document.getElementById('lbl-printer-ref');
+    if (refBtn) refBtn.onclick = function(){ if (window.PadmaNativePrint) window.PadmaNativePrint.requestBluetoothPermission(); populateLabelPrinters(); };
+    const dlBtn = document.getElementById('lbl-dl-png');
+    if (dlBtn) dlBtn.onclick = function(){
+      const sz = (document.getElementById('lbl-size-sel') || {}).value || '50x30';
+      const [sw, sh] = sz.split('x').map(Number);
+      downloadStickerPng(prod, sw || 50, sh || 30);
+    };
+  }, 60);
 }
 
 ROUTES.settings = ROUTES.settings || function(c){
