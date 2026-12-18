@@ -550,7 +550,7 @@ jobs:
                       "     print: function() {" +
                       "       if (printed || !html) return;" +
                       "       printed = true;" +
-                      "       var match = html.match(/<title>([\\\\s\\\\S]*?)<\\\\/title>/i);" +
+                      "       var match = html.match(/<title>([\\s\\S]*?)<\\/title>/i);" +
                       "       var title = match ? match[1] : 'PADMA Invoice';" +
                       "       window.PadmaNativePrint.printHtml(html, title);" +
                       "     }" +
@@ -1088,6 +1088,7 @@ jobs:
               ET.SubElement(root, "uses-permission", attrs)
 
           ensure_permission("android.permission.POST_NOTIFICATIONS")
+          ensure_permission("android.permission.CAMERA")
           ensure_permission("android.permission.SCHEDULE_EXACT_ALARM")
           ensure_permission("android.permission.WRITE_EXTERNAL_STORAGE", {"maxSdkVersion": "28"})
           ensure_permission("android.permission.BLUETOOTH", {"maxSdkVersion": "30"})
@@ -1106,6 +1107,7 @@ jobs:
 
           ensure_feature("android.hardware.usb.host")
           ensure_feature("android.hardware.bluetooth")
+          ensure_feature("android.hardware.camera.any")
 
           app = root.find("application")
           if app is None:
