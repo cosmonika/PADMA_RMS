@@ -1032,6 +1032,29 @@ const $ = function(sel,el){ return (el||document).querySelector(sel); };
 const $$ = function(sel,el){ return Array.prototype.slice.call((el||document).querySelectorAll(sel)); };
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function uid(p){ p=p||'id'; return p+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function getPadmaDeviceCode(){
+  try {
+    let code = localStorage.getItem('padma_device_code');
+    if (!code){
+      code = Math.random().toString(36).slice(2, 6).toUpperCase();
+      localStorage.setItem('padma_device_code', code);
+    }
+    return code;
+  } catch(e){ return 'DEV1'; }
+}
+function playScanBeep(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine'; osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.07);
+  } catch(e){}
+}
 
 function todayISO(){ return localDateKey(new Date()); }
 
@@ -1237,7 +1260,7 @@ function DEFAULTS(){
     settings:{ theme:'light', lowStockThreshold:5, allowNegativeStock:false, defaultTax:0, onboardingDone:false, invoiceFooter:'Thank you for shopping with us!' },
     categories:[], products:[], customers:[], suppliers:[], staff:[],
     sales:[], purchases:[], stockMovements:[], attendance:[], payroll:[],
-    cashTxns:[], expenses:[], tasks:[], events:[], audit:[], heldBills:[],
+    cashTxns:[], expenses:[], tasks:[], events:[], audit:[], heldBills:[], salesReturns:[], dayCloses:[],
     serverTime:null
   };
 }
@@ -1498,6 +1521,8 @@ const OfflineSync = {
     if (item.op === 'attendance.bulk')  return API.attendanceBulk(item.records);
     if (item.op === 'payroll.generate') return API.payrollGenerate(item.month, item.year, item.recoverAdvances, item.rows);
     if (item.op === 'payroll.pay')      return API.payrollPay(item.id);
+    if (item.op === 'sale.return')      return API.saveSaleReturn(item.saleReturn);
+    if (item.op === 'dayclose.save')    return API.saveDayClose(item.dayClose);
     if (item.op === 'settings.update')  return API.updateSettings(item.shop || {}, item.settings || {});
     return Promise.resolve();
   },
@@ -1598,7 +1623,7 @@ const Store = {
       };
     }
     if (boot.settings) d.settings = Object.assign({}, d.settings, boot.settings);
-    ['categories','products','customers','suppliers','staff','sales','purchases','stockMovements','attendance','payroll','cashTxns','expenses','tasks','events','heldBills'].forEach(function(k){
+    ['categories','products','customers','suppliers','staff','sales','purchases','stockMovements','attendance','payroll','cashTxns','expenses','tasks','events','heldBills','salesReturns','dayCloses'].forEach(function(k){
       d[k] = Array.isArray(boot[k]) ? boot[k] : [];
     });
     d.serverTime = boot.serverTime || nowISO();
@@ -2200,6 +2225,7 @@ const NAV = [
   {route:'calendar',label:'Calendar',icon:'calendar'},
   {group:'Finance'},
   {route:'cash',label:'Cash Management',icon:'banknote'},
+  {route:'dayclose',label:'Day Close / Z-Report',icon:'clock'},
   {route:'expenses',label:'Expenses',icon:'dollar'},
   {route:'analytics',label:'Analytics & Reports',icon:'chart'},
   {group:'System'},
@@ -2972,7 +2998,12 @@ ROUTES.pos = function(c){
   }
 
   c.innerHTML =
-    '<div class="page-head"><div><h1>Billing / POS</h1><p>Fast counter billing · F2 search · F9 pay</p></div></div>'+
+    '<div class="page-head"><div><h1>Billing / POS</h1><p>Fast counter billing · F2 search/scan · Enter add · F9 pay</p></div>' +
+    '<div class="page-actions">' +
+      '<button type="button" class="btn btn-ghost" id="pos-hold-btn">' + icon('clock', 15) + ' Hold Bill</button>' +
+      '<button type="button" class="btn btn-ghost" id="pos-recall-btn">' + icon('receipt', 15) + ' Held Bills (<span id="pos-held-cnt">' + ((D.heldBills||[]).length) + '</span>)</button>' +
+      '<button type="button" class="btn btn-ghost" id="pos-cam-scan-btn">' + icon('eye', 15) + ' Scan Barcode</button>' +
+    '</div></div>'+
     '<div class="pos-layout">'+
       '<div class="pos-products">'+
         '<div class="pos-search">'+
@@ -3277,8 +3308,115 @@ ROUTES.pos = function(c){
   }
 
   /* ---------------- Filters ---------------- */
-  document.getElementById('pos-search').oninput = function(e){ search = e.target.value; renderGrid(); };
+  const posSearchEl = document.getElementById('pos-search');
+  posSearchEl.oninput = function(e){ search = e.target.value; renderGrid(); };
+  posSearchEl.onkeydown = function(e){
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      const q = String(posSearchEl.value || '').trim().toLowerCase();
+      if (!q) return;
+      const exact = D.products.find(function(p){
+        return p.status !== 'archived' && (
+          String(p.barcode || '').trim().toLowerCase() === q ||
+          String(p.sku || '').trim().toLowerCase() === q
+        );
+      });
+      if (exact){
+        addToCart(exact);
+        playScanBeep();
+        toast('Added: ' + exact.name);
+        posSearchEl.value = '';
+        search = '';
+        renderGrid();
+      } else {
+        toast('Barcode/SKU not found: ' + posSearchEl.value.trim(), 'warning');
+      }
+    }
+  };
+  const holdBtn = document.getElementById('pos-hold-btn');
+  if (holdBtn) holdBtn.onclick = function(){
+    if (!App.pos.cart.length){ toast('Cart is empty — nothing to hold', 'warning'); return; }
+    const hb = {
+      id: uid('hb'),
+      cart: JSON.parse(JSON.stringify(App.pos.cart)),
+      customerId: App.pos.customerId || null,
+      discount: +App.pos.discount || 0,
+      additionalCharges: +App.pos.additionalCharges || 0,
+      heldAt: nowISO()
+    };
+    Store.add('held_bills', hb);
+    App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
+    const cntEl = document.getElementById('pos-held-cnt');
+    if (cntEl) cntEl.textContent = String((Store.data.heldBills || []).length);
+    renderCart();
+    toast('Bill parked on Hold');
+  };
+  const recallBtn = document.getElementById('pos-recall-btn');
+  if (recallBtn) recallBtn.onclick = function(){
+    const list = Store.data.heldBills || [];
+    if (!list.length){ toast('No held bills', 'info'); return; }
+    const rows = list.map(function(hb){
+      const cu = hb.customerId ? Store.find('customers', hb.customerId) : null;
+      const items = Array.isArray(hb.cart) ? hb.cart : [];
+      const tot = sum(items, function(it){ return (Number(it.price)||0) * (Number(it.qty)||0); }) - (Number(hb.discount)||0) + (Number(hb.additionalCharges)||0);
+      return '<tr><td>' + fmtDateTime(hb.heldAt || hb.createdAt) + '</td><td>' + esc(cu ? cu.name : 'Walk-in') + '</td><td class="num">' + items.length + '</td><td class="num"><b>' + money(tot) + '</b></td>' +
+        '<td><div class="tbl-actions">' +
+          '<button type="button" class="btn btn-sm btn-primary" data-hb-load="' + esc(hb.id) + '">Recall</button>' +
+          '<button type="button" class="btn-icon" data-hb-del="' + esc(hb.id) + '">' + icon('trash', 14) + '</button>' +
+        '</div></td></tr>';
+    }).join('');
+    openModal({
+      title: 'Held Bills (' + list.length + ')',
+      size: 'lg',
+      body: '<div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr><th>Held At</th><th>Customer</th><th class="num">Items</th><th class="num">Est. Total</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'
+    });
+    setTimeout(function(){
+      $$('[data-hb-load]').forEach(function(b){
+        b.onclick = function(){
+          const hb = Store.find('held_bills', b.dataset.hbLoad);
+          if (!hb) return;
+          App.pos.cart = JSON.parse(JSON.stringify(Array.isArray(hb.cart) ? hb.cart : []));
+          App.pos.customerId = hb.customerId || '';
+          App.pos.discount = Number(hb.discount) || 0;
+          App.pos.additionalCharges = Number(hb.additionalCharges) || 0;
+          Store.remove('held_bills', hb.id);
+          const cntEl = document.getElementById('pos-held-cnt');
+          if (cntEl) cntEl.textContent = String((Store.data.heldBills || []).length);
+          closeModal();
+          renderCart();
+          toast('Held bill recalled to cart');
+        };
+      });
+      $$('[data-hb-del]').forEach(function(b){
+        b.onclick = function(){
+          Store.remove('held_bills', b.dataset.hbDel);
+          const cntEl = document.getElementById('pos-held-cnt');
+          if (cntEl) cntEl.textContent = String((Store.data.heldBills || []).length);
+          closeModal();
+          toast('Held bill removed');
+        };
+      });
+    }, 50);
+  };
   document.getElementById('pos-cat').onchange = function(e){ catFilter = e.target.value; renderGrid(); };
+  const camBtn = document.getElementById('pos-cam-scan-btn');
+  if (camBtn) camBtn.onclick = function(){
+    const isDesktopElectron = !!(window.padmaDesktop && window.padmaDesktop.isWindows);
+    const isNativeApp = isAndroidApp() || isDesktopElectron;
+    if (!isNativeApp){
+      openModal({
+        title: 'App Required',
+        body: '<p style="font-size:13.5px;line-height:1.6">You need to have the <b>Android app</b> or <b>Windows version</b> to use this camera barcode scanner feature.</p>',
+        saveText: 'OK',
+        onSave: function(){ return true; }
+      });
+      return;
+    }
+    openCameraScannerModal(function(prod){
+      addToCart(prod);
+      playScanBeep();
+    });
+  };
 
   /* ---------------- Mobile bar / drawer ---------------- */
   const barInfo = document.getElementById('pos-cart-bar-info');
@@ -3322,7 +3460,9 @@ ROUTES.pos = function(c){
     '<div style="text-align:center;padding:8px 0 16px"><div style="font-size:12px;color:var(--text-3)">Amount due</div><div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div></div>'+
     '<div class="form-grid">'+
       field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
-      field('Amount Received', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
+      field('Amount', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
+      field('Split Method (Optional)', selectEl('method2',[{value:'',label:'— None —'},{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],''))+
+      field('Split Amount', input('amountPaid2','0','number','min="0" step="0.01"'))+
       field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
       field('Notes', input('notes','','text','placeholder="Optional"'))+
     '</div>'+
@@ -3331,11 +3471,16 @@ ROUTES.pos = function(c){
   openModal({
     title:'Complete Payment', body:body, saveText:'Complete Sale',
     onSave: function(data, form){
-      const amtPaid = +data.amountPaid||0;
+      const amt1 = Math.max(0, +data.amountPaid||0);
       const method = data.method;
-      if(amtPaid<=0){ toast('Enter amount received','error'); return false; }
-      if(method!=='Credit' && amtPaid < total-0.01){ toast('Amount received is less than total','error'); return false; }
-      if(method==='Credit' && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
+      const method2 = data.method2 || '';
+      const amt2 = method2 ? Math.max(0, +data.amountPaid2||0) : 0;
+      const totalTendered = amt1 + amt2;
+      if(totalTendered <= 0){ toast('Enter amount received','error'); return false; }
+      const hasCredit = (method === 'Credit' && amt1 > 0) || (method2 === 'Credit' && amt2 > 0);
+      if(hasCredit && !App.pos.customerId){ toast('Select a customer for credit sale','error'); return false; }
+      if(!hasCredit && totalTendered < total - 0.01){ toast('Total received is less than bill total','error'); return false; }
+      const amtPaid = totalTendered;
 
       const sale = {
         customerId: App.pos.customerId||null,
@@ -3372,9 +3517,22 @@ ROUTES.pos = function(c){
         totalIGST: gst.totalIGST,
         totalGST: gst.totalGST,
         rateBreakdown: gst.rateBreakdown,
-        payments: [{method:method, amount: method==='Credit'?0:Math.min(amtPaid,total), reference:data.reference||'', change:Math.max(0, amtPaid-total)}],
-        amountPaid: method==='Credit' ? 0 : Math.min(amtPaid,total),
-        balance: method==='Credit' ? total : Math.max(0, total-amtPaid),
+        payments: (function(){
+          const arr = [];
+          if (amt1 > 0) arr.push({method:method, amount:amt1, reference:data.reference||'', change:0});
+          if (method2 && amt2 > 0) arr.push({method:method2, amount:amt2, reference:data.reference||'', change:0});
+          if (!arr.length) arr.push({method:method, amount:0, reference:'', change:0});
+          if (!hasCredit && totalTendered > total) arr[0].change = +(totalTendered - total).toFixed(2);
+          return arr;
+        })(),
+        amountPaid: (function(){
+          const nonCred = (method==='Credit'?0:amt1) + (method2 && method2!=='Credit'?amt2:0);
+          return Math.min(total, +nonCred.toFixed(2));
+        })(),
+        balance: (function(){
+          const nonCred = (method==='Credit'?0:amt1) + (method2 && method2!=='Credit'?amt2:0);
+          return Math.max(0, +(total - nonCred).toFixed(2));
+        })(),
         notes: data.notes||''
       };
 
@@ -3417,7 +3575,8 @@ ROUTES.pos = function(c){
           customer.totalPurchases = (customer.totalPurchases || 0) + total;
           customer.transactions = (customer.transactions || 0) + 1;
           customer.lastPurchaseAt = saleRecord.date;
-          if (method === 'Credit') customer.balance = (customer.balance || 0) + total;
+          const credAdded = hasCredit ? Math.max(0, total - saleRecord.amountPaid) : 0;
+          if (credAdded > 0) customer.balance = (Number(customer.balance) || 0) + credAdded;
         }
         OfflineSync.saveSnapshot();
         App.pos.cart = []; App.pos.discount = 0; App.pos.additionalCharges = 0; App.pos.customerId = '';
@@ -3429,7 +3588,7 @@ ROUTES.pos = function(c){
       function saveSaleOffline(){
         const prefix = Store.data.shop.invoicePrefix || 'INV';
         const invNum = Number(Store.data.shop.invoiceNext) || 1;
-        const offlineInvNo = prefix + '-OFF-' + String(invNum).padStart(5, '0');
+        const offlineInvNo = prefix + '-OFF-' + getPadmaDeviceCode() + '-' + String(invNum).padStart(5, '0');
         const localSale = Object.assign({}, sale, {
           invoiceNo: offlineInvNo,
           status: 'completed',
@@ -3467,9 +3626,23 @@ ROUTES.pos = function(c){
     }
   });
   setTimeout(function(){
-    const inp = document.querySelector('input[name=amountPaid]');
+    const form = document.getElementById('modal-form');
     const chg = document.getElementById('chg');
-    if(inp && chg) inp.oninput = function(){ const v=+inp.value||0; chg.textContent = money(Math.max(0,v-total)); };
+    if(!form || !chg) return;
+    function calcSplitPreview(){
+      const m1 = (form.querySelector('select[name=method]')||{}).value || 'Cash';
+      const m2 = (form.querySelector('select[name=method2]')||{}).value || '';
+      const a1 = Math.max(0, +(form.querySelector('input[name=amountPaid]')||{}).value || 0);
+      const a2 = m2 ? Math.max(0, +(form.querySelector('input[name=amountPaid2]')||{}).value || 0) : 0;
+      const hasCredit = (m1 === 'Credit' && a1 > 0) || (m2 === 'Credit' && a2 > 0);
+      const nonCredit = (m1 === 'Credit' ? 0 : a1) + (m2 && m2 !== 'Credit' ? a2 : 0);
+      const changeAmt = hasCredit ? 0 : Math.max(0, (a1 + a2) - total);
+      const creditDue = hasCredit ? Math.max(0, total - nonCredit) : 0;
+      chg.innerHTML = money(changeAmt) + (hasCredit ? ' <span style="color:var(--warning);margin-left:8px">Credit Balance: <b>' + money(creditDue) + '</b></span>' : '');
+    }
+    ['method','method2'].forEach(function(n){ const el = form.querySelector('select[name='+n+']'); if(el) el.onchange = calcSplitPreview; });
+    ['amountPaid','amountPaid2'].forEach(function(n){ const el = form.querySelector('input[name='+n+']'); if(el) el.oninput = calcSplitPreview; });
+    calcSplitPreview();
   },60);
 }
 
@@ -4359,9 +4532,10 @@ if(q){ const ql=q.toLowerCase(); list = list.filter(function(p){ return [p.name,
         '<td class="num">'+money(p.purchasePrice||0)+'</td>'+
         '<td class="num">'+money(p.sellingPrice||0)+'</td>'+
         '<td>'+status+'</td>'+
-        '<td><div class="tbl-actions"><button type="button" class="btn-icon" data-edit="'+p.id+'" title="Edit">'+icon('edit')+'</button><button type="button" class="btn-icon" data-del="'+p.id+'" title="Delete">'+icon('trash')+'</button></div></td></tr>';
+        '<td><div class="tbl-actions"><button type="button" class="btn-icon" data-bclabel="'+p.id+'" title="Print Barcode Label">'+icon('printer')+'</button><button type="button" class="btn-icon" data-edit="'+p.id+'" title="Edit">'+icon('edit')+'</button><button type="button" class="btn-icon" data-del="'+p.id+'" title="Delete">'+icon('trash')+'</button></div></td></tr>';
     });
     tbody.innerHTML = html;
+    $$('[data-bclabel]', tbody).forEach(function(b){ b.onclick = function(){ const p=Store.find('products',b.dataset.bclabel); if(p) openBarcodeLabelModal(p); }; });
     $$('[data-edit]', tbody).forEach(function(b){ b.onclick = function(){ const p=Store.find('products',b.dataset.edit); if(p) openProductModal(p); }; });
     $$('[data-del]', tbody).forEach(function(b){ b.onclick = function(){
       const p = Store.find('products', b.dataset.del);
@@ -5531,12 +5705,35 @@ ROUTES.sales = function(c){
         '<td class="num">'+(s.balance>0?'<span class="badge badge-warning">'+money(s.balance)+'</span>':'—')+'</td>'+
         '<td><span class="badge '+(s.status==='cancelled'?'badge-danger':'badge-success')+'">'+esc(s.status||'completed')+'</span></td>'+
         '<td><div class="tbl-actions"><button type="button" class="btn-icon" data-print="'+s.id+'" title="View / Print">'+icon('printer')+'</button>'+
-        (s.status!=='cancelled'?'<button type="button" class="btn-icon" data-cancel="'+s.id+'" title="Cancel">'+icon('xcircle')+'</button>':'')+'</div></td></tr>';
+        (s.status!=='cancelled'?'<button type="button" class="btn-icon" data-return="'+s.id+'" title="Return Items / Credit Note">'+icon('refresh')+'</button><button type="button" class="btn-icon" data-cancel="'+s.id+'" title="Cancel">'+icon('xcircle')+'</button>':'')+'</div></td></tr>';
     });
   } else { html = '<tr><td colspan="8"><div class="tbl-empty">'+icon('receipt')+'<div>No sales yet</div></div></td></tr>'; }
-  c.innerHTML = '<div class="page-head"><div><h1>Sales</h1><p>'+list.length+' invoices</p></div><div class="page-actions"><button type="button" class="btn btn-primary" id="new-sale">'+icon('plus')+' New Sale</button></div></div><div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+html+'</tbody></table></div></div>';
+  const retHours = Math.max(0, Number((D.settings && D.settings.returnWindowHours) != null ? D.settings.returnWindowHours : 24));
+  const qVal = String(App.page.salesSearch || '').trim().toLowerCase();
+  const filtered = qVal ? list.filter(function(s){
+    return [s.invoiceNo, s.customerName, s.status].some(function(v){ return String(v||'').toLowerCase().indexOf(qVal) > -1; });
+  }) : list;
+  let fHtml = '';
+  if (filtered.length){
+    filtered.forEach(function(s){
+      const ageHours = (Date.now() - new Date(s.date || s.createdAt || 0).getTime()) / 3600000;
+      const canRet = s.status !== 'cancelled' && (retHours === 0 || ageHours <= retHours);
+      fHtml += '<tr><td><b>'+esc(s.invoiceNo)+'</b></td><td>'+fmtDateTime(s.date)+'</td><td>'+esc(s.customerName||'Walk-in')+'</td>'+
+        '<td class="num">'+money(s.total)+'</td><td class="num">'+money(s.amountPaid)+'</td>'+
+        '<td class="num">'+(s.balance>0?'<span class="badge badge-warning">'+money(s.balance)+'</span>':'—')+'</td>'+
+        '<td><span class="badge '+(s.status==='cancelled'?'badge-danger':'badge-success')+'">'+esc(s.status||'completed')+'</span></td>'+
+        '<td><div class="tbl-actions"><button type="button" class="btn-icon" data-print="'+s.id+'" title="View / Print">'+icon('printer')+'</button>'+
+        (canRet?'<button type="button" class="btn-icon" data-return="'+s.id+'" title="Return Items / Credit Note">'+icon('refresh')+'</button>':'')+
+        (s.status!=='cancelled'?'<button type="button" class="btn-icon" data-cancel="'+s.id+'" title="Cancel">'+icon('xcircle')+'</button>':'')+'</div></td></tr>';
+    });
+  } else { fHtml = '<tr><td colspan="8"><div class="tbl-empty">'+icon('receipt')+'<div>No matching sales</div></div></td></tr>'; }
+  c.innerHTML = '<div class="page-head"><div><h1>Sales</h1><p>'+filtered.length+' of '+list.length+' invoices · Return window: '+retHours+'h</p></div><div class="page-actions"><button type="button" class="btn btn-primary" id="new-sale">'+icon('plus')+' New Sale</button></div></div>'+
+    '<div class="tbl-wrap"><div class="tbl-toolbar"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="sales-search" placeholder="Search invoice #, customer..." value="'+esc(App.page.salesSearch||'')+'"></div></div><div class="tbl-scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+fHtml+'</tbody></table></div></div>';
+  const sInp = document.getElementById('sales-search');
+  if (sInp) sInp.oninput = function(e){ App.page.salesSearch = e.target.value; renderRoute(); };
   document.getElementById('new-sale').onclick = function(){ navigate('pos'); };
   $$('[data-print]').forEach(function(b){ b.onclick = function(){ const s=Store.find('sales',b.dataset.print); if(s) showInvoice(s); }; });
+  $$('[data-return]').forEach(function(b){ b.onclick = function(){ const s=Store.find('sales',b.dataset.return); if(s) openSaleReturnModal(s); }; });
   $$('[data-cancel]').forEach(function(b){ b.onclick = function(){
     const s = Store.find('sales', b.dataset.cancel);
     if(!s) return;
@@ -7503,6 +7700,8 @@ ROUTES.analytics = function(c){
       '<div><h1>Analytics & Reports</h1><p>Interactive performance intelligence, P&amp;L &amp; period comparisons</p></div>'+
       '<div class="page-actions">'+
         '<button type="button" class="btn btn-ghost" id="an-refresh">'+icon('refresh')+' Refresh</button>'+
+        '<button type="button" class="btn btn-ghost" id="an-hsn-csv">'+icon('download')+' HSN Summary</button>'+
+        '<button type="button" class="btn btn-ghost" id="an-gst-csv">'+icon('download')+' GSTR-1 B2B/B2C</button>'+
         '<button type="button" class="btn btn-primary" id="an-download">'+icon('download')+' Export CSV</button>'+
       '</div>'+
     '</div>'+
@@ -8776,6 +8975,387 @@ window.openCustomerModal = openCustomerModal;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
 })();
+
+
+/* ============================================================
+   PARTIAL SALES RETURN / CREDIT NOTE MODAL
+   ============================================================ */
+function openSaleReturnModal(sale){
+  const items = sale.items || [];
+  if (!items.length){ toast('No items on this invoice', 'warning'); return; }
+  const rows = items.map(function(it, idx){
+    return '<tr>' +
+      '<td><b>' + esc(it.name) + '</b></td>' +
+      '<td class="num">' + it.qty + '</td>' +
+      '<td class="num">' + money(it.price) + '</td>' +
+      '<td class="num"><input type="number" min="0" max="' + it.qty + '" step="1" value="0" data-ret-qty="' + idx + '" style="width:68px;height:30px;text-align:right;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--surface);color:var(--text)"></td>' +
+    '</tr>';
+  }).join('');
+  const body =
+    '<p style="font-size:12.5px;color:var(--text-2);margin-bottom:10px">Invoice <b>' + esc(sale.invoiceNo) + '</b> · Customer: <b>' + esc(sale.customerName || 'Walk-in') + '</b></p>' +
+    '<div class="tbl-wrap" style="margin-bottom:12px"><div class="tbl-scroll"><table><thead><tr><th>Item</th><th class="num">Sold Qty</th><th class="num">Rate</th><th class="num">Return Qty</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+    '<div class="form-grid">' +
+      field('Refund Method', selectEl('refundMethod', [{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Store Credit',label:'Store Credit / Adjust Balance'}], 'Cash'), {req:true}) +
+      field('Restock Returned Items', selectEl('restock', [{value:'1',label:'Yes — Add back to stock'},{value:'0',label:'No — Damaged / Scrap'}], '1')) +
+      field('Reason / Note', input('reason', '', 'text', 'placeholder="Optional"'), {full:true}) +
+    '</div>';
+  openModal({
+    title: 'Sales Return / Credit Note',
+    size: 'lg',
+    body: body,
+    saveText: 'Process Return',
+    onSave: function(data, form){
+      const retItems = [];
+      let refundAmt = 0;
+      items.forEach(function(it, idx){
+        const el = form.querySelector('[data-ret-qty="' + idx + '"]');
+        const q = el ? Math.max(0, Math.min(Number(it.qty)||0, Number(el.value)||0)) : 0;
+        if (q > 0){
+          const line = +(q * (Number(it.price)||0)).toFixed(2);
+          retItems.push({ productId: it.productId || null, name: it.name, qty: q, price: Number(it.price)||0, lineTotal: line });
+          refundAmt += line;
+        }
+      });
+      if (!retItems.length){ toast('Enter return quantity for at least one item', 'warning'); return false; }
+      const restock = data.restock === '1';
+      const retObj = {
+        id: uid('ret'),
+        returnNo: 'CN-' + Date.now().toString(36).toUpperCase(),
+        saleId: sale.id,
+        invoiceNo: sale.invoiceNo,
+        customerId: sale.customerId || null,
+        customerName: sale.customerName || 'Walk-in',
+        refundMethod: data.refundMethod || 'Cash',
+        refundAmount: +refundAmt.toFixed(2),
+        restock: restock ? 1 : 0,
+        reason: data.reason || '',
+        items: retItems,
+        date: nowISO()
+      };
+      function applyLocalRet(saved, offline){
+        if (!Array.isArray(Store.data.salesReturns)) Store.data.salesReturns = [];
+        Store.data.salesReturns.unshift(saved);
+        if (restock){
+          retItems.forEach(function(it){
+            if (!it.productId) return;
+            const p = Store.find('products', it.productId);
+            if (p) p.stock = (Number(p.stock)||0) + Number(it.qty||0);
+          });
+        }
+        if (saved.refundMethod === 'Cash' && saved.refundAmount > 0){
+          Store.data.cashTxns.unshift({ id: uid('cash'), type: 'out', amount: saved.refundAmount, method: 'Cash', category: 'Sales Return', reference: saved.returnNo, description: 'Refund ' + sale.invoiceNo, date: nowISO() });
+        }
+        if (sale.customerId && saved.refundMethod === 'Store Credit'){
+          const cu = Store.find('customers', sale.customerId);
+          if (cu) cu.balance = Math.max(0, (Number(cu.balance)||0) - saved.refundAmount);
+        }
+        OfflineSync.saveSnapshot();
+        if (offline) OfflineSync.enqueue({ op: 'sale.return', saleReturn: JSON.parse(JSON.stringify(retObj)) });
+        toast((offline ? 'Return saved offline: ' : 'Credit Note created: ') + saved.returnNo + ' (' + money(saved.refundAmount) + ')', offline ? 'warning' : 'success');
+        closeModal();
+        renderRoute();
+      }
+      if (!checkDeviceOnline() || typeof API.saveSaleReturn !== 'function'){ applyLocalRet(retObj, true); return false; }
+      API.saveSaleReturn(retObj).then(function(res){
+        applyLocalRet((res && res.saleReturn) || retObj, false);
+      }).catch(function(e){
+        if (isNetworkError(e)) applyLocalRet(retObj, true);
+        else toast('Return failed: ' + e.message, 'error');
+      });
+      return false;
+    }
+  });
+}
+
+/* ============================================================
+   BARCODE LABEL PRINT MODAL
+   ============================================================ */
+function openBarcodeLabelModal(prod){
+  const code = prod.barcode || prod.sku || ('200' + String(Date.now()).slice(-9));
+  const body =
+    '<div style="text-align:center;padding:12px">' +
+      '<div id="bc-label-print" style="display:inline-block;border:1px dashed #9ca3af;padding:14px 20px;border-radius:8px;background:#fff;color:#111;min-width:220px">' +
+        '<div style="font-size:12px;font-weight:700;margin-bottom:4px">' + esc(Store.data.shop.name || 'PADMA STORE') + '</div>' +
+        '<div style="font-size:13px;font-weight:600;margin-bottom:6px">' + esc(prod.name) + '</div>' +
+        '<div style="font-family:monospace;font-size:22px;letter-spacing:3px;font-weight:800;border-top:2px solid #111;border-bottom:2px solid #111;padding:6px 4px;margin:6px 0">' + esc(code) + '</div>' +
+        '<div style="font-size:13px;font-weight:800">MRP: ' + money(prod.mrp || prod.sellingPrice || 0) + '</div>' +
+      '</div>' +
+      '<div style="margin-top:12px;font-size:12px;color:var(--text-3)">' + (prod.barcode ? 'Using existing barcode' : 'No factory barcode set — generated internal code preview') + '</div>' +
+    '</div>';
+  openModal({
+    title: 'Barcode Label — ' + prod.name,
+    body: body,
+    saveText: 'Print Label',
+    onSave: function(){
+      const el = document.getElementById('bc-label-print');
+      if (el) printInvoiceHtml(el, '58mm', null, {});
+      return false;
+    }
+  });
+}
+
+/* ============================================================
+   SHIFT / DAY-CLOSE RECONCILIATION (Z-REPORT)
+   ============================================================ */
+ROUTES.dayclose = function(c){
+  const D = Store.data;
+  const dateKey = todayISO();
+  const todaySales = (D.sales || []).filter(function(s){ return s.status !== 'cancelled' && s.date && localDateKey(new Date(s.date)) === dateKey; });
+  let cashSales = 0, upiSales = 0, cardSales = 0, creditSales = 0;
+  let cashChangeGiven = 0;
+  todaySales.forEach(function(s){
+    (s.payments || []).forEach(function(p){
+      const a = Number(p.amount) || 0;
+      const chg = Number(p.change) || 0;
+      if (p.method === 'Cash'){ cashSales += a; cashChangeGiven += chg; }
+      else if (p.method === 'UPI') upiSales += a;
+      else if (p.method === 'Credit Card' || p.method === 'Debit Card') cardSales += a;
+      else if (p.method === 'Credit') creditSales += a;
+    });
+  });
+  cashSales = Math.max(0, +(cashSales - cashChangeGiven).toFixed(2));
+  const cashExpenses = sum((D.expenses || []).filter(function(e){ return (e.paymentMethod||'Cash') === 'Cash' && e.date && localDateKey(new Date(e.date)) === dateKey; }), function(e){ return Number(e.amount)||0; });
+  const cashReturns = sum((D.salesReturns || []).filter(function(r){ return (r.refundMethod||'Cash') === 'Cash' && r.date && localDateKey(new Date(r.date)) === dateKey; }), function(r){ return Number(r.refundAmount)||0; });
+  const openingCash = Number(localStorage.getItem('padma_opening_cash_' + dateKey) || 0);
+  const expectedCash = +(openingCash + cashSales - cashExpenses - cashReturns).toFixed(2);
+  const histRows = (D.dayCloses || []).slice(0, 20).map(function(dc){
+    const v = Number(dc.variance) || 0;
+    return '<tr><td><b>' + esc(dc.closeDate || '') + '</b></td><td class="num">' + money(dc.expectedCash||0) + '</td><td class="num">' + money(dc.actualCash||0) + '</td><td class="num" style="color:' + (v<0?'var(--danger)':v>0?'var(--success)':'var(--text-2)') + '"><b>' + (v>0?'+':'') + money(v) + '</b></td><td>' + esc(dc.closedBy||'—') + '</td></tr>';
+  }).join('') || '<tr><td colspan="5"><div class="tbl-empty">' + icon('clock') + '<div>No day-close reports yet</div></div></td></tr>';
+
+  c.innerHTML =
+    '<div class="page-head"><div><h1>Day Close / Z-Report</h1><p>Reconcile drawer cash for ' + esc(dateKey) + '</p></div></div>' +
+    '<div class="kpi-grid" style="margin-bottom:16px">' +
+      '<div class="kpi"><div class="kpi-label">Cash Sales</div><div class="kpi-value num">' + money(cashSales) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">UPI Sales</div><div class="kpi-value num">' + money(upiSales) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">Card Sales</div><div class="kpi-value num">' + money(cardSales) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">Credit Sales</div><div class="kpi-value num">' + money(creditSales) + '</div></div>' +
+    '</div>' +
+    '<div class="card" style="margin-bottom:18px"><div class="card-head"><h3>Close Today\'s Register</h3></div><div class="card-body">' +
+      '<div class="form-grid">' +
+        field('Opening Cash Float', input('dc-open', openingCash.toFixed(2), 'number', 'id="dc-open" step="0.01"')) +
+        field('Cash Expenses / Payouts', input('dc-exp', cashExpenses.toFixed(2), 'number', 'readonly')) +
+        field('Cash Returns', input('dc-ret', cashReturns.toFixed(2), 'number', 'readonly')) +
+        field('Expected Drawer Cash', input('dc-exp-cash', expectedCash.toFixed(2), 'number', 'id="dc-exp-cash" readonly style="font-weight:800"')) +
+        field('Actual Counted Cash', input('dc-actual', expectedCash.toFixed(2), 'number', 'id="dc-actual" step="0.01"')) +
+        field('Variance (Short / Excess)', input('dc-var', '0.00', 'text', 'id="dc-var" readonly style="font-weight:800"')) +
+        field('Notes', input('dc-notes', '', 'text', 'id="dc-notes" placeholder="Optional closing notes"'), {full:true}) +
+      '</div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px">' +
+        '<button type="button" class="btn btn-primary" id="dc-save">' + icon('check') + ' Save Z-Report</button>' +
+      '</div>' +
+    '</div></div>' +
+    '<div class="tbl-wrap"><div class="card-head"><h3>Recent Day-Close History</h3></div><div class="tbl-scroll"><table><thead><tr><th>Date</th><th class="num">Expected</th><th class="num">Actual</th><th class="num">Variance</th><th>Closed By</th></tr></thead><tbody>' + histRows + '</tbody></table></div></div>';
+
+  function recalcDC(){
+    const op = Number(document.getElementById('dc-open').value) || 0;
+    const exp = +(op + cashSales - cashExpenses - cashReturns).toFixed(2);
+    const act = Number(document.getElementById('dc-actual').value) || 0;
+    const v = +(act - exp).toFixed(2);
+    document.getElementById('dc-exp-cash').value = exp.toFixed(2);
+    const varEl = document.getElementById('dc-var');
+    varEl.value = (v > 0 ? '+' : '') + v.toFixed(2);
+    varEl.style.color = v < 0 ? 'var(--danger)' : (v > 0 ? 'var(--success)' : 'var(--text)');
+  }
+  document.getElementById('dc-open').oninput = function(){
+    try { localStorage.setItem('padma_opening_cash_' + dateKey, this.value); } catch(e){}
+    recalcDC();
+  };
+  document.getElementById('dc-actual').oninput = recalcDC;
+  document.getElementById('dc-save').onclick = function(){
+    const op = Number(document.getElementById('dc-open').value) || 0;
+    const exp = +(op + cashSales - cashExpenses - cashReturns).toFixed(2);
+    const act = Number(document.getElementById('dc-actual').value) || 0;
+    const dcObj = {
+      id: uid('dc'),
+      closeDate: dateKey,
+      openingCash: op,
+      cashSales: cashSales,
+      upiSales: upiSales,
+      cardSales: cardSales,
+      creditSales: creditSales,
+      cashExpenses: cashExpenses,
+      cashReturns: cashReturns,
+      expectedCash: exp,
+      actualCash: act,
+      variance: +(act - exp).toFixed(2),
+      closedBy: (StaffAuth.isStaff() ? (StaffAuth.getSession().staffName || 'Staff') : (D.shop.ownerName || 'Owner')),
+      notes: (document.getElementById('dc-notes').value || '').trim()
+    };
+    function done(saved, offline){
+      if (!Array.isArray(Store.data.dayCloses)) Store.data.dayCloses = [];
+      Store.data.dayCloses.unshift(saved);
+      OfflineSync.saveSnapshot();
+      if (offline) OfflineSync.enqueue({ op: 'dayclose.save', dayClose: JSON.parse(JSON.stringify(dcObj)) });
+      toast(offline ? 'Z-Report saved offline (queued to sync)' : 'Z-Report saved to DB', offline ? 'warning' : 'success');
+      renderRoute();
+    }
+    if (!checkDeviceOnline() || typeof API.saveDayClose !== 'function'){ done(dcObj, true); return; }
+    API.saveDayClose(dcObj).then(function(res){
+      done((res && res.dayClose) || dcObj, false);
+    }).catch(function(e){
+      if (isNetworkError(e)) done(dcObj, true);
+      else toast('Save failed: ' + e.message, 'error');
+    });
+  };
+};
+
+/* ============================================================
+   GSTR-1 / HSN SUMMARY CSV EXPORT BINDING
+   ============================================================ */
+document.addEventListener('click', function(ev){
+  const t = ev.target && ev.target.closest ? ev.target.closest('#an-hsn-csv, #an-gst-csv') : null;
+  if (!t) return;
+  const sales = (Store.data.sales || []).filter(function(s){ return s.status !== 'cancelled'; });
+  if (t.id === 'an-hsn-csv'){
+    const map = {};
+    sales.forEach(function(s){
+      (s.items || []).forEach(function(it){
+        const hsn = (it.hsn || 'UNCLASSIFIED').trim();
+        const rate = Number(it.taxRate || it.tax || 0);
+        const key = hsn + '|' + rate;
+        if (!map[key]) map[key] = { HSN: hsn, TaxRate: rate, Qty: 0, TaxableValue: 0, CGST: 0, SGST: 0, IGST: 0, TotalValue: 0 };
+        map[key].Qty += Number(it.qty) || 0;
+        map[key].TaxableValue += Number(it.taxableValue || ((Number(it.price)||0)*(Number(it.qty)||0))) || 0;
+        map[key].CGST += Number(it.cgst) || 0;
+        map[key].SGST += Number(it.sgst) || 0;
+        map[key].IGST += Number(it.igst) || 0;
+        map[key].TotalValue += Number(it.lineTotal || ((Number(it.price)||0)*(Number(it.qty)||0))) || 0;
+      });
+    });
+    const rows = Object.values(map).map(function(r){
+      return { HSN: r.HSN, TaxRate: r.TaxRate + '%', Qty: r.Qty, TaxableValue: r.TaxableValue.toFixed(2), CGST: r.CGST.toFixed(2), SGST: r.SGST.toFixed(2), IGST: r.IGST.toFixed(2), TotalValue: r.TotalValue.toFixed(2) };
+    });
+    exportCSV(rows, 'padma-hsn-summary-' + todayISO() + '.csv');
+  } else {
+    const rows = sales.map(function(s){
+      const cu = s.customerId ? Store.find('customers', s.customerId) : null;
+      const gstin = (cu && cu.gstin) ? cu.gstin : '';
+      return {
+        Type: gstin ? 'B2B' : 'B2C',
+        InvoiceNo: s.invoiceNo || '',
+        Date: fmtDate(s.date),
+        Customer: s.customerName || 'Walk-in',
+        GSTIN: gstin,
+        PlaceOfSupply: s.placeOfSupply || (Store.data.shop && Store.data.shop.state) || '',
+        TaxableValue: Number(s.totalTaxableValue || s.subtotal || 0).toFixed(2),
+        CGST: Number(s.totalCGST || 0).toFixed(2),
+        SGST: Number(s.totalSGST || 0).toFixed(2),
+        IGST: Number(s.totalIGST || 0).toFixed(2),
+        TotalGST: Number(s.totalGST || s.tax || 0).toFixed(2),
+        InvoiceTotal: Number(s.total || 0).toFixed(2)
+      };
+    });
+    exportCSV(rows, 'padma-gstr1-b2b-b2c-' + todayISO() + '.csv');
+  }
+});
+
+
+function openCameraScannerModal(onScanned){
+  const scannedList = [];
+  const body =
+    '<div style="display:flex;flex-direction:column;gap:12px">' +
+      '<video id="padma-cam-video" autoplay playsinline muted style="width:100%;max-height:260px;background:#000;border-radius:10px;object-fit:cover"></video>' +
+      '<div style="display:flex;gap:8px">' +
+        '<input id="padma-cam-manual" placeholder="Scan or type barcode / SKU and press Enter..." style="flex:1;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)">' +
+        '<button type="button" class="btn btn-primary btn-sm" id="padma-cam-add">Add</button>' +
+      '</div>' +
+      '<div class="card"><div class="card-head"><h3>Scanned Products (<span id="padma-cam-cnt">0</span>)</h3></div><div class="card-body" id="padma-cam-list" style="max-height:200px;overflow-y:auto;font-size:12.5px">No items scanned yet.</div></div>' +
+    '</div>';
+  let stream = null;
+  let rafId = null;
+  function stopCam(){
+    if (rafId) cancelAnimationFrame(rafId);
+    if (stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+  }
+  openModal({
+    title: 'Camera Barcode Scanner',
+    size: 'lg',
+    body: body,
+    saveText: 'Done',
+    onSave: function(){ stopCam(); return true; }
+  });
+  setTimeout(function(){
+    const origX = document.getElementById('modal-x');
+    const origC = document.getElementById('modal-cancel');
+    if (origX) origX.addEventListener('click', stopCam);
+    if (origC) origC.addEventListener('click', stopCam);
+    const listEl = document.getElementById('padma-cam-list');
+    const cntEl = document.getElementById('padma-cam-cnt');
+    const inp = document.getElementById('padma-cam-manual');
+    const addBtn = document.getElementById('padma-cam-add');
+    let lastCode = '', lastTs = 0;
+    function handleCode(raw){
+      const code = String(raw||'').trim().toLowerCase();
+      if (!code) return;
+      const now = Date.now();
+      if (code === lastCode && now - lastTs < 1200) return;
+      lastCode = code; lastTs = now;
+      const prod = (Store.data.products || []).find(function(p){
+        return p.status !== 'archived' && (String(p.barcode||'').trim().toLowerCase() === code || String(p.sku||'').trim().toLowerCase() === code);
+      });
+      if (!prod){ toast('Product not found for barcode: ' + raw, 'warning'); return; }
+      const ex = scannedList.find(function(x){ return x.id === prod.id; });
+      if (ex) ex.qty++; else scannedList.push({ id: prod.id, name: prod.name, barcode: prod.barcode || prod.sku || '', price: prod.sellingPrice || 0, qty: 1 });
+      if (cntEl) cntEl.textContent = String(scannedList.reduce(function(s,x){ return s+x.qty; }, 0));
+      if (listEl) listEl.innerHTML = scannedList.map(function(x){
+        return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><b>'+esc(x.name)+'</b><span>'+money(x.price)+' × '+x.qty+'</span></div>';
+      }).join('');
+      if (onScanned) onScanned(prod);
+    }
+    if (inp) inp.onkeydown = function(e){ if (e.key === 'Enter'){ e.preventDefault(); handleCode(inp.value); inp.value = ''; } };
+    if (addBtn && inp) addBtn.onclick = function(){ handleCode(inp.value); inp.value = ''; };
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(s){
+        stream = s;
+        const vid = document.getElementById('padma-cam-video');
+        if (vid){ vid.srcObject = s; }
+        if ('BarcodeDetector' in window){
+          const det = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code'] });
+          const tick = function(){
+            if (!stream || !vid) return;
+            det.detect(vid).then(function(codes){
+              if (codes && codes.length) handleCode(codes[0].rawValue);
+            }).catch(function(){});
+            rafId = requestAnimationFrame(tick);
+          };
+          rafId = requestAnimationFrame(tick);
+        }
+      }).catch(function(err){
+        toast('Camera access denied or unavailable: ' + (err && err.message || ''), 'warning');
+      });
+    }
+  }, 80);
+}
+
+ROUTES.settings = ROUTES.settings || function(c){
+  const D = Store.data;
+  const s = D.settings || {};
+  const shop = D.shop || {};
+  const retHours = (s.returnWindowHours != null) ? s.returnWindowHours : 24;
+  c.innerHTML =
+    '<div class="page-head"><div><h1>Settings</h1><p>Shop preferences, GST, and return policy</p></div></div>' +
+    '<div class="card"><div class="card-body"><div class="form-grid">' +
+      field('Sales Return Time Limit (Hours)', input('returnWindowHours', retHours, 'number', 'id="set-ret-hrs" min="0" max="720"'), {hint:'0 = unlimited, 24 = 24 hours default'}) +
+      field('Low Stock Threshold', input('lowStockThreshold', s.lowStockThreshold||5, 'number', 'id="set-low-stk" min="0"')) +
+      field('Invoice Footer', input('invoiceFooter', s.invoiceFooter||'Thank you for shopping with us!', 'text', 'id="set-footer"'), {full:true}) +
+    '</div><div style="margin-top:16px"><button type="button" class="btn btn-primary" id="set-save">Save Settings</button></div></div></div>';
+  document.getElementById('set-save').onclick = function(){
+    const patch = {
+      returnWindowHours: Math.max(0, Number(document.getElementById('set-ret-hrs').value)||0),
+      lowStockThreshold: Math.max(0, Number(document.getElementById('set-low-stk').value)||0),
+      invoiceFooter: document.getElementById('set-footer').value || 'Thank you for shopping with us!'
+    };
+    Store.data.settings = Object.assign({}, Store.data.settings, patch);
+    OfflineSync.saveSnapshot();
+    if (checkDeviceOnline() && typeof API.updateSettings === 'function'){
+      API.updateSettings(shop, Store.data.settings).then(function(){ toast('Settings saved'); }).catch(function(){ toast('Saved locally', 'warning'); });
+    } else {
+      OfflineSync.enqueue({ op: 'settings.update', shop: shop, settings: Store.data.settings });
+      toast('Settings saved offline', 'warning');
+    }
+  };
+};
 
 </script>
 </body>
