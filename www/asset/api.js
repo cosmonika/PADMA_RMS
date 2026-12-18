@@ -90,6 +90,8 @@ const API = {
   bootstrap(){ return this.call('bootstrap', {}); },
   saveSale(sale){ return this.call('sale.create', {sale}); },
   cancelSale(id){ return this.call('sale.cancel', {id}); },
+  saveSaleReturn(saleReturn){ return this.call('sale.return', {saleReturn}); },
+  saveDayClose(dayClose){ return this.call('dayclose.save', {dayClose}); },
   savePurchase(purchase){ return this.call('purchase.create', {purchase}); },
   crud(entity, op, id, data){ return this.call('crud', {entity, op, id, data: data||{}}); },
   purchasePayment(id, amount, method, reference){ return this.call('purchase.payment', {id, amount, method, reference}); },
@@ -145,7 +147,6 @@ const Auth = {
       });
       const j = await parseJsonResponse(r);
       if (!j.ok) throw new Error(j.message || 'Login failed');
-      /* Always clear any previous staff session when logging in as Shop Owner */
       try { localStorage.removeItem('padma_staff_session'); } catch(e){}
       if (window.StaffAuth && typeof window.StaffAuth.clearSession === 'function'){
         window.StaffAuth.clearSession();
