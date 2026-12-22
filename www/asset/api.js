@@ -12,6 +12,7 @@ function resolveServerUrl(relPath){
   const clean = String(relPath || '').replace(/^\/+/, '');
   return PADMA_REMOTE_ORIGIN + '/' + clean;
 }
+window.resolveServerUrl = resolveServerUrl;
 
 async function parseJsonResponse(res){
   let raw = '';
@@ -87,6 +88,26 @@ const API = {
     return json.data;
   },
 
+  async selfRegister(payload){
+    const url = resolveServerUrl('auth.php?action=self-register');
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {}),
+        credentials: 'omit'
+      });
+    } catch(e){
+      throw new Error('Network error — check your connection');
+    }
+    const json = await parseJsonResponse(res);
+    if (!res.ok || !json || json.ok !== true){
+      throw new Error((json && json.message) || 'Registration failed');
+    }
+    return json.data;
+  },
+
   bootstrap(){ return this.call('bootstrap', {}); },
   saveSale(sale){ return this.call('sale.create', {sale}); },
   cancelSale(id){ return this.call('sale.cancel', {id}); },
@@ -102,6 +123,10 @@ const API = {
   upload(file, purpose){ const fd = new FormData(); fd.append('file', file); fd.append('purpose', purpose||'logo'); return this.call('upload', fd, {form:true}); },
   syncChanges(since){ return this.call('sync.changes', {since}); },
   exportAll(){ return this.call('export', {}); },
+  notificationsList(){ return this.call('notifications.list', {}); },
+  ticketsList(){ return this.call('tickets.list', {}); },
+  ticketsCreate(subject, priority, message){ return this.call('tickets.create', {subject, priority, message}); },
+  ticketsReopen(ticketId, reason){ return this.call('tickets.reopen', {ticketId, reason}); },
 };
 
 const Auth = {
@@ -113,8 +138,6 @@ const Auth = {
     this.overlay = document.getElementById('auth-overlay');
     const form = document.getElementById('auth-form');
     if (form) form.addEventListener('submit', e => { e.preventDefault(); this.handleLogin(); });
-    const reg = document.getElementById('auth-register-btn');
-    if (reg) reg.addEventListener('click', () => this.openRegister());
     const f = document.getElementById('auth-forgot');
     if (f) f.addEventListener('click', e => { e.preventDefault(); this.handleForgot(); });
   },
@@ -214,76 +237,12 @@ const Auth = {
     if (el) el.style.display='none';
     document.body.style.overflow='';
   },
-
   openRegister(){
-    const m = document.getElementById('reg-modal'); if (m) m.style.display='flex';
-    this._resetReg(); this._bindReg();
+    const m = document.getElementById('selfreg-modal');
+    if (m) m.style.display = 'flex';
   },
-  closeRegister(){ const m = document.getElementById('reg-modal'); if (m) m.style.display='none'; },
-  _resetReg(){
-    document.getElementById('reg-step1').style.display='';
-    document.getElementById('reg-step2').style.display='none';
-    document.getElementById('reg-shopid').value='';
-    document.getElementById('reg-pass1').value='';
-    document.getElementById('reg-pass2').value='';
-    document.getElementById('reg-err').textContent='';
-    document.getElementById('reg-info').textContent='';
-    document.querySelectorAll('.reg-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'have'));
-    document.getElementById('reg-panel-have').style.display='';
-    document.getElementById('reg-panel-buy').style.display='none';
-  },
-  _bindReg(){
-    document.querySelectorAll('.reg-tab').forEach(t => {
-      t.onclick = () => {
-        document.querySelectorAll('.reg-tab').forEach(x => x.classList.remove('active'));
-        t.classList.add('active');
-        document.getElementById('reg-panel-have').style.display = t.dataset.tab==='have'?'':'none';
-        document.getElementById('reg-panel-buy').style.display  = t.dataset.tab==='buy'?'':'none';
-      };
-    });
-    document.getElementById('reg-close').onclick = () => this.closeRegister();
-    document.getElementById('reg-backdrop').onclick = () => this.closeRegister();
-    document.getElementById('reg-continue').onclick = async () => {
-      const sid = document.getElementById('reg-shopid').value.trim();
-      const err = document.getElementById('reg-err'); err.textContent='';
-      if (!sid){ err.textContent='Enter your Shop ID'; return; }
-      try {
-        const r = await fetch(resolveServerUrl('auth.php?action=check-shop'), {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          credentials:'omit',
-          body: JSON.stringify({shop_id: sid})
-        });
-        const j = await parseJsonResponse(r);
-        if (!j.ok) throw new Error(j.message || 'Invalid Shop ID');
-        if (j.data.has_password) { err.textContent = 'Password already set. Use login or Forgot password.'; return; }
-        document.getElementById('reg-info').textContent = 'Shop: '+j.data.shop_name+' · Email: '+j.data.email_masked+' · Mobile: '+j.data.mobile_masked;
-        document.getElementById('reg-step1').style.display='none';
-        document.getElementById('reg-step2').style.display='';
-        document.getElementById('reg-step2').dataset.shopId = sid;
-        document.getElementById('reg-pass1').focus();
-      } catch(e){ err.textContent = e.message; }
-    };
-    document.getElementById('reg-save').onclick = async () => {
-      const s2 = document.getElementById('reg-step2'); const sid = s2.dataset.shopId;
-      const p1 = document.getElementById('reg-pass1').value, p2 = document.getElementById('reg-pass2').value;
-      const err = document.getElementById('reg-err'); err.textContent='';
-      if (p1.length < 8){ err.textContent='Password must be at least 8 characters'; return; }
-      if (p1 !== p2){ err.textContent='Passwords do not match'; return; }
-      try {
-        const r = await fetch(resolveServerUrl('auth.php?action=set-password'), {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          credentials:'omit',
-          body: JSON.stringify({shop_id: sid, password:p1, password2:p2})
-        });
-        const j = await parseJsonResponse(r);
-        if (!j.ok) throw new Error(j.message || 'Failed');
-        this.closeRegister();
-        document.getElementById('auth-shopid').value = sid;
-        document.getElementById('auth-pass').focus();
-        alert('Password set. You can now log in.');
-      } catch(e){ err.textContent = e.message; }
-    };
-  },
+  closeRegister(){
+    const m = document.getElementById('selfreg-modal');
+    if (m) m.style.display = 'none';
+  }
 };
