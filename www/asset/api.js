@@ -14,6 +14,24 @@ function resolveServerUrl(relPath){
 }
 window.resolveServerUrl = resolveServerUrl;
 
+function getClientTimezone(){
+  try {
+    if (window.PadmaTZ && typeof window.PadmaTZ.get === 'function'){
+      const tz = window.PadmaTZ.get();
+      if (tz) return String(tz);
+    }
+  } catch(e){}
+  try {
+    const saved = localStorage.getItem('padma_tz');
+    if (saved) return saved;
+  } catch(e){}
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch(e){
+    return 'Asia/Kolkata';
+  }
+}
+
 async function parseJsonResponse(res){
   let raw = '';
   try {
@@ -43,7 +61,7 @@ const API = {
   async call(endpoint, data, opts){
     opts = opts || {};
     const url = resolveServerUrl(this.base) + '?endpoint=' + encodeURIComponent(endpoint);
-    const headers = {};
+    const headers = { 'X-Timezone': getClientTimezone() };
     if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
     let body;
     if (opts.form && data instanceof FormData) body = data;
@@ -71,7 +89,7 @@ const API = {
     try {
       res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Timezone': getClientTimezone() },
         body: JSON.stringify({ staffLoginId, mobile }),
         credentials: 'omit'
       });
@@ -94,7 +112,7 @@ const API = {
     try {
       res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Timezone': getClientTimezone() },
         body: JSON.stringify(payload || {}),
         credentials: 'omit'
       });
@@ -164,7 +182,7 @@ const Auth = {
     try {
       const r = await fetch(resolveServerUrl('auth.php?action=login'), {
         method:'POST',
-        headers:{'Content-Type':'application/json'},
+        headers:{'Content-Type':'application/json','X-Timezone':getClientTimezone()},
         credentials:'omit',
         body: JSON.stringify({shop_id:sid, email:em, password:pw})
       });
@@ -192,7 +210,7 @@ const Auth = {
     try {
       const r = await fetch(resolveServerUrl('auth.php?action=forgot'), {
         method:'POST',
-        headers:{'Content-Type':'application/json'},
+        headers:{'Content-Type':'application/json','X-Timezone':getClientTimezone()},
         credentials:'omit',
         body: JSON.stringify({shop_id:sid.trim(), email:em.trim()})
       });
@@ -221,7 +239,7 @@ const Auth = {
         await fetch(resolveServerUrl('auth.php?action=logout'), {
           method:'POST',
           credentials:'omit',
-          headers:{'Authorization':'Bearer '+tok}
+          headers:{'Authorization':'Bearer '+tok,'X-Timezone':getClientTimezone()}
         });
       } catch(e){}
     }
