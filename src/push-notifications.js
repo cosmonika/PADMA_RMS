@@ -1,20 +1,21 @@
 'use strict';
 
 /**
- * PADMA RMS — Instant Foreground + Native Background Notifications & Daily 9:00 AM Report
+ * PADMA RMS — Smart Local Notifications & Daily 9:00 AM Report
  *
  * - Requests Android 13+ notification permission once
  * - Registers "View" and "Close" action buttons on EVERY notification
- * - Syncs auth token & seen IDs to Native Android Background Poller so notifications
- *   fire even when the app is closed / swiped away
+ * - Seeds baseline on first launch so historical sales never spam
+ * - Deduplicates across sessions & devices (Windows <-> Android)
+ * - Syncs auth token/currency/seen IDs to native Android background poller if present
  * - Notifies on:
- *     • System Admin Notifications (instant push)
  *     • New Sales (single or batch summary)
  *     • Low Stock & Out of Stock alerts (auto-resets on restock)
  *     • Overdue & Due-Today Tasks (local timezone)
  *     • Salary / Payroll Settlements & Generation
  *     • New Expenses & Salary Advances
  *     • New Purchases
+ *     • Admin Notifications
  *     • File Exports / Backups (tap View to open file)
  *     • Daily 9:00 AM Yesterday's Sales Report (tap View to download CSV)
  */
@@ -34,9 +35,8 @@
   const CHANNEL_ID = 'padma_default';
   const ACTION_TYPE_ID = 'PADMA_ACTIONS';
   const DAILY_REPORT_ID = 9000900;
-  const SEED_FLAG = 'padma_notif_seeded_v3';
+  const SEED_FLAG = 'padma_notif_seeded_v2';
 
-  // ---- Local Date Helpers (never UTC) ----
   function localDateStr(d) {
     if (!(d instanceof Date)) d = new Date(d);
     if (isNaN(d.getTime())) return '';
@@ -52,7 +52,6 @@
     return localDateStr(d);
   }
 
-  // ---- Permission ----
   async function ensurePermission() {
     try {
       const perm = await LN.checkPermissions();
@@ -65,7 +64,6 @@
     }
   }
 
-  // ---- Action Buttons ("View" and "Close") ----
   async function registerActions() {
     try {
       await LN.registerActionTypes({
@@ -84,7 +82,6 @@
     }
   }
 
-  // ---- Persistent Seen Tracking (shared with Native Android Background Poller) ----
   function seen(key) {
     try {
       const raw = localStorage.getItem('padma_seen_' + key);
@@ -104,14 +101,6 @@
     } catch (e) {}
   }
 
-  function pushSeenToNative(key, ids) {
-    try {
-      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.markSeenNative === 'function' && ids && ids.length) {
-        window.PadmaNativePrint.markSeenNative(String(key), JSON.stringify(ids.map(String)));
-      }
-    } catch (e) {}
-  }
-
   function markSeen(key, ids) {
     if (!ids || !ids.length) return;
     const m = seen(key);
@@ -120,7 +109,11 @@
       if (id != null && id !== '') m[String(id)] = now;
     });
     saveSeenMap(key, m);
-    pushSeenToNative(key, ids);
+    try {
+      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.markSeenNative === 'function') {
+        window.PadmaNativePrint.markSeenNative(String(key), JSON.stringify(ids.map(String)));
+      }
+    } catch (e) {}
   }
 
   function unmarkSeen(key, ids) {
@@ -141,7 +134,6 @@
     } catch (e) {}
   }
 
-  // Sync auth token & currency to Native Android Background Service
   function syncNativeBackgroundConfig() {
     try {
       if (!window.PadmaNativePrint || typeof window.PadmaNativePrint.configureBackgroundSync !== 'function') return;
@@ -151,7 +143,6 @@
     } catch (e) {}
   }
 
-  // Stable positive 31-bit integer ID for Android NotificationManager
   function hashId(str) {
     let h = 0;
     const s = String(str || '');
@@ -170,7 +161,6 @@
     });
   }
 
-  // ---- Fire a Single Notification with View & Close Buttons ----
   async function notify(title, body, data, customId) {
     let id;
     if (typeof title === 'number') {
@@ -192,7 +182,7 @@
             smallIcon: 'ic_stat_padma',
             iconColor: '#6366f1',
             actionTypeId: ACTION_TYPE_ID,
-            schedule: { at: new Date(Date.now() + 100) },
+            schedule: { at: new Date(Date.now() + 150) },
             extra: data || {},
             channelId: CHANNEL_ID
           }
@@ -203,13 +193,12 @@
     }
   }
 
-  // ---- Android 8+ Notification Channel ----
   async function ensureChannel() {
     try {
       await LN.createChannel({
         id: CHANNEL_ID,
         name: 'PADMA Alerts',
-        description: 'Sales, stock, admin alerts, payroll, expenses, tasks & daily reports',
+        description: 'Sales, stock, payroll, expenses, tasks & daily reports',
         importance: 4,
         visibility: 1,
         vibration: true,
@@ -219,7 +208,6 @@
     } catch (e) {}
   }
 
-  // ---- Schedule Next-Day 9:00 AM Daily Sales Report ----
   async function scheduleDaily9AMReport() {
     try {
       const now = new Date();
@@ -260,11 +248,9 @@
     }
   }
 
-  // ---- Poll System Admin Notifications (instant push when admin sends one) ----
-  async function pollAdminNotifications(seedOnly) {
+  function pollAdminNotifications(seedOnly) {
     if (!window.API || !API.token || typeof API.notificationsList !== 'function') return;
-    try {
-      const res = await API.notificationsList();
+    API.notificationsList().then(function (res) {
       const list = (res && Array.isArray(res.notifications)) ? res.notifications : [];
       if (!list.length) return;
       const seenAdmin = seen('admin_notifs');
@@ -286,15 +272,21 @@
           );
         });
       }
-    } catch (e) {}
+    }).catch(function () {});
   }
 
-  // ---- Seed Baseline Once So Existing History Never Spams ----
+  let adminSeeded = false;
   function seedBaselineIfNeeded() {
     if (!window.Store || !Store.data || !Store.data.serverTime) return false;
     syncNativeBackgroundConfig();
     try {
-      if (localStorage.getItem(SEED_FLAG) === '1') return true;
+      if (localStorage.getItem(SEED_FLAG) === '1') {
+        if (!adminSeeded) {
+          adminSeeded = true;
+          pollAdminNotifications(true);
+        }
+        return true;
+      }
     } catch (e) {}
 
     const D = Store.data;
@@ -318,6 +310,7 @@
     });
     markSeen('tasks', taskAlerts.map(function (t) { return t.id + '_' + t.dueDate; }));
 
+    adminSeeded = true;
     pollAdminNotifications(true);
 
     try {
@@ -326,7 +319,6 @@
     return true;
   }
 
-  // ---- Scan for New Events (Only Unseen Items) ----
   let scanning = false;
   function scanAndNotify() {
     if (scanning) return;
@@ -365,7 +357,7 @@
         }
       }
 
-      // 2. Low Stock & Out of Stock (auto-clears if restocked)
+      // 2. Low Stock & Out of Stock
       const seenLow = seen('lowstock');
       const restockedIds = [];
       const newLow = [];
@@ -393,7 +385,7 @@
         });
       }
 
-      // 3. Overdue & Due-Today Tasks (local date)
+      // 3. Overdue & Due-Today Tasks
       const today = localDateStr(new Date());
       const seenTasks = seen('tasks');
       const alertTasks = (D.tasks || []).filter(function (t) {
@@ -414,7 +406,7 @@
         });
       }
 
-      // 4. Salary / Payroll Settled & Generated
+      // 4. Salary / Payroll
       const seenPaid = seen('payroll_paid');
       const newlyPaid = (D.payroll || []).filter(function (p) {
         return p.id && p.status === 'paid' && !seenPaid[String(p.id)];
@@ -449,7 +441,7 @@
         );
       }
 
-      // 5. New Expenses & Salary Advances
+      // 5. Expenses
       const seenExp = seen('expenses');
       const newExp = (D.expenses || []).filter(function (e) {
         return e.id && e.category !== 'Salary' && !seenExp[String(e.id)];
@@ -466,7 +458,7 @@
         });
       }
 
-      // 6. New Purchases
+      // 6. Purchases
       const seenPur = seen('purchases');
       const newPur = (D.purchases || []).filter(function (p) {
         return p.id && !seenPur[String(p.id)];
@@ -490,7 +482,6 @@
     }
   }
 
-  // ---- Handle "View" & "Close" Button Taps ----
   LN.addListener('localNotificationActionPerformed', async function (ev) {
     const actionId = ev.actionId || 'tap';
     const notif = ev.notification || {};
@@ -502,9 +493,7 @@
       } catch (e) {}
     }
 
-    if (actionId === 'close') {
-      return;
-    }
+    if (actionId === 'close') return;
 
     if (extra.action === 'open_file') {
       if (extra.uri && window.PadmaNativePrint && typeof window.PadmaNativePrint.openSavedFile === 'function') {
@@ -535,8 +524,10 @@
     }
   });
 
-  // ---- Boot ----
   async function boot() {
+    window.PadmaNotify = notify;
+    window.PadmaScanNotifications = scanAndNotify;
+
     const ok = await ensurePermission();
     if (!ok) {
       console.warn('[notify] notification permission denied by user');
@@ -545,9 +536,6 @@
     await ensureChannel();
     await registerActions();
     await scheduleDaily9AMReport();
-
-    window.PadmaNotify = notify;
-    window.PadmaScanNotifications = scanAndNotify;
 
     syncNativeBackgroundConfig();
 
