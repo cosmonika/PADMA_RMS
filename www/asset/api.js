@@ -1,6 +1,20 @@
 'use strict';
 
 const PADMA_REMOTE_ORIGIN = 'https://padma.cosmonika.com';
+const PADMA_FALLBACK_TZ = 'Asia/Kolkata';
+
+function isValidTimeZone(tz) {
+  if (!tz || typeof tz !== 'string') return false;
+  const s = tz.trim();
+  if (!s) return false;
+  if (/^[+-](?:[01]\d|2[0-3]):[0-5]\d$/.test(s)) return true;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: s });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 function resolveServerUrl(relPath) {
   try {
@@ -17,19 +31,47 @@ window.resolveServerUrl = resolveServerUrl;
 function getClientTimezone() {
   try {
     if (window.PadmaTZ && typeof window.PadmaTZ.get === 'function') {
-      const tz = window.PadmaTZ.get();
-      if (tz) return String(tz);
+      const tz = String(window.PadmaTZ.get() || '').trim();
+      if (isValidTimeZone(tz)) return tz;
+    }
+  } catch (e) {}
+
+  try {
+    const autoRaw = localStorage.getItem('padma_tz_auto');
+    const autoEnabled = !(autoRaw === '0' || autoRaw === 'false');
+    if (autoEnabled && typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const sysTz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '').trim();
+      if (isValidTimeZone(sysTz)) return sysTz;
+    }
+  } catch (e) {}
+
+  try {
+    const saved = String(localStorage.getItem('padma_tz') || '').trim();
+    if (isValidTimeZone(saved)) return saved;
+  } catch (e) {}
+
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const sysTz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '').trim();
+      if (isValidTimeZone(sysTz)) return sysTz;
+    }
+  } catch (e) {}
+
+  return PADMA_FALLBACK_TZ;
+}
+
+function getTimezoneAutoFlag() {
+  try {
+    if (window.PadmaTZ && typeof window.PadmaTZ.isAuto === 'function') {
+      return !!window.PadmaTZ.isAuto();
     }
   } catch (e) {}
   try {
-    const saved = localStorage.getItem('padma_tz');
-    if (saved) return saved;
+    const raw = localStorage.getItem('padma_tz_auto');
+    if (raw === '0' || raw === 'false') return false;
+    if (raw === '1' || raw === 'true') return true;
   } catch (e) {}
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
-  } catch (e) {
-    return 'Asia/Kolkata';
-  }
+  return true;
 }
 
 async function parseJsonResponse(res) {
@@ -58,7 +100,7 @@ async function parseJsonResponse(res) {
 const API = {
   base: 'api.php',
   token: null,
-  sendTimezoneHeader: true,
+  tzHeaderSupported: null,
 
   loadToken() {
     try { this.token = localStorage.getItem('padma_token') || null; } catch (e) { this.token = null; }
@@ -72,45 +114,69 @@ const API = {
     try { localStorage.removeItem('padma_token'); } catch (e) {}
   },
 
+  async _postJson(url, payload, extraHeaders) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, extraHeaders || {});
+    return fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {}),
+      credentials: 'omit'
+    });
+  },
+
   async call(endpoint, data, opts) {
     opts = opts || {};
-    const url = resolveServerUrl(this.base) + '?endpoint=' + encodeURIComponent(endpoint);
-    const headers = {};
-    if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
-    if (this.sendTimezoneHeader && opts.includeTz !== false) {
-      headers['X-Timezone'] = getClientTimezone();
+    const tz = getClientTimezone();
+    const autoTz = getTimezoneAutoFlag();
+    const method = opts.method || 'POST';
+
+    let url = resolveServerUrl(this.base) + '?endpoint=' + encodeURIComponent(endpoint);
+    if (method === 'GET') {
+      url += '&tz=' + encodeURIComponent(tz);
     }
+
+    const baseHeaders = {};
+    if (this.token) baseHeaders['Authorization'] = 'Bearer ' + this.token;
 
     let body;
     if (opts.form && data instanceof FormData) {
+      if (!data.has('timezone')) data.append('timezone', tz);
+      if (!data.has('autoTimezone')) data.append('autoTimezone', autoTz ? '1' : '0');
       body = data;
-    } else if (opts.method === 'GET') {
+    } else if (method === 'GET') {
       body = null;
     } else {
-      headers['Content-Type'] = 'application/json';
-      body = JSON.stringify(data || {});
+      baseHeaders['Content-Type'] = 'application/json';
+      body = JSON.stringify(Object.assign({ timezone: tz, autoTimezone: autoTz }, data || {}));
     }
 
-    let res;
-    try {
-      res = await fetch(url, {
-        method: opts.method || 'POST',
+    const sendRequest = async (withTzHeader) => {
+      const headers = Object.assign({}, baseHeaders);
+      if (withTzHeader) headers['X-Timezone'] = tz;
+      return fetch(url, {
+        method,
         headers,
         body,
         credentials: 'omit'
       });
+    };
+
+    let res;
+    const includeHeader = this.tzHeaderSupported !== false;
+    try {
+      res = await sendRequest(includeHeader);
+      if (includeHeader && (res.status === 400 || res.status === 403 || res.status === 404)) {
+        const probe = await res.clone().text();
+        if (/header|cors|timezone/i.test(probe)) {
+          this.tzHeaderSupported = false;
+          res = await sendRequest(false);
+        }
+      }
     } catch (e) {
-      // If a custom X-Timezone header triggered a CORS failure, retry once without it
-      if (headers['X-Timezone']) {
-        this.sendTimezoneHeader = false;
-        delete headers['X-Timezone'];
+      if (includeHeader) {
+        this.tzHeaderSupported = false;
         try {
-          res = await fetch(url, {
-            method: opts.method || 'POST',
-            headers,
-            body,
-            credentials: 'omit'
-          });
+          res = await sendRequest(false);
         } catch (e2) {
           throw new Error('Network error — check your connection');
         }
@@ -122,25 +188,28 @@ const API = {
     if (res.status === 401) {
       this.clearToken();
       try { localStorage.removeItem('padma_staff_session'); } catch (e) {}
-      if (typeof Auth !== 'undefined' && Auth.showOverlay) Auth.showOverlay();
+      if (typeof Auth !== 'undefined' && typeof Auth.showOverlay === 'function') {
+        Auth.showOverlay();
+      }
       throw new Error('Session expired. Please log in again.');
     }
 
     const json = await parseJsonResponse(res);
-    if (!json || json.ok !== true) throw new Error((json && json.message) || 'Request failed');
+    if (!json || json.ok !== true) {
+      throw new Error((json && json.message) || 'Request failed');
+    }
     return json.data;
   },
 
   async staffLogin(staffLoginId, mobile) {
     const url = resolveServerUrl(this.base) + '?endpoint=staff.login';
-    const tz = getClientTimezone();
     let res;
     try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ staffLoginId, mobile, timezone: tz }),
-        credentials: 'omit'
+      res = await this._postJson(url, {
+        staffLoginId,
+        mobile,
+        timezone: getClientTimezone(),
+        autoTimezone: getTimezoneAutoFlag()
       });
     } catch (e) {
       throw new Error('Network error — check your connection');
@@ -157,15 +226,13 @@ const API = {
 
   async selfRegister(payload) {
     const url = resolveServerUrl('auth.php?action=self-register');
-    const bodyData = Object.assign({}, payload || {}, { timezone: getClientTimezone() });
+    const bodyData = Object.assign(
+      { timezone: getClientTimezone(), autoTimezone: getTimezoneAutoFlag() },
+      payload || {}
+    );
     let res;
     try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyData),
-        credentials: 'omit'
-      });
+      res = await this._postJson(url, bodyData);
     } catch (e) {
       throw new Error('Network error — check your connection');
     }
@@ -176,8 +243,9 @@ const API = {
     return json.data;
   },
 
-  bootstrap() { return this.call('bootstrap', { timezone: getClientTimezone() }); },
+  bootstrap() { return this.call('bootstrap', {}); },
   saveSale(sale) { return this.call('sale.create', { sale }); },
+  sendSaleEmail(saleId, email) { return this.call('sale.email', { saleId, email }); },
   cancelSale(id) { return this.call('sale.cancel', { id }); },
   saveSaleReturn(saleReturn) { return this.call('sale.return', { saleReturn }); },
   saveDayClose(dayClose) { return this.call('dayclose.save', { dayClose }); },
@@ -185,10 +253,28 @@ const API = {
   crud(entity, op, id, data) { return this.call('crud', { entity, op, id, data: data || {} }); },
   purchasePayment(id, amount, method, reference) { return this.call('purchase.payment', { id, amount, method, reference }); },
   attendanceBulk(records) { return this.call('attendance.bulk', { records }); },
-  payrollGenerate(month, year, recoverAdvances, rows) { return this.call('payroll.generate', { month, year, recoverAdvances: recoverAdvances || [], rows: rows || [] }); },
+  payrollGenerate(month, year, recoverAdvances, rows) {
+    return this.call('payroll.generate', {
+      month,
+      year,
+      recoverAdvances: recoverAdvances || [],
+      rows: rows || []
+    });
+  },
   payrollPay(id) { return this.call('payroll.pay', { id }); },
-  updateSettings(shop, settings) { return this.call('settings.update', { shop: shop || {}, settings: settings || {} }); },
-  upload(file, purpose) { const fd = new FormData(); fd.append('file', file); fd.append('purpose', purpose || 'logo'); return this.call('upload', fd, { form: true }); },
+  updateSettings(shop, settings) {
+    const mergedSettings = Object.assign(
+      { timezone: getClientTimezone(), autoTimezone: getTimezoneAutoFlag() },
+      settings || {}
+    );
+    return this.call('settings.update', { shop: shop || {}, settings: mergedSettings });
+  },
+  upload(file, purpose) {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('purpose', purpose || 'logo');
+    return this.call('upload', fd, { form: true });
+  },
   syncChanges(since) { return this.call('sync.changes', { since }); },
   exportAll() { return this.call('export', {}); },
   notificationsList() { return this.call('notifications.list', {}); },
@@ -236,16 +322,12 @@ const Auth = {
     btn.disabled = true;
     btn.textContent = 'Signing in...';
     try {
-      const r = await fetch(resolveServerUrl('auth.php?action=login'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'omit',
-        body: JSON.stringify({
-          shop_id: sid,
-          email: em,
-          password: pw,
-          timezone: getClientTimezone()
-        })
+      const r = await API._postJson(resolveServerUrl('auth.php?action=login'), {
+        shop_id: sid,
+        email: em,
+        password: pw,
+        timezone: getClientTimezone(),
+        autoTimezone: getTimezoneAutoFlag()
       });
       const j = await parseJsonResponse(r);
       if (!j.ok) throw new Error(j.message || 'Login failed');
@@ -272,11 +354,9 @@ const Auth = {
     const em = prompt('Enter the registered email:');
     if (!em) return;
     try {
-      const r = await fetch(resolveServerUrl('auth.php?action=forgot'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'omit',
-        body: JSON.stringify({ shop_id: sid.trim(), email: em.trim() })
+      const r = await API._postJson(resolveServerUrl('auth.php?action=forgot'), {
+        shop_id: sid.trim(),
+        email: em.trim()
       });
       const j = await parseJsonResponse(r);
       alert(j.ok ? j.data.message : (j.message || 'Request failed'));
@@ -306,7 +386,7 @@ const Auth = {
         await fetch(resolveServerUrl('auth.php?action=logout'), {
           method: 'POST',
           credentials: 'omit',
-          headers: { 'Authorization': 'Bearer ' + tok }
+          headers: { Authorization: 'Bearer ' + tok }
         });
       } catch (e) {}
     }
