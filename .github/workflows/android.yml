@@ -175,12 +175,17 @@ jobs:
       # --------------------------------------------------
       - name: Set up permanent Android signing key
         shell: bash
+        env:
+          PADMA_KEYSTORE_BASE64: ${{ secrets.PADMA_KEYSTORE_BASE64 }}
         run: |
           set -e
           mkdir -p "$HOME/.android"
 
-          if [ -f padma-debug.keystore ]; then
-            echo "Using existing permanent PADMA signing key."
+          if [ -n "$PADMA_KEYSTORE_BASE64" ]; then
+            echo "Restoring permanent PADMA signing key from GitHub Secret (PADMA_KEYSTORE_BASE64)."
+            echo "$PADMA_KEYSTORE_BASE64" | base64 -d > padma-debug.keystore
+          elif [ -f padma-debug.keystore ]; then
+            echo "Using existing permanent PADMA signing key from repository."
           else
             echo "Generating permanent PADMA signing key."
 
@@ -198,14 +203,45 @@ jobs:
             git config user.name "PADMA Bot"
             git config user.email "bot@padma.local"
 
-            git add padma-debug.keystore
+            git add -f padma-debug.keystore
             if ! git diff --cached --quiet; then
               git commit -m "Add permanent PADMA signing key [skip ci]" || true
-              git push origin HEAD:main || echo "Note: Could not push keystore automatically; continuing build."
+              git push origin HEAD:main || echo "WARNING: Could not push padma-debug.keystore to main. Save PADMA_KEYSTORE_BASE64 secret to prevent package conflicts!"
             fi
           fi
 
           cp padma-debug.keystore "$HOME/.android/debug.keystore"
+          cp padma-debug.keystore android/app/padma-debug.keystore
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          bg = Path("android/app/build.gradle")
+          txt = bg.read_text(encoding="utf-8")
+
+          signing_block = '''    signingConfigs {
+        debug {
+            storeFile file("padma-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+'''
+          if "signingConfigs" not in txt:
+              txt = re.sub(r'(android\s*\{)', r'\1
+' + signing_block, txt, count=1)
+
+          if "signingConfig signingConfigs.debug" not in txt:
+              txt = re.sub(r'(buildTypes\s*\{)', r'\1
+        debug {
+            signingConfig signingConfigs.debug
+        }', txt, count=1)
+
+          bg.write_text(txt, encoding="utf-8")
+          print("Explicit signingConfigs.debug bound to android/app/padma-debug.keystore.")
+          PY
 
           FINGERPRINT=$(keytool -list -v \
             -keystore padma-debug.keystore \
@@ -576,6 +612,47 @@ jobs:
                   @JavascriptInterface
                   public boolean isNativeAndroid() {
                       return true;
+                  }
+
+                  @JavascriptInterface
+                  public void configureBackgroundSync(String token, String currencySymbol) {
+                      android.content.SharedPreferences sp = context.getSharedPreferences("padma_bg_prefs", Context.MODE_PRIVATE);
+                      sp.edit()
+                          .putString("token", token == null ? "" : token.trim())
+                          .putString("currency", (currencySymbol == null || currencySymbol.isEmpty()) ? "₹" : currencySymbol)
+                          .apply();
+                      if (token != null && !token.trim().isEmpty()) {
+                          PadmaBgSyncReceiver.scheduleNext(context, 60000L);
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void markSeenNative(String key, String jsonArrayIds) {
+                      if (key == null || jsonArrayIds == null) return;
+                      try {
+                          android.content.SharedPreferences sp = context.getSharedPreferences("padma_bg_prefs", Context.MODE_PRIVATE);
+                          java.util.Set<String> set = new java.util.HashSet<>(sp.getStringSet("seen_" + key, new java.util.HashSet<>()));
+                          JSONArray arr = new JSONArray(jsonArrayIds);
+                          for (int i = 0; i < arr.length(); i++) {
+                              String v = arr.optString(i, "");
+                              if (!v.isEmpty()) set.add(v);
+                          }
+                          sp.edit().putStringSet("seen_" + key, set).apply();
+                      } catch (Exception ignored) {}
+                  }
+
+                  @JavascriptInterface
+                  public void unmarkSeenNative(String key, String jsonArrayIds) {
+                      if (key == null || jsonArrayIds == null) return;
+                      try {
+                          android.content.SharedPreferences sp = context.getSharedPreferences("padma_bg_prefs", Context.MODE_PRIVATE);
+                          java.util.Set<String> set = new java.util.HashSet<>(sp.getStringSet("seen_" + key, new java.util.HashSet<>()));
+                          JSONArray arr = new JSONArray(jsonArrayIds);
+                          for (int i = 0; i < arr.length(); i++) {
+                              set.remove(arr.optString(i, ""));
+                          }
+                          sp.edit().putStringSet("seen_" + key, set).apply();
+                      } catch (Exception ignored) {}
                   }
 
                   @JavascriptInterface
@@ -1010,7 +1087,261 @@ jobs:
           JAVA
 
           sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$EXISTING"
-          echo "Native Bluetooth + USB + A4 printing and direct WhatsApp 80mm PNG share installed."
+
+          JAVA_DIR=$(dirname "$EXISTING")
+          cat > "$JAVA_DIR/PadmaBgSyncReceiver.java" <<'BGJAVA'
+          package __PKG_NAME__;
+
+          import android.app.AlarmManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.os.Build;
+
+          import androidx.core.app.NotificationCompat;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+          import java.util.HashSet;
+          import java.util.Set;
+
+          public class PadmaBgSyncReceiver extends BroadcastReceiver {
+
+              public static final String ACTION_BG_SYNC = "com.padma.rms.ACTION_BG_SYNC";
+              private static final String CHANNEL_ID = "padma_default";
+              private static final String API_BASE = "https://padma.cosmonika.com/api.php?endpoint=";
+
+              public static void scheduleNext(Context context, long delayMs) {
+                  try {
+                      AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      Intent i = new Intent(context, PadmaBgSyncReceiver.class);
+                      i.setAction(ACTION_BG_SYNC);
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                      if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+                      PendingIntent pi = PendingIntent.getBroadcast(context, 7701, i, flags);
+                      long triggerAt = System.currentTimeMillis() + Math.max(45000L, delayMs);
+                      if (Build.VERSION.SDK_INT >= 23) {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                      } else {
+                          am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                      }
+                  } catch (Exception ignored) {}
+              }
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  final SharedPreferences sp = context.getSharedPreferences("padma_bg_prefs", Context.MODE_PRIVATE);
+                  final String token = sp.getString("token", "");
+                  if (token == null || token.trim().isEmpty()) {
+                      return;
+                  }
+
+                  // Always schedule next background check (every 60s)
+                  scheduleNext(context, 60000L);
+
+                  final PendingResult pr = goAsync();
+                  new Thread(() -> {
+                      try {
+                          ensureChannel(context);
+                          String sym = sp.getString("currency", "₹");
+
+                          // 1. Check System Admin Notifications
+                          JSONObject notifResp = postApi("notifications.list", token);
+                          if (notifResp != null && notifResp.optBoolean("ok")) {
+                              JSONObject data = notifResp.optJSONObject("data");
+                              JSONArray list = data != null ? data.optJSONArray("notifications") : null;
+                              if (list != null) {
+                                  Set<String> seenAdmin = new HashSet<>(sp.getStringSet("seen_admin_notifs", new HashSet<>()));
+                                  boolean changed = false;
+                                  for (int i = 0; i < list.length(); i++) {
+                                      JSONObject n = list.optJSONObject(i);
+                                      if (n == null) continue;
+                                      String id = String.valueOf(n.opt("id"));
+                                      if (!id.isEmpty() && !seenAdmin.contains(id)) {
+                                          seenAdmin.add(id);
+                                          changed = true;
+                                          postNotification(
+                                              context,
+                                              ("admin_notif_" + id).hashCode() & 0x7fffffff,
+                                              n.optString("title", "Admin Announcement"),
+                                              n.optString("message", "")
+                                          );
+                                      }
+                                  }
+                                  if (changed) sp.edit().putStringSet("seen_admin_notifs", seenAdmin).apply();
+                              }
+                          }
+
+                          // 2. Check New Sales & Low Stock via Bootstrap
+                          JSONObject bootResp = postApi("bootstrap", token);
+                          if (bootResp != null && bootResp.optBoolean("ok")) {
+                              JSONObject data = bootResp.optJSONObject("data");
+                              if (data != null) {
+                                  // Sales
+                                  JSONArray sales = data.optJSONArray("sales");
+                                  if (sales != null) {
+                                      Set<String> seenSales = new HashSet<>(sp.getStringSet("seen_sales", new HashSet<>()));
+                                      boolean seeded = sp.getBoolean("bg_seeded", false);
+                                      boolean changed = false;
+                                      int sent = 0;
+                                      for (int i = 0; i < sales.length(); i++) {
+                                          JSONObject s = sales.optJSONObject(i);
+                                          if (s == null) continue;
+                                          String id = s.optString("id", "");
+                                          String status = s.optString("status", "");
+                                          if (id.isEmpty() || "cancelled".equalsIgnoreCase(status)) continue;
+                                          if (!seenSales.contains(id)) {
+                                              seenSales.add(id);
+                                              changed = true;
+                                              if (seeded && sent < 3) {
+                                                  sent++;
+                                                  String inv = s.optString("invoiceNo", "");
+                                                  String cust = s.optString("customerName", "Walk-in");
+                                                  double tot = s.optDouble("total", 0);
+                                                  postNotification(
+                                                      context,
+                                                      ("sale_" + id).hashCode() & 0x7fffffff,
+                                                      "New Sale · " + inv,
+                                                      cust + " · " + sym + String.format("%.2f", tot)
+                                                  );
+                                              }
+                                          }
+                                      }
+                                      if (changed) sp.edit().putStringSet("seen_sales", seenSales).apply();
+                                  }
+
+                                  // Low Stock & Out of Stock
+                                  JSONArray prods = data.optJSONArray("products");
+                                  if (prods != null) {
+                                      Set<String> seenLow = new HashSet<>(sp.getStringSet("seen_lowstock", new HashSet<>()));
+                                      boolean seeded = sp.getBoolean("bg_seeded", false);
+                                      boolean changed = false;
+                                      int sent = 0;
+                                      for (int i = 0; i < prods.length(); i++) {
+                                          JSONObject p = prods.optJSONObject(i);
+                                          if (p == null) continue;
+                                          String id = p.optString("id", "");
+                                          if (id.isEmpty() || "archived".equalsIgnoreCase(p.optString("status", ""))) continue;
+                                          int stock = p.optInt("stock", 0);
+                                          int min = p.optInt("minStock", 0);
+                                          if (stock <= min) {
+                                              if (!seenLow.contains(id)) {
+                                                  seenLow.add(id);
+                                                  changed = true;
+                                                  if (seeded && sent < 3) {
+                                                      sent++;
+                                                      postNotification(
+                                                          context,
+                                                          ("low_" + id).hashCode() & 0x7fffffff,
+                                                          stock <= 0 ? "Out of Stock Alert" : "Low Stock Alert",
+                                                          p.optString("name", "Product") + " · " + stock + " " + p.optString("unit", "pcs") + " left"
+                                                      );
+                                                  }
+                                              }
+                                          } else if (seenLow.contains(id)) {
+                                              seenLow.remove(id);
+                                              changed = true;
+                                          }
+                                      }
+                                      if (changed) sp.edit().putStringSet("seen_lowstock", seenLow).apply();
+                                  }
+
+                                  if (!sp.getBoolean("bg_seeded", false)) {
+                                      sp.edit().putBoolean("bg_seeded", true).apply();
+                                  }
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      } finally {
+                          pr.finish();
+                      }
+                  }).start();
+              }
+
+              private JSONObject postApi(String endpoint, String token) {
+                  HttpURLConnection conn = null;
+                  try {
+                      URL url = new URL(API_BASE + endpoint);
+                      conn = (HttpURLConnection) url.openConnection();
+                      conn.setRequestMethod("POST");
+                      conn.setConnectTimeout(10000);
+                      conn.setReadTimeout(12000);
+                      conn.setDoOutput(true);
+                      conn.setRequestProperty("Content-Type", "application/json");
+                      conn.setRequestProperty("Authorization", "Bearer " + token);
+                      try (OutputStream os = conn.getOutputStream()) {
+                          os.write("{}".getBytes(StandardCharsets.UTF_8));
+                      }
+                      if (conn.getResponseCode() != 200) return null;
+                      StringBuilder sb = new StringBuilder();
+                      try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                          String line;
+                          while ((line = br.readLine()) != null) sb.append(line);
+                      }
+                      return new JSONObject(sb.toString());
+                  } catch (Exception e) {
+                      return null;
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                  }
+              }
+
+              private void ensureChannel(Context context) {
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "PADMA Alerts", NotificationManager.IMPORTANCE_HIGH);
+                      ch.setDescription("Sales, stock, admin alerts, payroll, expenses, tasks & daily reports");
+                      ch.enableLights(true);
+                      ch.setLightColor(Color.parseColor("#6366f1"));
+                      ch.enableVibration(true);
+                      nm.createNotificationChannel(ch);
+                  }
+              }
+
+              private void postNotification(Context context, int id, String title, String body) {
+                  try {
+                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      Intent openIntent = new Intent(context, MainActivity.class);
+                      openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                      if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+                      PendingIntent pi = PendingIntent.getActivity(context, id, openIntent, flags);
+
+                      int smallIcon = context.getResources().getIdentifier("ic_stat_padma", "drawable", context.getPackageName());
+                      if (smallIcon == 0) smallIcon = android.R.drawable.ic_dialog_info;
+
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(context, CHANNEL_ID)
+                          .setSmallIcon(smallIcon)
+                          .setColor(Color.parseColor("#6366f1"))
+                          .setContentTitle(title)
+                          .setContentText(body)
+                          .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                          .setPriority(NotificationCompat.PRIORITY_HIGH)
+                          .setAutoCancel(true)
+                          .setContentIntent(pi);
+
+                      nm.notify(id, b.build());
+                  } catch (Exception ignored) {}
+              }
+          }
+          BGJAVA
+          sed -i "s/__PKG_NAME__/$PKG_NAME/g" "$JAVA_DIR/PadmaBgSyncReceiver.java"
+          echo "Native Bluetooth + USB + A4 printing, direct WhatsApp share, and Background Notification Receiver installed."
 
       # --------------------------------------------------
       # 10. GENERATE APP ICONS AND SPLASH
@@ -1043,12 +1374,13 @@ jobs:
           parts = str(pkg.get("version", "1.3.0")).split(".")
           major_minor = ".".join(parts[:2]) if len(parts) >= 2 else "1.3"
           build_num = int(os.environ.get("BUILD_NUM", "1"))
+          ver_code = 100 + build_num
           ver_name = f"{major_minor}.{build_num}"
 
           bg = Path("android/app/build.gradle")
           if bg.exists():
               txt = bg.read_text(encoding="utf-8")
-              txt = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', txt)
+              txt = re.sub(r'versionCode\s+\d+', f'versionCode {ver_code}', txt)
               txt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', txt)
               bg.write_text(txt, encoding="utf-8")
               print(f"Android version set to {ver_name} (versionCode {build_num})")
@@ -1090,6 +1422,7 @@ jobs:
           ensure_permission("android.permission.POST_NOTIFICATIONS")
           ensure_permission("android.permission.CAMERA")
           ensure_permission("android.permission.SCHEDULE_EXACT_ALARM")
+          ensure_permission("android.permission.RECEIVE_BOOT_COMPLETED")
           ensure_permission("android.permission.WRITE_EXTERNAL_STORAGE", {"maxSdkVersion": "28"})
           ensure_permission("android.permission.BLUETOOTH", {"maxSdkVersion": "30"})
           ensure_permission("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"})
@@ -1149,6 +1482,20 @@ jobs:
                   android + "name": "android.support.FILE_PROVIDER_PATHS",
                   android + "resource": "@xml/padma_file_paths"
               })
+
+          has_bg_rec = any(
+              r.get(android + "name", "").endswith("PadmaBgSyncReceiver")
+              for r in app.findall("receiver")
+          )
+          if not has_bg_rec:
+              rec = ET.SubElement(app, "receiver", {
+                  android + "name": ".PadmaBgSyncReceiver",
+                  android + "enabled": "true",
+                  android + "exported": "false"
+              })
+              if_bg = ET.SubElement(rec, "intent-filter")
+              ET.SubElement(if_bg, "action", {android + "name": "com.padma.rms.ACTION_BG_SYNC"})
+              ET.SubElement(if_bg, "action", {android + "name": "android.intent.action.BOOT_COMPLETED"})
 
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
           print("PADMA App Links, FileProvider and Permissions configured.")
