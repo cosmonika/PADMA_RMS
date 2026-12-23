@@ -663,9 +663,11 @@ html, body, * {
 /* ============================================================
    INVOICE PREVIEW — Paper Size Toggle, Thermal & WhatsApp Share
    ============================================================ */
-.inv-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
-.inv-size-pills{display:inline-flex;background:var(--surface);padding:3px;border-radius:8px;border:1px solid var(--border);gap:2px}
-.inv-size-pills button{padding:5px 11px;border-radius:6px;font-size:12px;font-weight:600;color:var(--text-2);transition:all .15s}
+.inv-toolbar{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px}
+.inv-size-pills{display:flex;width:100%;background:var(--surface);padding:3px;border-radius:9px;border:1px solid var(--border);gap:4px}
+.inv-size-pills button{flex:1;padding:7px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--text-2);transition:all .15s;text-align:center}
+.inv-share-row{display:flex;width:100%;gap:8px}
+.inv-share-row .btn{flex:1;height:36px;font-size:12.5px}
 .inv-size-pills button.active{background:var(--primary);color:#fff}
 .btn-wa{background:#25D366;color:#fff;border:none}
 .btn-wa:hover{background:#1ebe5d;color:#fff}
@@ -2348,25 +2350,438 @@ function selectEl(name,options,value,extra){
 
 
 /* ============================================================
-   GST Calculation Engine
-   - Reads shop settings (gstMode, gstPriceMode, gstPlaceOfSupplyState)
-   - Reads product tax category + tax rate + HSN
-   - Handles inclusive/exclusive pricing
-   - Splits CGST/SGST (intra) vs IGST (inter) based on customer state vs shop state
-   - Returns line-level and bill-level breakdown for persistence + invoice
+   INTERNATIONAL & INDIA 21-COUNTRY RETAIL TAX ENGINE (PadmaTax)
+   - India: Full GST (Regular CGST/SGST/IGST, Composition, Non-GST, HSN, GSTIN)
+   - 20 International Countries: Country-specific VAT / TVA / BTW / GST /
+     Sales Tax (US State + Local) / Canada (GST/HST/PST/QST/RST) /
+     Japan Consumption Tax / Hong Kong (No general VAT/GST)
    ============================================================ */
+const PadmaTax = (function(){
+  const US_NO_TAX_STATES = ['Alaska', 'Delaware', 'Montana', 'New Hampshire', 'Oregon'];
+
+  const US_STATES = [
+    { name:'Alabama', rate:4 }, { name:'Alaska', rate:0 }, { name:'Arizona', rate:5.6 },
+    { name:'Arkansas', rate:6.5 }, { name:'California', rate:7.25 }, { name:'Colorado', rate:2.9 },
+    { name:'Connecticut', rate:6.35 }, { name:'Delaware', rate:0 }, { name:'District of Columbia', rate:6 },
+    { name:'Florida', rate:6 }, { name:'Georgia', rate:4 }, { name:'Hawaii', rate:4 },
+    { name:'Idaho', rate:6 }, { name:'Illinois', rate:6.25 }, { name:'Indiana', rate:7 },
+    { name:'Iowa', rate:6 }, { name:'Kansas', rate:6.5 }, { name:'Kentucky', rate:6 },
+    { name:'Louisiana', rate:5 }, { name:'Maine', rate:5.5 }, { name:'Maryland', rate:6 },
+    { name:'Massachusetts', rate:6.25 }, { name:'Michigan', rate:6 }, { name:'Minnesota', rate:6.875 },
+    { name:'Mississippi', rate:7 }, { name:'Missouri', rate:4.225 }, { name:'Montana', rate:0 },
+    { name:'Nebraska', rate:5.5 }, { name:'Nevada', rate:6.85 }, { name:'New Hampshire', rate:0 },
+    { name:'New Jersey', rate:6.625 }, { name:'New Mexico', rate:5.125 }, { name:'New York', rate:4 },
+    { name:'North Carolina', rate:4.75 }, { name:'North Dakota', rate:5 }, { name:'Ohio', rate:5.75 },
+    { name:'Oklahoma', rate:4.5 }, { name:'Oregon', rate:0 }, { name:'Pennsylvania', rate:6 },
+    { name:'Rhode Island', rate:7 }, { name:'South Carolina', rate:6 }, { name:'South Dakota', rate:4.2 },
+    { name:'Tennessee', rate:7 }, { name:'Texas', rate:6.25 }, { name:'Utah', rate:6.1 },
+    { name:'Vermont', rate:6 }, { name:'Virginia', rate:5.3 }, { name:'Washington', rate:6.5 },
+    { name:'West Virginia', rate:6 }, { name:'Wisconsin', rate:5 }, { name:'Wyoming', rate:4 }
+  ];
+
+  const CA_PROVINCES = {
+    'Alberta':                   { label:'Alberta (GST 5%)',                          layers:[{ name:'Federal GST', rate:5 }] },
+    'British Columbia':          { label:'British Columbia (GST 5% + PST 7%)',        layers:[{ name:'Federal GST', rate:5 }, { name:'BC PST', rate:7 }] },
+    'Manitoba':                  { label:'Manitoba (GST 5% + RST 7%)',                layers:[{ name:'Federal GST', rate:5 }, { name:'Manitoba RST', rate:7 }] },
+    'New Brunswick':             { label:'New Brunswick (HST 15%)',                   layers:[{ name:'HST', rate:15 }] },
+    'Newfoundland and Labrador': { label:'Newfoundland & Labrador (HST 15%)',         layers:[{ name:'HST', rate:15 }] },
+    'Northwest Territories':     { label:'Northwest Territories (GST 5%)',            layers:[{ name:'Federal GST', rate:5 }] },
+    'Nova Scotia':               { label:'Nova Scotia (HST 14%)',                     layers:[{ name:'Nova Scotia HST', rate:14 }] },
+    'Nunavut':                   { label:'Nunavut (GST 5%)',                          layers:[{ name:'Federal GST', rate:5 }] },
+    'Ontario':                   { label:'Ontario (HST 13%)',                         layers:[{ name:'Ontario HST', rate:13 }] },
+    'Prince Edward Island':      { label:'Prince Edward Island (HST 15%)',            layers:[{ name:'HST', rate:15 }] },
+    'Quebec':                    { label:'Quebec (GST 5% + QST 9.975%)',              layers:[{ name:'Federal GST', rate:5 }, { name:'Quebec QST', rate:9.975 }] },
+    'Saskatchewan':              { label:'Saskatchewan (GST 5% + PST 6%)',            layers:[{ name:'Federal GST', rate:5 }, { name:'Saskatchewan PST', rate:6 }] },
+    'Yukon':                     { label:'Yukon (GST 5%)',                            layers:[{ name:'Federal GST', rate:5 }] }
+  };
+
+  const COUNTRIES = {
+    'India': {
+      mode: 'india_gst',
+      taxName: 'GST',
+      shortName: 'GST',
+      taxIdLabel: 'GSTIN',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [0, 5, 12, 18, 28],
+      defaultRate: 18
+    },
+    'United States': {
+      mode: 'us_sales_tax',
+      taxName: 'Sales Tax',
+      shortName: 'Sales Tax',
+      taxIdLabel: 'Sales Tax Permit / EIN',
+      invoiceHeading: 'SALES INVOICE',
+      rates: [0],
+      defaultRate: 0,
+      note: 'No federal sales tax. Calculated as State Sales Tax + Local (County/City) Tax. Five states have no statewide sales tax: Alaska, Delaware, Montana, New Hampshire, and Oregon.'
+    },
+    'Canada': {
+      mode: 'ca_multi',
+      taxName: 'GST / HST / PST / QST',
+      shortName: 'Tax',
+      taxIdLabel: 'GST/HST Reg. No.',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [5, 13, 14, 15, 0],
+      defaultRate: 13,
+      defaultProvince: 'Ontario',
+      note: 'Multi-layered Canadian tax system: Federal GST (5%), HST (13%–15%), or GST + Provincial PST / QST / RST based on province.'
+    },
+    'United Kingdom': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'VAT Reg. No.',
+      invoiceHeading: 'VAT INVOICE',
+      rates: [20, 5, 0],
+      rateLabels: { '20':'Standard VAT (20%)', '5':'Reduced VAT (5%)', '0':'Zero-rated VAT (0%)' },
+      defaultRate: 20,
+      note: 'Standard VAT 20% · Reduced 5% · Zero-rated 0%. Registration threshold: £90,000 taxable turnover.'
+    },
+    'Australia': {
+      mode: 'vat_rates',
+      taxName: 'GST',
+      shortName: 'GST',
+      taxIdLabel: 'ABN',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [10, 0],
+      rateLabels: { '10':'Standard GST (10%)', '0':'GST-free (0%)' },
+      defaultRate: 10,
+      note: 'Standard GST 10% · GST-free 0%. Registration generally required at A$75,000 annual GST turnover.'
+    },
+    'New Zealand': {
+      mode: 'vat_rates',
+      taxName: 'GST',
+      shortName: 'GST',
+      taxIdLabel: 'GST Number',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [15, 0],
+      rateLabels: { '15':'Standard GST (15%)', '0':'Zero-rated (0%)' },
+      defaultRate: 15,
+      note: 'Standard GST 15% · Zero-rated 0%. Registration generally required at NZ$60,000 over 12 months.'
+    },
+    'Germany': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'VAT ID (USt-IdNr.)',
+      invoiceHeading: 'INVOICE',
+      rates: [19, 7, 0],
+      rateLabels: { '19':'Standard VAT (19%)', '7':'Reduced VAT (7%)', '0':'Zero-rated (0%)' },
+      defaultRate: 19,
+      note: 'Standard VAT 19% · Reduced VAT 7% (groceries/essentials) · Zero-rated 0%.'
+    },
+    'France': {
+      mode: 'vat_rates',
+      taxName: 'TVA',
+      shortName: 'TVA',
+      taxIdLabel: 'N° TVA Intracom.',
+      invoiceHeading: 'FACTURE / INVOICE',
+      rates: [20, 10, 5.5, 2.1, 0],
+      rateLabels: { '20':'Standard TVA (20%)', '10':'Intermediate TVA (10%)', '5.5':'Reduced TVA (5.5%)', '2.1':'Special Reduced TVA (2.1%)', '0':'Zero-rated (0%)' },
+      defaultRate: 20,
+      note: 'Standard TVA 20% · Intermediate 10% · Reduced 5.5% · Special reduced 2.1%.'
+    },
+    'Netherlands': {
+      mode: 'vat_rates',
+      taxName: 'BTW',
+      shortName: 'BTW',
+      taxIdLabel: 'BTW-nummer',
+      invoiceHeading: 'FACTUUR / INVOICE',
+      rates: [21, 9, 0],
+      rateLabels: { '21':'Standard BTW (21%)', '9':'Reduced BTW (9%)', '0':'Zero-rated (0%)' },
+      defaultRate: 21,
+      note: 'Standard BTW 21% · Reduced BTW 9% · Zero-rated 0%.'
+    },
+    'Switzerland': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'UID / MWST-Nr.',
+      invoiceHeading: 'INVOICE',
+      rates: [8.1, 3.8, 2.6, 0],
+      rateLabels: { '8.1':'Standard VAT (8.1%)', '3.8':'Accommodation (3.8%)', '2.6':'Reduced VAT (2.6%)', '0':'Zero-rated (0%)' },
+      defaultRate: 8.1,
+      note: 'Standard VAT 8.1% · Reduced VAT 2.6% · Accommodation 3.8%.'
+    },
+    'Ireland': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'VAT Number',
+      invoiceHeading: 'VAT INVOICE',
+      rates: [23, 13.5, 9, 0],
+      rateLabels: { '23':'Standard VAT (23%)', '13.5':'Reduced VAT (13.5%)', '9':'Other Reduced VAT (9%)', '0':'Zero-rated (0%)' },
+      defaultRate: 23,
+      note: 'Standard VAT 23% · Reduced 13.5% · Other reduced 9% · Zero-rated 0%.'
+    },
+    'Singapore': {
+      mode: 'vat_rates',
+      taxName: 'GST',
+      shortName: 'GST',
+      taxIdLabel: 'GST Reg. No.',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [9, 0],
+      rateLabels: { '9':'Standard GST (9%)', '0':'Zero-rated (0%)' },
+      defaultRate: 9,
+      note: 'Standard GST 9% · Zero-rated 0%. Registration threshold: generally S$1 million taxable turnover.'
+    },
+    'UAE': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'TRN',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [5, 0],
+      rateLabels: { '5':'Standard VAT (5%)', '0':'Zero-rated / Exempt (0%)' },
+      defaultRate: 5,
+      note: 'Standard VAT 5% · Zero-rated / Exempt 0%. Mandatory threshold: AED 375,000 (Voluntary: AED 187,500).'
+    },
+    'Saudi Arabia': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'VAT Number',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [15, 0],
+      rateLabels: { '15':'Standard VAT (15%)', '0':'Zero-rated / Exempt (0%)' },
+      defaultRate: 15,
+      note: 'Standard VAT 15% · Zero-rated / Exempt 0%. Mandatory registration threshold: SAR 375,000.'
+    },
+    'Japan': {
+      mode: 'vat_rates',
+      taxName: 'Consumption Tax',
+      shortName: 'Consumption Tax',
+      taxIdLabel: 'Qualified Invoice No.',
+      invoiceHeading: 'QUALIFIED INVOICE',
+      rates: [10, 8, 0],
+      rateLabels: { '10':'Standard Consumption Tax (10%)', '8':'Reduced Consumption Tax (8%)', '0':'Tax-free (0%)' },
+      defaultRate: 10,
+      note: 'Standard Consumption Tax 10% · Reduced 8% (food & non-alcoholic beverages). Supports Japan Qualified Invoice System.'
+    },
+    'South Korea': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'Business Reg. No.',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [10, 0],
+      rateLabels: { '10':'Standard VAT (10%)', '0':'Zero-rated (0%)' },
+      defaultRate: 10,
+      note: 'Standard VAT 10% · Zero-rated exports & qualifying supplies 0%.'
+    },
+    'Hong Kong': {
+      mode: 'no_general_tax',
+      taxName: 'No General VAT / GST',
+      shortName: 'Tax',
+      taxIdLabel: 'Business Reg. No.',
+      invoiceHeading: 'RETAIL INVOICE',
+      rates: [0],
+      rateLabels: { '0':'No General Tax (0%)' },
+      defaultRate: 0,
+      note: 'Hong Kong does not have a general VAT, GST, or retail sales tax. Tax calculation is disabled by default.'
+    },
+    'Sweden': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'Momsreg.nr (VAT)',
+      invoiceHeading: 'FAKTURA / INVOICE',
+      rates: [25, 12, 6, 0],
+      rateLabels: { '25':'Standard VAT (25%)', '12':'Reduced VAT (12%)', '6':'Reduced VAT (6%)', '0':'Zero-rated (0%)' },
+      defaultRate: 25,
+      note: 'Standard VAT 25% · Reduced 12% · Reduced 6% · Zero-rated 0%.'
+    },
+    'Denmark': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'CVR / VAT No.',
+      invoiceHeading: 'FAKTURA / INVOICE',
+      rates: [25, 0],
+      rateLabels: { '25':'Standard VAT (25%)', '0':'Zero-rated / Exempt (0%)' },
+      defaultRate: 25,
+      note: 'Standard VAT 25% · No broad reduced VAT rate system.'
+    },
+    'Norway': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'Org.nr / MVA',
+      invoiceHeading: 'FAKTURA / INVOICE',
+      rates: [25, 15, 12, 0],
+      rateLabels: { '25':'Standard VAT (25%)', '15':'Reduced VAT (15%)', '12':'Reduced VAT (12%)', '0':'Zero-rated (0%)' },
+      defaultRate: 25,
+      note: 'Standard VAT 25% · Reduced 15% (food) · Reduced 12% · Zero-rated 0%.'
+    },
+    'South Africa': {
+      mode: 'vat_rates',
+      taxName: 'VAT',
+      shortName: 'VAT',
+      taxIdLabel: 'VAT Number',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [15, 0],
+      rateLabels: { '15':'Standard VAT (15%)', '0':'Zero-rated / Exempt (0%)' },
+      defaultRate: 15,
+      note: 'Standard VAT 15% · Zero-rated / Exempt 0%.'
+    }
+  };
+
+  function getCountryName(shop){
+    const s = shop || (window.Store && Store.data && Store.data.shop) || {};
+    return String(s.country || 'India').trim() || 'India';
+  }
+
+  function isIndia(shop){
+    return getCountryName(shop).toLowerCase() === 'india';
+  }
+
+  function getConfig(countryName){
+    const c = String(countryName || getCountryName()).trim();
+    if (COUNTRIES[c]) return Object.assign({ country: c }, COUNTRIES[c]);
+    const lower = c.toLowerCase();
+    for (const k in COUNTRIES){
+      if (k.toLowerCase() === lower) return Object.assign({ country: k }, COUNTRIES[k]);
+    }
+    return {
+      country: c,
+      mode: 'vat_rates',
+      taxName: 'Tax',
+      shortName: 'Tax',
+      taxIdLabel: 'Tax ID',
+      invoiceHeading: 'TAX INVOICE',
+      rates: [0],
+      rateLabels: { '0':'Zero-rated (0%)' },
+      defaultRate: 0,
+      note: ''
+    };
+  }
+
+  function isTaxEnabled(shop, settings){
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    if (isIndia(shop)){
+      return (st.gstMode || 'none') === 'regular';
+    }
+    const cfg = getConfig(getCountryName(shop));
+    if (typeof st.taxEnabled === 'boolean') return st.taxEnabled;
+    if (cfg.mode === 'no_general_tax') return false;
+    return (st.gstMode || 'none') === 'regular';
+  }
+
+  function getCanadaProvince(settings, shop){
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    const sh = shop || (window.Store && Store.data && Store.data.shop) || {};
+    const prov = String(st.caProvince || sh.state || 'Ontario').trim();
+    return CA_PROVINCES[prov] ? prov : 'Ontario';
+  }
+
+  function getUSState(settings, shop){
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    const sh = shop || (window.Store && Store.data && Store.data.shop) || {};
+    const stateName = String(st.usState || sh.state || 'California').trim();
+    const found = US_STATES.find(function(x){ return x.name.toLowerCase() === stateName.toLowerCase(); });
+    return found ? found.name : 'California';
+  }
+
+  function getUSRates(settings, shop){
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    const stateName = getUSState(st, shop);
+    const noTax = US_NO_TAX_STATES.indexOf(stateName) > -1;
+    const stateObj = US_STATES.find(function(x){ return x.name === stateName; });
+    const stateRate = noTax ? 0 : (st.usStateRate != null && st.usStateRate !== '' ? Math.max(0, Number(st.usStateRate) || 0) : (stateObj ? stateObj.rate : 0));
+    const localRate = st.usLocalRate != null && st.usLocalRate !== '' ? Math.max(0, Number(st.usLocalRate) || 0) : 0;
+    return { stateName: stateName, noTax: noTax, stateRate: stateRate, localRate: localRate, totalRate: +(stateRate + localRate).toFixed(4) };
+  }
+
+  function getActiveLayers(shop, settings){
+    const cfg = getConfig(getCountryName(shop));
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    if (cfg.mode === 'us_sales_tax'){
+      const us = getUSRates(st, shop);
+      const layers = [];
+      if (us.stateRate > 0) layers.push({ name: us.stateName + ' State Tax', rate: us.stateRate });
+      if (us.localRate > 0) layers.push({ name: 'Local Sales Tax', rate: us.localRate });
+      return layers;
+    }
+    if (cfg.mode === 'ca_multi'){
+      const prov = getCanadaProvince(st, shop);
+      return (CA_PROVINCES[prov] && CA_PROVINCES[prov].layers) ? CA_PROVINCES[prov].layers : [{ name:'Federal GST', rate:5 }];
+    }
+    return [];
+  }
+
+  function getDefaultRate(shop, settings){
+    const cfg = getConfig(getCountryName(shop));
+    const st = settings || (window.Store && Store.data && Store.data.settings) || {};
+    if (cfg.mode === 'us_sales_tax') return getUSRates(st, shop).totalRate;
+    if (cfg.mode === 'ca_multi'){
+      return getActiveLayers(shop, st).reduce(function(a, l){ return +(a + Number(l.rate || 0)).toFixed(4); }, 0);
+    }
+    if (st.taxDefaultRate != null && st.taxDefaultRate !== '') return Math.max(0, Number(st.taxDefaultRate) || 0);
+    return Number(cfg.defaultRate) || 0;
+  }
+
+  /* Inspect a historical or current sale to determine how its invoice should render */
+  function describeSale(sale, shop){
+    const sh = shop || (window.Store && Store.data && Store.data.shop) || {};
+    const rb = Array.isArray(sale && sale.rateBreakdown) ? sale.rateBreakdown : [];
+    const firstIntl = rb.find(function(r){ return r && r.taxSystem === 'intl'; });
+    const country = (firstIntl && firstIntl.country) || getCountryName(sh);
+    const india = String(country || 'India').trim().toLowerCase() === 'india';
+    const cfg = getConfig(country);
+    const hasTaxFlag = (sale && sale.gstMode === 'regular') || Number((sale && (sale.totalGST || sale.tax)) || 0) > 0;
+    const isComposition = india && (sale && sale.gstMode === 'composition');
+    return {
+      isIndia: india,
+      country: country,
+      cfg: cfg,
+      taxEnabled: hasTaxFlag,
+      isComposition: isComposition,
+      taxName: (firstIntl && firstIntl.taxName) || cfg.shortName || 'Tax',
+      taxIdLabel: (firstIntl && firstIntl.taxIdLabel) || cfg.taxIdLabel || 'Tax ID',
+      heading: india
+        ? (hasTaxFlag ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE'))
+        : (hasTaxFlag ? (cfg.invoiceHeading || 'TAX INVOICE') : 'RETAIL INVOICE'),
+      breakdown: rb
+    };
+  }
+
+  return {
+    COUNTRIES: COUNTRIES,
+    US_STATES: US_STATES,
+    US_NO_TAX_STATES: US_NO_TAX_STATES,
+    CA_PROVINCES: CA_PROVINCES,
+    getCountryName: getCountryName,
+    isIndia: isIndia,
+    getConfig: getConfig,
+    isTaxEnabled: isTaxEnabled,
+    getCanadaProvince: getCanadaProvince,
+    getUSState: getUSState,
+    getUSRates: getUSRates,
+    getActiveLayers: getActiveLayers,
+    getDefaultRate: getDefaultRate,
+    describeSale: describeSale
+  };
+})();
+window.PadmaTax = PadmaTax;
+
 function calculateBillGST(cart, opts){
   opts = opts || {};
   const shop = Store.data.shop || {};
   const settings = Store.data.settings || {};
-  const gstMode = settings.gstMode || 'none';
-  const priceMode = settings.gstPriceMode || 'exclusive';
+  const isIndiaShop = PadmaTax.isIndia(shop);
+  const taxCfg = PadmaTax.getConfig(PadmaTax.getCountryName(shop));
+  const taxOn = PadmaTax.isTaxEnabled(shop, settings);
+  const gstMode = isIndiaShop ? (settings.gstMode || 'none') : (taxOn ? 'regular' : 'none');
+  const priceMode = settings.gstPriceMode || settings.taxPriceMode || 'exclusive';
   const shopState = (shop.state || '').trim().toLowerCase();
   const posState = (opts.placeOfSupply || settings.gstPlaceOfSupplyState || shop.state || '').trim().toLowerCase();
-  const isInterState = posState && shopState && posState !== shopState;
+  const isInterState = isIndiaShop && posState && shopState && posState !== shopState;
 
   const cartDiscount = Math.max(0, +opts.cartDiscount || 0);
   const additionalCharges = Math.max(0, +opts.additionalCharges || 0);
+
+  const defaultIntlRate = !isIndiaShop ? PadmaTax.getDefaultRate(shop, settings) : 0;
+  const multiLayers = !isIndiaShop ? PadmaTax.getActiveLayers(shop, settings) : [];
 
   /* Compute gross line values before discount allocation */
   const lines = cart.map(function(it){
@@ -2375,23 +2790,40 @@ function calculateBillGST(cart, opts){
     const lineGross = price * qty;
     const lineDisc = Number(it.discount) || 0;
     const prod = Store.find('products', it.productId) || {};
+    const prodTaxCat = it.taxCategory || prod.taxCategory || 'taxable';
+
+    let effectiveRate = 0;
+    if (isIndiaShop){
+      effectiveRate = Number(it.tax) || Number(prod.tax) || 0;
+    } else if (taxOn && prodTaxCat === 'taxable'){
+      if (taxCfg.mode === 'us_sales_tax' || taxCfg.mode === 'ca_multi'){
+        /* Region-based multi-layer tax uses active state/province layers unless product explicitly sets 0% exempt */
+        effectiveRate = defaultIntlRate;
+      } else if (taxCfg.mode === 'no_general_tax'){
+        effectiveRate = (it.tax != null && it.tax !== '') ? Number(it.tax) : (Number(prod.tax) || 0);
+      } else {
+        /* VAT / TVA / BTW / GST / Consumption Tax: use product tax rate if set, else country default rate */
+        const rawProdTax = (it.tax != null && it.tax !== '') ? Number(it.tax) : ((prod.tax != null && prod.tax !== '') ? Number(prod.tax) : defaultIntlRate);
+        effectiveRate = isNaN(rawProdTax) ? defaultIntlRate : rawProdTax;
+      }
+    }
+
     return {
       productId: it.productId,
       name: it.name,
-      hsn: it.hsn || prod.hsn || '',
+      hsn: isIndiaShop ? (it.hsn || prod.hsn || '') : '',
       unit: it.unit || prod.unit || 'pcs',
       qty: qty,
       price: price,
       discount: lineDisc,
-      taxCategory: it.taxCategory || prod.taxCategory || 'taxable',
-      taxRate: Number(it.tax) || Number(prod.tax) || 0,
+      taxCategory: prodTaxCat,
+      taxRate: effectiveRate,
       lineGross: lineGross,
       lineAfterLineDisc: lineGross - lineDisc,
       allocatedCartDisc: 0
     };
   });
 
-  /* Distribute cart discount proportionally across taxable and non-taxable alike (business choice) */
   const sumAfterLine = sum(lines, function(l){ return l.lineAfterLineDisc; });
   if (cartDiscount > 0 && sumAfterLine > 0){
     lines.forEach(function(l){
@@ -2399,7 +2831,6 @@ function calculateBillGST(cart, opts){
     });
   }
 
-  /* Compute taxable value, GST split per line */
   const rateGroups = {};
   let totalTaxableValue = 0;
   let totalCGST = 0;
@@ -2410,29 +2841,29 @@ function calculateBillGST(cart, opts){
 
   lines.forEach(function(l){
     const net = Math.max(0, l.lineAfterLineDisc - l.allocatedCartDisc);
-    let taxableValue, gstAmount;
+    let taxableValue = net;
+    let taxAmount = 0;
 
-    const isTaxable = (l.taxCategory === 'taxable' || !l.taxCategory) && gstMode === 'regular' && l.taxRate > 0;
+    const isTaxable = (l.taxCategory === 'taxable' || !l.taxCategory) && taxOn && l.taxRate > 0;
 
     if (!isTaxable){
       taxableValue = net;
-      gstAmount = 0;
+      taxAmount = 0;
     } else if (priceMode === 'inclusive'){
       taxableValue = net / (1 + l.taxRate / 100);
-      gstAmount = net - taxableValue;
+      taxAmount = net - taxableValue;
     } else {
       taxableValue = net;
-      gstAmount = net * l.taxRate / 100;
+      taxAmount = net * (l.taxRate / 100);
     }
 
-    /* Split CGST/SGST vs IGST */
     let cgst = 0, sgst = 0, igst = 0;
-    if (isTaxable){
+    if (isTaxable && isIndiaShop){
       if (isInterState){
-        igst = gstAmount;
+        igst = taxAmount;
       } else {
-        cgst = gstAmount / 2;
-        sgst = gstAmount / 2;
+        cgst = taxAmount / 2;
+        sgst = taxAmount / 2;
       }
     }
 
@@ -2440,8 +2871,8 @@ function calculateBillGST(cart, opts){
     l.cgst = +cgst.toFixed(2);
     l.sgst = +sgst.toFixed(2);
     l.igst = +igst.toFixed(2);
-    l.gstAmount = +gstAmount.toFixed(2);
-    l.lineTotal = +(l.taxableValue + cgst + sgst + igst).toFixed(2);
+    l.gstAmount = +taxAmount.toFixed(2);
+    l.lineTotal = +(l.taxableValue + taxAmount).toFixed(2);
 
     totalTaxableValue += l.taxableValue;
     totalCGST += l.cgst;
@@ -2451,33 +2882,83 @@ function calculateBillGST(cart, opts){
     totalGSTLine += l.lineTotal;
 
     if (isTaxable){
-      const key = l.taxRate;
-      if (!rateGroups[key]) rateGroups[key] = { rate: l.taxRate, taxableValue: 0, cgst: 0, sgst: 0, igst: 0, gstAmount: 0 };
-      rateGroups[key].taxableValue += l.taxableValue;
-      rateGroups[key].cgst += l.cgst;
-      rateGroups[key].sgst += l.sgst;
-      rateGroups[key].igst += l.igst;
-      rateGroups[key].gstAmount += l.gstAmount;
+      if (isIndiaShop){
+        const key = String(l.taxRate);
+        if (!rateGroups[key]) rateGroups[key] = { rate: l.taxRate, taxableValue: 0, cgst: 0, sgst: 0, igst: 0, gstAmount: 0 };
+        rateGroups[key].taxableValue += l.taxableValue;
+        rateGroups[key].cgst += l.cgst;
+        rateGroups[key].sgst += l.sgst;
+        rateGroups[key].igst += l.igst;
+        rateGroups[key].gstAmount += l.gstAmount;
+      } else if ((taxCfg.mode === 'us_sales_tax' || taxCfg.mode === 'ca_multi') && multiLayers.length > 0){
+        multiLayers.forEach(function(layer){
+          const lr = Number(layer.rate) || 0;
+          if (lr <= 0) return;
+          const layerTax = l.taxableValue * (lr / 100);
+          const key = layer.name + '@' + lr;
+          if (!rateGroups[key]){
+            rateGroups[key] = {
+              rate: lr,
+              label: layer.name + ' (' + lr + '%)',
+              taxName: taxCfg.shortName,
+              taxSystem: 'intl',
+              country: taxCfg.country,
+              taxIdLabel: taxCfg.taxIdLabel,
+              taxableValue: 0,
+              taxAmount: 0,
+              gstAmount: 0,
+              cgst: 0, sgst: 0, igst: 0
+            };
+          }
+          rateGroups[key].taxableValue += l.taxableValue;
+          rateGroups[key].taxAmount += layerTax;
+          rateGroups[key].gstAmount += layerTax;
+        });
+      } else {
+        const key = String(l.taxRate);
+        if (!rateGroups[key]){
+          rateGroups[key] = {
+            rate: l.taxRate,
+            label: taxCfg.shortName + ' (' + l.taxRate + '%)',
+            taxName: taxCfg.shortName,
+            taxSystem: 'intl',
+            country: taxCfg.country,
+            taxIdLabel: taxCfg.taxIdLabel,
+            taxableValue: 0,
+            taxAmount: 0,
+            gstAmount: 0,
+            cgst: 0, sgst: 0, igst: 0
+          };
+        }
+        rateGroups[key].taxableValue += l.taxableValue;
+        rateGroups[key].taxAmount += l.gstAmount;
+        rateGroups[key].gstAmount += l.gstAmount;
+      }
     }
   });
 
   const grandTotal = +(totalGSTLine + additionalCharges).toFixed(2);
+  const placeOfSupply = isIndiaShop
+    ? (opts.placeOfSupply || settings.gstPlaceOfSupplyState || shop.state || '')
+    : (taxCfg.mode === 'ca_multi' ? PadmaTax.getCanadaProvince(settings, shop) : (taxCfg.mode === 'us_sales_tax' ? PadmaTax.getUSState(settings, shop) : (shop.state || '')));
 
   return {
+    isIndia: isIndiaShop,
+    taxName: taxCfg.shortName,
     gstMode: gstMode,
     priceMode: priceMode,
-    placeOfSupply: opts.placeOfSupply || settings.gstPlaceOfSupplyState || shop.state || '',
+    placeOfSupply: placeOfSupply,
     isInterState: !!isInterState,
     lines: lines,
     rateBreakdown: Object.values(rateGroups).map(function(g){
-      return {
-        rate: g.rate,
+      return Object.assign({}, g, {
         taxableValue: +g.taxableValue.toFixed(2),
-        cgst: +g.cgst.toFixed(2),
-        sgst: +g.sgst.toFixed(2),
-        igst: +g.igst.toFixed(2),
-        gstAmount: +g.gstAmount.toFixed(2)
-      };
+        cgst: +(g.cgst || 0).toFixed(2),
+        sgst: +(g.sgst || 0).toFixed(2),
+        igst: +(g.igst || 0).toFixed(2),
+        gstAmount: +(g.gstAmount || 0).toFixed(2),
+        taxAmount: +(g.taxAmount != null ? g.taxAmount : g.gstAmount).toFixed(2)
+      });
     }),
     totalTaxableValue: +totalTaxableValue.toFixed(2),
     totalCGST: +totalCGST.toFixed(2),
@@ -3587,16 +4068,21 @@ ROUTES.pos = function(c){
   /* ---------------- Totals helper ---------------- */
   function computeTotals(){
     const cart = App.pos.cart;
-    const isGST = (Store.data.settings && Store.data.settings.gstMode) === 'regular';
     const subtotal = sum(cart, function(it){ return it.price*it.qty - (it.discount||0); });
     const discount = Math.max(0, Math.min(subtotal, +App.pos.discount||0));
-    const tax = isGST
-      ? sum(cart, function(it){ const line=it.price*it.qty-(it.discount||0); return line*((it.tax||0)/100); })
-      : 0;
     const charges = Math.max(0,+App.pos.additionalCharges||0);
-    const total = subtotal - discount + tax + charges;
+    const customer = App.pos.customerId ? Store.find('customers', App.pos.customerId) : null;
+    const calc = calculateBillGST(cart, {
+      cartDiscount: discount,
+      additionalCharges: charges,
+      placeOfSupply: customer && customer.state ? customer.state : null
+    });
+    const tax = calc.totalGST;
+    const total = calc.grandTotal;
     const qtyCount = sum(cart, function(it){ return it.qty; });
-    return { subtotal, discount, tax, charges, total, qtyCount, isGST };
+    const isGST = PadmaTax.isTaxEnabled(Store.data.shop, Store.data.settings);
+    const taxLabel = calc.taxName || 'Tax';
+    return { subtotal, discount, tax, charges, total, qtyCount, isGST, taxLabel };
   }
 
 
@@ -3643,7 +4129,7 @@ ROUTES.pos = function(c){
           const totalsHtml =
       '<div class="cart-row"><span>Subtotal</span><span class="num">'+money(t.subtotal)+'</span></div>'+
       '<div class="cart-row"><span>Discount</span><input type="number" min="0" value="'+t.discount+'" data-disc/></div>'+
-      (t.isGST ? '<div class="cart-row"><span>Tax</span><span class="num">'+money(t.tax)+'</span></div>' : '')+
+      (t.isGST ? '<div class="cart-row"><span>'+esc(t.taxLabel||'Tax')+'</span><span class="num">'+money(t.tax)+'</span></div>' : '')+
       '<div class="cart-row"><span>Additional</span><input type="number" min="0" value="'+t.charges+'" data-charges/></div>'+
       '<div class="cart-row grand"><span>Grand Total</span><span class="num">'+money(t.total)+'</span></div>';
 
@@ -4073,7 +4559,11 @@ ROUTES.pos = function(c){
       API.saveSale(sale).then(function(res){
         const s = res.sale;
         finalizeLocalSale(s, res.productStocks || null, res.invoiceNext || null);
-        toast('Sale completed: ' + s.invoiceNo);
+        if (res && res.emailSent && res.emailTo){
+          toast('Sale completed: ' + s.invoiceNo + ' · PDF emailed to ' + res.emailTo);
+        } else {
+          toast('Sale completed: ' + s.invoiceNo);
+        }
         setTimeout(function(){ showInvoice(s); }, 120);
       }).catch(function(e){
         if (isNetworkError(e)){
@@ -4224,9 +4714,11 @@ function loadShopHeaderLogo(logoSrc){
    with PADMA RMS logo + "PADMA RMS" watermark and clean receipt layout */
 async function generate80mmBillPngBase64(sale){
   const shop = Store.data.shop || {};
-  const isGST = (sale.gstMode || 'none') === 'regular';
-  const isComposition = (sale.gstMode || 'none') === 'composition';
-  const heading = isGST ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE');
+  const tdesc = PadmaTax.describeSale(sale, shop);
+  const isIndia = tdesc.isIndia;
+  const isGST = tdesc.taxEnabled;
+  const isComposition = tdesc.isComposition;
+  const heading = tdesc.heading;
   const items = sale.items || [];
   const sym = (shop.currencySymbol === '₹') ? 'Rs.' : (shop.currencySymbol || 'Rs.');
   function fmtAmt(n){ return sym + ' ' + Number(n || 0).toLocaleString(PadmaTZ.getLocale()||undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -4278,7 +4770,7 @@ async function generate80mmBillPngBase64(sale){
 
   estH += 24;
   const summaryRows = [];
-  if (isGST){
+  if (isGST && isIndia){
     const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
     const gstVal = Number(sale.totalGST || sale.tax || 0);
     summaryRows.push(['Taxable Value', fmtAmt(taxableVal)]);
@@ -4286,15 +4778,29 @@ async function generate80mmBillPngBase64(sale){
     if (Number(sale.totalCGST) > 0) summaryRows.push(['CGST', fmtAmt(sale.totalCGST)]);
     if (Number(sale.totalSGST) > 0) summaryRows.push(['SGST', fmtAmt(sale.totalSGST)]);
     if (Number(sale.totalIGST) > 0) summaryRows.push(['IGST', fmtAmt(sale.totalIGST)]);
+  } else if (isGST && !isIndia){
+    const netVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
+    const taxVal = Number(sale.totalGST || sale.tax || 0);
+    summaryRows.push(['Net Amount', fmtAmt(netVal)]);
+    if (tdesc.breakdown && tdesc.breakdown.length){
+      tdesc.breakdown.forEach(function(b){
+        const amt = Number(b.taxAmount != null ? b.taxAmount : b.gstAmount) || 0;
+        if (amt > 0) summaryRows.push([b.label || (tdesc.taxName + ' (' + b.rate + '%)'), fmtAmt(amt)]);
+      });
+    } else if (taxVal > 0){
+      summaryRows.push([tdesc.taxName, fmtAmt(taxVal)]);
+    }
   } else {
     summaryRows.push(['Subtotal', fmtAmt(sale.subtotal || 0)]);
   }
   if (Number(sale.discount) > 0) summaryRows.push(['Discount', '-' + fmtAmt(sale.discount)]);
   if (Number(sale.additionalCharges) > 0) summaryRows.push(['Additional', fmtAmt(sale.additionalCharges)]);
 
+  const hasQr = !!(sale && sale.qrUrl);
   estH += summaryRows.length * 28;
   estH += 56;
   estH += 62;
+  if (hasQr) estH += 210;
   estH += 64;
 
   const H = Math.max(540, estH);
@@ -4342,7 +4848,7 @@ async function generate80mmBillPngBase64(sale){
   }
   if (isGST && shop.gstin){
     ctx.font = '700 17px "Courier New", Consolas, monospace';
-    ctx.fillText('GSTIN: ' + shop.gstin, W / 2, y + 16);
+    ctx.fillText(tdesc.taxIdLabel + ': ' + shop.gstin, W / 2, y + 16);
     y += 24;
   }
 
@@ -4449,6 +4955,18 @@ async function generate80mmBillPngBase64(sale){
   ctx.fillText(fmtAmt(bal), W - pad, y);
   y += 26;
 
+  if (hasQr && window.PadmaQR){
+    y += 14;
+    const qrPx = 156;
+    PadmaQR.drawCanvas(ctx, sale.qrUrl, (W - qrPx) / 2, y, qrPx);
+    y += qrPx + 22;
+    ctx.fillStyle = '#374151';
+    ctx.font = '600 14px "Courier New", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Scan QR for Digital Bill', W / 2, y);
+    y += 16;
+  }
+
   ctx.fillStyle = '#4b5563';
   ctx.font = '500 16px "Courier New", Consolas, monospace';
   ctx.textAlign = 'center';
@@ -4460,13 +4978,14 @@ async function generate80mmBillPngBase64(sale){
 
 function buildWhatsAppReceiptText(sale){
   const shop = Store.data.shop || {};
-  const isGST = (sale.gstMode || 'none') === 'regular';
+  const tdesc = PadmaTax.describeSale(sale, shop);
+  const isGST = tdesc.taxEnabled;
   const lines = [];
   lines.push('*' + (shop.name || 'PADMA STORE').toUpperCase() + '*');
   if (shop.phone) lines.push('Ph: ' + shop.phone);
-  if (isGST && shop.gstin) lines.push('GSTIN: ' + shop.gstin);
+  if (isGST && shop.gstin) lines.push(tdesc.taxIdLabel + ': ' + shop.gstin);
   lines.push('--------------------------------');
-  lines.push((isGST ? 'Tax Invoice: ' : 'Invoice: ') + '*' + (sale.invoiceNo || '') + '*');
+  lines.push((isGST ? (tdesc.heading + ': ') : 'Invoice: ') + '*' + (sale.invoiceNo || '') + '*');
   lines.push('Date: ' + fmtDateTime(sale.date));
   if (sale.customerName && sale.customerName !== 'Walk-in'){
     lines.push('Customer: ' + sale.customerName);
@@ -4479,18 +4998,262 @@ function buildWhatsAppReceiptText(sale){
   return lines.join('\n');
 }
 
+/* ============================================================
+   ZERO-DEPENDENCY ISO/IEC 18004 QR CODE GENERATOR (PadmaQR)
+   Byte mode, ECC Level L, Versions 1..10 (up to 270 bytes)
+   ============================================================ */
+const PadmaQR = (function(){
+  const EXP = new Uint8Array(512);
+  const LOG = new Uint8Array(256);
+  (function initGF(){
+    let x = 1;
+    for (let i = 0; i < 255; i++){
+      EXP[i] = x; LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11D;
+    }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  })();
+
+  function gfMul(a, b){ return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+
+  function rsEncode(data, ecLen){
+    let gen = [1];
+    let p = 1;
+    for (let i = 0; i < ecLen; i++){
+      const next = new Array(gen.length + 1).fill(0);
+      for (let j = 0; j < gen.length; j++){
+        next[j] ^= gen[j];
+        next[j + 1] ^= gfMul(gen[j], p);
+      }
+      gen = next;
+      p = gfMul(p, 2);
+    }
+    const rem = new Array(ecLen).fill(0);
+    for (let i = 0; i < data.length; i++){
+      const factor = data[i] ^ rem.shift();
+      rem.push(0);
+      for (let j = 0; j < ecLen; j++) rem[j] ^= gfMul(gen[j + 1], factor);
+    }
+    return rem;
+  }
+
+  const VER_SPECS = {
+    1:[26,7,1,19,0,0], 2:[44,10,1,34,0,0], 3:[70,15,1,55,0,0], 4:[100,20,1,80,0,0],
+    5:[134,26,1,108,0,0], 6:[172,18,2,68,0,0], 7:[196,20,2,78,0,0],
+    8:[242,24,2,97,0,0], 9:[292,30,2,116,0,0], 10:[346,18,2,68,2,69]
+  };
+  const ALIGNS = {
+    1:[], 2:[6,18], 3:[6,22], 4:[6,26], 5:[6,30],
+    6:[6,34], 7:[6,22,38], 8:[6,24,42], 9:[6,26,46], 10:[6,28,50]
+  };
+  const VER_INFO = { 7:0x07C94, 8:0x085BC, 9:0x09A99, 10:0x0A4D3 };
+
+  function encodeMatrix(text){
+    const rawBytes = Array.from(new TextEncoder().encode(String(text || '')));
+    let bytes = rawBytes;
+    let ver = 0;
+    for (let v = 1; v <= 10; v++){
+      const sp = VER_SPECS[v];
+      const cap = sp[2]*sp[3] + sp[4]*sp[5];
+      const hdr = 4 + (v >= 10 ? 16 : 8);
+      if (hdr + bytes.length * 8 <= cap * 8){ ver = v; break; }
+    }
+    if (!ver){ ver = 10; bytes = bytes.slice(0, 270); }
+    const sp = VER_SPECS[ver];
+    const ecLen = sp[1], b1 = sp[2], d1 = sp[3], b2 = sp[4], d2 = sp[5];
+    const dataCw = b1*d1 + b2*d2;
+
+    const bits = [];
+    function pushBits(val, n){ for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); }
+    pushBits(4, 4);
+    pushBits(bytes.length, ver >= 10 ? 16 : 8);
+    for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+    pushBits(0, Math.min(4, dataCw * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8){
+      let v = 0;
+      for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      cw.push(v);
+    }
+    const padB = [0xEC, 0x11];
+    let pi = 0;
+    while (cw.length < dataCw){ cw.push(padB[pi & 1]); pi++; }
+
+    const dataBlocks = [], ecBlocks = [];
+    let off = 0;
+    for (let i = 0; i < b1; i++){ const blk = cw.slice(off, off + d1); off += d1; dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecLen)); }
+    for (let i = 0; i < b2; i++){ const blk = cw.slice(off, off + d2); off += d2; dataBlocks.push(blk); ecBlocks.push(rsEncode(blk, ecLen)); }
+
+    const finalCw = [];
+    const maxD = Math.max(d1, d2);
+    for (let i = 0; i < maxD; i++) for (let b = 0; b < dataBlocks.length; b++) if (i < dataBlocks[b].length) finalCw.push(dataBlocks[b][i]);
+    for (let i = 0; i < ecLen; i++) for (let b = 0; b < ecBlocks.length; b++) finalCw.push(ecBlocks[b][i]);
+
+    const size = ver * 4 + 17;
+    const mat = Array.from({ length: size }, function(){ return new Uint8Array(size); });
+    const fn  = Array.from({ length: size }, function(){ return new Uint8Array(size); });
+
+    function setF(r, c, v){
+      if (r >= 0 && r < size && c >= 0 && c < size){ mat[r][c] = v; fn[r][c] = 1; }
+    }
+    function drawFinder(rr, cc){
+      for (let r = -1; r <= 7; r++){
+        for (let c = -1; c <= 7; c++){
+          const dark = (r>=0&&r<=6&&c>=0&&c<=6) && (r===0||r===6||c===0||c===6||(r>=2&&r<=4&&c>=2&&c<=4));
+          setF(rr+r, cc+c, dark ? 1 : 0);
+        }
+      }
+    }
+    drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+    for (let i = 8; i < size - 8; i++){ setF(6, i, (i%2===0)?1:0); setF(i, 6, (i%2===0)?1:0); }
+
+    const al = ALIGNS[ver];
+    for (let a = 0; a < al.length; a++){
+      for (let b = 0; b < al.length; b++){
+        const ar = al[a], ac = al[b];
+        if ((ar<=8&&ac<=8)||(ar<=8&&ac>=size-8)||(ar>=size-8&&ac<=8)) continue;
+        for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) setF(ar+r, ac+c, Math.max(Math.abs(r), Math.abs(c)) !== 1 ? 1 : 0);
+      }
+    }
+    for (let i = 0; i <= 8; i++) if (i !== 6){ setF(8, i, 0); setF(i, 8, 0); }
+    for (let i = 0; i < 8; i++) setF(8, size - 1 - i, 0);
+    for (let i = 0; i < 7; i++) setF(size - 1 - i, 8, 0);
+    setF(size - 8, 8, 1);
+
+    if (ver >= 7 && VER_INFO[ver]){
+      const vi = VER_INFO[ver];
+      for (let i = 0; i < 18; i++){
+        const bit = (vi >> i) & 1;
+        const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+        setF(r, c, bit); setF(c, r, bit);
+      }
+    }
+
+    let bitIdx = 0;
+    const totalBits = finalCw.length * 8;
+    for (let right = size - 1; right >= 1; right -= 2){
+      if (right === 6) right = 5;
+      const up = (((size - 1 - right) >> 1) & 1) === 0;
+      for (let vert = 0; vert < size; vert++){
+        const r = up ? (size - 1 - vert) : vert;
+        for (let j = 0; j < 2; j++){
+          const c = right - j;
+          if (!fn[r][c]){
+            let b = 0;
+            if (bitIdx < totalBits){ b = (finalCw[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1; bitIdx++; }
+            mat[r][c] = b;
+          }
+        }
+      }
+    }
+
+    const fmtBits = 0x77C4; // ECC L, Mask 0
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (!fn[r][c] && ((r + c) % 2 === 0)) mat[r][c] ^= 1;
+    for (let i = 0; i <= 5; i++) mat[8][i] = (fmtBits >> (14 - i)) & 1;
+    mat[8][7] = (fmtBits >> 8) & 1; mat[8][8] = (fmtBits >> 7) & 1; mat[7][8] = (fmtBits >> 6) & 1;
+    for (let i = 9; i < 15; i++) mat[14 - i][8] = (fmtBits >> (14 - i)) & 1;
+    for (let i = 0; i < 8; i++) mat[8][size - 1 - i] = (fmtBits >> i) & 1;
+    for (let i = 8; i < 15; i++) mat[size - 15 + i][8] = (fmtBits >> i) & 1;
+
+    return mat;
+  }
+
+  function toSvg(text, px){
+    if (!text) return '';
+    px = px || 110;
+    const mat = encodeMatrix(text);
+    const n = mat.length;
+    const q = 2; // quiet zone modules
+    const tot = n + q * 2;
+    let rects = '';
+    for (let r = 0; r < n; r++){
+      for (let c = 0; c < n; c++){
+        if (mat[r][c]) rects += '<rect x="'+(c+q)+'" y="'+(r+q)+'" width="1" height="1" fill="#111"/>';
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+tot+' '+tot+'" width="'+px+'" height="'+px+'" shape-rendering="crispEdges" style="display:block;margin:0 auto;background:#fff"><rect width="'+tot+'" height="'+tot+'" fill="#fff"/>'+rects+'</svg>';
+  }
+
+  function drawCanvas(ctx, text, x, y, size){
+    if (!text) return;
+    const mat = encodeMatrix(text);
+    const n = mat.length;
+    const q = 2;
+    const tot = n + q * 2;
+    const mod = size / tot;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = '#111111';
+    for (let r = 0; r < n; r++){
+      for (let c = 0; c < n; c++){
+        if (mat[r][c]){
+          ctx.fillRect(x + (c + q) * mod, y + (r + q) * mod, mod + 0.3, mod + 0.3);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  return { encodeMatrix: encodeMatrix, toSvg: toSvg, drawCanvas: drawCanvas };
+})();
+window.PadmaQR = PadmaQR;
+
+const COUNTRY_DIAL_CODES = {
+  'India':'91', 'United States':'1', 'Canada':'1', 'United Kingdom':'44',
+  'Australia':'61', 'New Zealand':'64', 'Germany':'49', 'France':'33',
+  'Netherlands':'31', 'Switzerland':'41', 'Ireland':'353', 'Singapore':'65',
+  'UAE':'971', 'Saudi Arabia':'966', 'Japan':'81', 'South Korea':'82',
+  'Hong Kong':'852', 'Sweden':'46', 'Denmark':'45', 'Norway':'47',
+  'South Africa':'27'
+};
+
+function getShopDialCode(){
+  const c = String((window.Store && Store.data && Store.data.shop && Store.data.shop.country) || 'India').trim();
+  if (COUNTRY_DIAL_CODES[c]) return COUNTRY_DIAL_CODES[c];
+  const low = c.toLowerCase();
+  for (const k in COUNTRY_DIAL_CODES){
+    if (k.toLowerCase() === low) return COUNTRY_DIAL_CODES[k];
+  }
+  return '91';
+}
+
 function formatWhatsAppPhone(raw){
-  let digits = String(raw || '').replace(/\D/g, '');
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  const hasPlus = str.charAt(0) === '+';
+  let digits = str.replace(/\D/g, '');
   if (!digits) return '';
-  if (digits.length === 11 && digits.charAt(0) === '0') digits = digits.slice(1);
-  if (digits.length === 10) digits = '91' + digits;
-  return digits.length >= 11 ? digits : '';
+  // Strip international 00 prefix if typed
+  if (!hasPlus && digits.indexOf('00') === 0 && digits.length > 8) {
+    digits = digits.slice(2);
+    return digits.length >= 8 ? digits : '';
+  }
+  if (hasPlus) {
+    return digits.length >= 8 ? digits : '';
+  }
+  const dial = getShopDialCode();
+  // Already starts with shop dial code and has valid international length
+  if (digits.indexOf(dial) === 0 && digits.length >= dial.length + 7 && digits.length <= dial.length + 11) {
+    return digits;
+  }
+  // Strip national trunk leading zero(s) (common in DE/UK/FR/AU/IN/JP/KR etc.)
+  if (digits.charAt(0) === '0' && digits.length >= 8) {
+    digits = digits.replace(/^0+/, '');
+  }
+  if (digits.length < 7) return '';
+  return dial + digits;
 }
 
 function buildThermalReceiptText(sale, cols){
   cols = cols || 32;
   const shop = Store.data.shop || {};
-  const isGST = (sale.gstMode || 'none') === 'regular';
+  const tdesc = PadmaTax.describeSale(sale, shop);
+  const isIndia = tdesc.isIndia;
+  const isGST = tdesc.taxEnabled;
   const sym = shop.currencySymbol || 'Rs.';
   const sep = '-'.repeat(cols);
 
@@ -4516,9 +5279,9 @@ function buildThermalReceiptText(sale, cols){
   if (shop.address) out.push(center(shop.address));
   if (shop.city || shop.state) out.push(center([shop.city, shop.state].filter(Boolean).join(', ')));
   if (shop.phone) out.push(center('Ph: ' + shop.phone));
-  if (isGST && shop.gstin) out.push(center('GSTIN: ' + shop.gstin));
+  if (isGST && shop.gstin) out.push(center(tdesc.taxIdLabel + ': ' + shop.gstin));
   out.push(sep);
-  out.push(center(isGST ? 'TAX INVOICE' : 'RETAIL INVOICE'));
+  out.push(center(tdesc.heading));
   out.push(lr('No: ' + (sale.invoiceNo || ''), fmtDate(sale.date)));
   if (sale.customerName && sale.customerName !== 'Walk-in'){
     out.push('To: ' + sale.customerName);
@@ -4534,7 +5297,7 @@ function buildThermalReceiptText(sale, cols){
   });
 
   out.push(sep);
-  if (isGST){
+  if (isGST && isIndia){
     const taxableVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
     const gstVal = Number(sale.totalGST || sale.tax || 0);
     out.push(lr('Taxable Value', fmtAmt(taxableVal)));
@@ -4542,6 +5305,18 @@ function buildThermalReceiptText(sale, cols){
     if (Number(sale.totalCGST) > 0) out.push(lr('CGST', fmtAmt(sale.totalCGST)));
     if (Number(sale.totalSGST) > 0) out.push(lr('SGST', fmtAmt(sale.totalSGST)));
     if (Number(sale.totalIGST) > 0) out.push(lr('IGST', fmtAmt(sale.totalIGST)));
+  } else if (isGST && !isIndia){
+    const netVal = Number(sale.totalTaxableValue) || Number(sale.subtotal) || 0;
+    const taxVal = Number(sale.totalGST || sale.tax || 0);
+    out.push(lr('Net Amount', fmtAmt(netVal)));
+    if (tdesc.breakdown && tdesc.breakdown.length){
+      tdesc.breakdown.forEach(function(b){
+        const amt = Number(b.taxAmount != null ? b.taxAmount : b.gstAmount) || 0;
+        if (amt > 0) out.push(lr(b.label || (tdesc.taxName + ' (' + b.rate + '%)'), fmtAmt(amt)));
+      });
+    } else if (taxVal > 0){
+      out.push(lr(tdesc.taxName, fmtAmt(taxVal)));
+    }
   } else {
     out.push(lr('Subtotal', fmtAmt(sale.subtotal || 0)));
   }
@@ -4698,21 +5473,30 @@ function showInvoice(sale){
 
   const customer = sale.customerId ? Store.find('customers', sale.customerId) : null;
   const savedMobile = customer && customer.mobile ? customer.mobile : '';
+  const savedEmail  = customer && customer.email ? customer.email : '';
+  const dialCode    = getShopDialCode();
 
   const logoHtml = shop.logo
     ? '<img src="'+shop.logo+'" style="width:52px;height:52px;object-fit:contain;border-radius:8px;margin-right:10px"/>'
     : '';
 
-  const gstMode = sale.gstMode || 'none';
-  const isGST = gstMode === 'regular';
-  const isComposition = gstMode === 'composition';
-  const heading = isGST ? 'TAX INVOICE' : (isComposition ? 'BILL OF SUPPLY' : 'RETAIL INVOICE');
+  const tdesc = PadmaTax.describeSale(sale, shop);
+  const isIndia = tdesc.isIndia;
+  const isGST = tdesc.taxEnabled;
+  const isComposition = tdesc.isComposition;
+  const heading = tdesc.heading;
   const items = sale.items || [];
 
   const itemsHtml = items.map(function(it){
     const subParts = [];
-    if (isGST && it.hsn) subParts.push('HSN ' + esc(it.hsn));
-    if (isGST && (it.taxRate || 0) > 0) subParts.push('GST ' + it.taxRate + '%');
+    if (isIndia){
+      if (isGST && it.hsn) subParts.push('HSN ' + esc(it.hsn));
+      if (isGST && (Number(it.taxRate) || 0) > 0) subParts.push('GST ' + Number(it.taxRate) + '%');
+    } else if (isGST){
+      const r = Number(it.taxRate || it.tax || 0);
+      if (r > 0) subParts.push(esc(tdesc.taxName) + ' ' + r + '%');
+      else subParts.push(esc(tdesc.taxName) + ' 0%');
+    }
     const subLine = subParts.length
       ? '<br><small style="color:#666">' + subParts.join(' · ') + '</small>'
       : '';
@@ -4730,22 +5514,23 @@ function showInvoice(sale){
   let cgstVal = Number(sale.totalCGST) || sum(items, function(it){ return Number(it.cgst) || 0; });
   let sgstVal = Number(sale.totalSGST) || sum(items, function(it){ return Number(it.sgst) || 0; });
   let igstVal = Number(sale.totalIGST) || sum(items, function(it){ return Number(it.igst) || 0; });
-  let gstVal  = Number(sale.totalGST)  || (cgstVal + sgstVal + igstVal) || Number(sale.tax) || 0;
+  let gstVal  = Number(sale.totalGST)  || (isIndia ? (cgstVal + sgstVal + igstVal) : 0) || Number(sale.tax) || 0;
 
-  if (isGST && gstVal > 0 && cgstVal === 0 && sgstVal === 0 && igstVal === 0){
+  if (isIndia && isGST && gstVal > 0 && cgstVal === 0 && sgstVal === 0 && igstVal === 0){
     cgstVal = +(gstVal / 2).toFixed(2);
     sgstVal = +(gstVal - cgstVal).toFixed(2);
   }
 
-  const rates = [];
-  items.forEach(function(it){
-    const r = Number(it.taxRate || it.tax || 0);
-    if (r > 0 && rates.indexOf(r) === -1) rates.push(r);
-  });
-  const gstLabel = rates.length ? 'GST (' + rates.map(function(r){ return r + '%'; }).join(', ') + ')' : 'GST';
-
-  const totalsHtml = isGST
-    ? '<div class="row"><span>Taxable Value</span><span>'+money(taxableVal)+'</span></div>'+
+  let totalsHtml = '';
+  if (isGST && isIndia){
+    const rates = [];
+    items.forEach(function(it){
+      const r = Number(it.taxRate || it.tax || 0);
+      if (r > 0 && rates.indexOf(r) === -1) rates.push(r);
+    });
+    const gstLabel = rates.length ? 'GST (' + rates.map(function(r){ return r + '%'; }).join(', ') + ')' : 'GST';
+    totalsHtml =
+      '<div class="row"><span>Taxable Value</span><span>'+money(taxableVal)+'</span></div>'+
       '<div class="row"><span>'+gstLabel+'</span><span>'+money(gstVal)+'</span></div>'+
       '<div class="row"><span>CGST</span><span>'+money(cgstVal)+'</span></div>'+
       '<div class="row"><span>SGST</span><span>'+money(sgstVal)+'</span></div>'+
@@ -4754,13 +5539,47 @@ function showInvoice(sale){
       '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
       '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
       '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
-      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>'
-    : '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
+  } else if (isGST && !isIndia){
+    let intlTaxRows = '';
+    const bList = (tdesc.breakdown || []).filter(function(b){
+      return (Number(b.taxAmount != null ? b.taxAmount : b.gstAmount) || 0) > 0;
+    });
+    if (bList.length){
+      bList.forEach(function(b){
+        const amt = Number(b.taxAmount != null ? b.taxAmount : b.gstAmount) || 0;
+        const lbl = b.label || (tdesc.taxName + ' (' + b.rate + '%)');
+        intlTaxRows += '<div class="row"><span>'+esc(lbl)+'</span><span>'+money(amt)+'</span></div>';
+      });
+      if (bList.length > 1){
+        intlTaxRows += '<div class="row"><span>Total '+esc(tdesc.taxName)+'</span><span>'+money(gstVal)+'</span></div>';
+      }
+    } else if (gstVal > 0){
+      const rates = [];
+      items.forEach(function(it){
+        const r = Number(it.taxRate || it.tax || 0);
+        if (r > 0 && rates.indexOf(r) === -1) rates.push(r);
+      });
+      const lbl = rates.length ? (tdesc.taxName + ' (' + rates.map(function(r){ return r + '%'; }).join(', ') + ')') : tdesc.taxName;
+      intlTaxRows = '<div class="row"><span>'+esc(lbl)+'</span><span>'+money(gstVal)+'</span></div>';
+    }
+    totalsHtml =
+      '<div class="row"><span>Net Amount</span><span>'+money(taxableVal)+'</span></div>'+
+      intlTaxRows+
       '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
       '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
       '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
       '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
       '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
+  } else {
+    totalsHtml =
+      '<div class="row"><span>Subtotal</span><span>'+money(sale.subtotal||0)+'</span></div>'+
+      '<div class="row"><span>Discount</span><span>-'+money(sale.discount||0)+'</span></div>'+
+      '<div class="row"><span>Additional</span><span>'+money(sale.additionalCharges||0)+'</span></div>'+
+      '<div class="row grand"><span>Total</span><span>'+money(sale.total||0)+'</span></div>'+
+      '<div class="row"><span>Paid</span><span>'+money(sale.amountPaid||0)+'</span></div>'+
+      '<div class="row"><span>Balance Due</span><span>'+money(sale.balance||0)+'</span></div>';
+  }
 
   const waSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
   const sizeClass = paperSize === '80mm' ? ' thermal-80' : (paperSize === '58mm' ? ' thermal-58' : '');
@@ -4777,6 +5596,14 @@ function showInvoice(sale){
       '</div>'
     : '';
 
+  const mailSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
+  const qrHtmlBlock = (sale && sale.qrUrl && window.PadmaQR)
+    ? '<div class="inv-qr-box" style="margin-top:16px;padding-top:12px;border-top:1px dashed #d1d5db;text-align:center">' +
+        PadmaQR.toSvg(sale.qrUrl, paperSize === '58mm' ? 88 : (paperSize === '80mm' ? 104 : 112)) +
+        '<div style="font-size:10.5px;color:#4b5563;margin-top:5px;font-weight:600">Scan QR for Digital Bill</div>' +
+      '</div>'
+    : '';
+
   const body =
     '<div class="inv-toolbar">'+
       '<div class="inv-size-pills" id="inv-size-pills">'+
@@ -4784,28 +5611,36 @@ function showInvoice(sale){
         '<button type="button" data-psize="80mm" class="'+(paperSize==='80mm'?'active':'')+'">80mm</button>'+
         '<button type="button" data-psize="58mm" class="'+(paperSize==='58mm'?'active':'')+'">58mm</button>'+
       '</div>'+
-      '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="inv-wa-btn" aria-disabled="'+(!androidApp)+'">'+waSvg+' Share on WhatsApp</button>'+
+      '<div class="inv-share-row">'+
+        '<button type="button" class="btn btn-sm btn-primary" id="inv-mail-btn">'+mailSvg+' Send to Mail</button>'+
+        '<button type="button" class="btn btn-sm btn-wa'+(androidApp?'':' is-disabled')+'" id="inv-wa-btn" aria-disabled="'+(!androidApp)+'">'+waSvg+' Share on WhatsApp</button>'+
+      '</div>'+
     '</div>'+
     nativePrinterBar+
+    '<div class="inv-wa-prompt" id="inv-mail-prompt">'+
+      '<input type="email" id="inv-mail-input" placeholder="Customer email address (PDF bill)" value="'+esc(savedEmail)+'"/>'+
+      '<button type="button" class="btn btn-sm btn-primary" id="inv-mail-send">Send PDF</button>'+
+    '</div>'+
     '<div class="inv-wa-prompt" id="inv-wa-prompt">'+
-      '<input type="tel" id="inv-wa-phone" placeholder="Customer WhatsApp # (10 digits)" inputmode="numeric" maxlength="15" value="'+esc(savedMobile)+'"/>'+
+      '<input type="tel" id="inv-wa-phone" placeholder="Customer WhatsApp # (+'+esc(dialCode)+'...)" inputmode="tel" maxlength="18" value="'+esc(savedMobile)+'"/>'+
       '<button type="button" class="btn btn-sm btn-wa" id="inv-wa-send">Send</button>'+
       '<button type="button" class="btn btn-sm btn-ghost" id="inv-wa-pick">Pick in WhatsApp</button>'+
     '</div>'+
     '<div class="invoice'+sizeClass+'" id="invoice-print">'+
       '<div class="inv-head"><div style="display:flex;align-items:center">'+logoHtml+'<div><h2>'+esc(shop.name||'PADMA STORE')+'</h2>'+
         '<div>'+esc(shop.address||'')+(shop.city?', '+esc(shop.city):'')+(shop.state?', '+esc(shop.state):'')+'</div>'+
-        (isGST && shop.gstin ? '<div>GSTIN: '+esc(shop.gstin)+'</div>' : '')+
+        (isGST && shop.gstin ? '<div>'+esc(tdesc.taxIdLabel)+': '+esc(shop.gstin)+'</div>' : '')+
         (shop.phone ? '<div>Phone: '+esc(shop.phone)+'</div>' : '')+
       '</div></div>'+
       '<div style="text-align:right"><div style="font-size:14px;font-weight:700">'+heading+'</div><div>'+esc(sale.invoiceNo)+'</div><div>'+fmtDateTime(sale.date)+'</div></div></div>'+
       '<div style="margin-bottom:10px"><b>Bill To:</b> '+esc(sale.customerName)+
-        (isGST && sale.placeOfSupply ? '<br><small style="color:#666">Place of Supply: '+esc(sale.placeOfSupply)+'</small>' : '')+
+        (isGST && sale.placeOfSupply ? '<br><small style="color:#666">'+(isIndia?'Place of Supply: ':'Jurisdiction: ')+esc(sale.placeOfSupply)+'</small>' : '')+
       '</div>'+
       '<table>'+tableHead+'<tbody>'+itemsHtml+'</tbody></table>'+
       '<div class="totals">'+totalsHtml+'</div>'+
       (isComposition ? '<div style="margin-top:16px;font-size:10px;color:#666;text-align:center">Composition taxable person — not eligible to collect tax on supplies.</div>' : '')+
-      '<div style="margin-top:18px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
+      qrHtmlBlock+
+      '<div style="margin-top:14px;text-align:center;font-size:11px;color:#666">'+esc(Store.data.settings.invoiceFooter||'Thank you for shopping with us!')+'</div>'+
     '</div>';
 
   openModal({
@@ -4943,11 +5778,53 @@ function showInvoice(sale){
       waSend.onclick = function(){
         const num = waPhoneIn ? waPhoneIn.value.trim() : '';
         if (!formatWhatsAppPhone(num)){
-          toast('Enter a valid 10-digit mobile number', 'warning');
+          toast('Enter a valid phone number (+' + dialCode + '...)', 'warning');
           if (waPhoneIn) waPhoneIn.focus();
           return;
         }
         launchWhatsAppShare(sale, num);
+      };
+    }
+
+    /* Send to Mail (All platforms: Android, Windows, Web) */
+    const mailBtn = document.getElementById('inv-mail-btn');
+    const mailPrompt = document.getElementById('inv-mail-prompt');
+    const mailIn = document.getElementById('inv-mail-input');
+    const mailSend = document.getElementById('inv-mail-send');
+
+    if (mailBtn && mailPrompt){
+      mailBtn.onclick = function(){
+        if (waPrompt) waPrompt.classList.remove('open');
+        mailPrompt.classList.toggle('open');
+        if (mailPrompt.classList.contains('open') && mailIn) mailIn.focus();
+      };
+    }
+    if (mailSend && mailIn){
+      mailSend.onclick = function(){
+        const em = mailIn.value.trim();
+        if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){
+          toast('Enter a valid email address', 'warning');
+          mailIn.focus();
+          return;
+        }
+        if (!checkDeviceOnline()){
+          toast('Connect to the internet to send email', 'warning');
+          return;
+        }
+        mailSend.disabled = true;
+        mailSend.textContent = 'Sending...';
+        const callPromise = (typeof API.sendSaleEmail === 'function')
+          ? API.sendSaleEmail(sale.id, em)
+          : API.call('sale.email', { saleId: sale.id, email: em });
+        callPromise.then(function(){
+          toast('Bill PDF sent to ' + em);
+          if (mailPrompt) mailPrompt.classList.remove('open');
+        }).catch(function(e){
+          toast('Email failed: ' + (e.message || e), 'error');
+        }).finally(function(){
+          mailSend.disabled = false;
+          mailSend.textContent = 'Send PDF';
+        });
       };
     }
     if (waPick){
@@ -5098,12 +5975,12 @@ function openProductModal(existing,onDone){
 
 field('SKU', input('sku',p.sku||'','text'))+
 field('Barcode', input('barcode',p.barcode||'','text'))+
-field('HSN Code', input('hsn',p.hsn||'','text','placeholder="Optional — e.g. 1006" inputmode="numeric" pattern="[0-9]*"') ,{hint:'GST HSN code. Leave blank for non-GST shops.'})+
+(PadmaTax.isIndia(D.shop) ? field('HSN Code', input('hsn',p.hsn||'','text','placeholder="Optional — e.g. 1006" inputmode="numeric" pattern="[0-9]*"') ,{hint:'GST HSN code. Leave blank for non-GST shops.'}) : '')+
 field('Tax Category', selectEl('taxCategory',[
   {value:'taxable',  label:'Taxable'},
   {value:'exempt',   label:'Exempt'},
-  {value:'nil',      label:'Nil-rated'},
-  {value:'non-gst',  label:'Non-GST'}
+  {value:'nil',      label:'Zero-rated'},
+  {value:'non-gst',  label:PadmaTax.isIndia(D.shop)?'Non-GST':'Non-taxable'}
 ], p.taxCategory||'taxable'))+
 
     field('Category', '<select name="categoryId"><option value="">—</option>'+D.categories.map(function(c){ return '<option value="'+c.id+'"'+(p.categoryId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</select>')+
@@ -5114,7 +5991,7 @@ field('Tax Category', selectEl('taxCategory',[
     field('MRP', input('mrp',p.mrp||0,'number','min="0" step="0.01"'))+
     field('Stock', input('stock',p.stock||0,'number','min="0"'))+
     field('Min Stock (Alert)', input('minStock',p.minStock||5,'number','min="0"'))+
-    field('Tax %', input('tax',p.tax||0,'number','min="0" max="100" step="0.01"'))+
+    (function(){ const _tc = PadmaTax.getConfig(PadmaTax.getCountryName(D.shop)); const _def = (p.tax != null ? p.tax : (PadmaTax.isIndia(D.shop) ? 0 : PadmaTax.getDefaultRate(D.shop, D.settings))); const _hint = PadmaTax.isIndia(D.shop) ? 'GST % (0, 5, 12, 18, 28)' : (_tc.taxName + ' · Rates: ' + (_tc.rates||[0]).join('%, ') + '%'); return field((PadmaTax.isIndia(D.shop)?'Tax %':(_tc.shortName+' %')), input('tax',_def,'number','min="0" max="100" step="0.001"'), {hint:_hint}); })()+
     field('Supplier', '<select name="supplierId"><option value="">—</option>'+D.suppliers.map(function(s){ return '<option value="'+s.id+'"'+(p.supplierId===s.id?' selected':'')+'>'+esc(s.businessName)+'</option>'; }).join('')+'</select>')+
     field('Description', '<textarea name="description">'+esc(p.description||'')+'</textarea>',{full:true})+
   '</div>';
@@ -8383,7 +9260,7 @@ ROUTES.shop = function(c){
       field('Phone (locked)', '<input value="'+esc(s.phone||'')+'" readonly style="background:var(--surface-2);color:var(--text-3)">')+
       field('Email (locked)', '<input value="'+esc(s.email||'')+'" readonly style="background:var(--surface-2);color:var(--text-3)">')+
       field('Shop ID (locked)', '<input value="'+esc(s.shopId||'')+'" readonly style="background:var(--surface-2);color:var(--text-3)">')+
-      (isIndia ? field('GSTIN', input('gstin',s.gstin||'','text')) : '')+
+      field(PadmaTax.getConfig(s.country).taxIdLabel, input('gstin',s.gstin||'','text','placeholder="Optional"'))+
       field('Address', '<textarea name="address">'+esc(s.address||'')+'</textarea>',{full:true})+
       field('City', input('city',s.city||'','text'))+
       field('State', input('state',s.state||'','text'))+
@@ -8417,7 +9294,7 @@ ROUTES.shop = function(c){
       address: data.address, city: data.city, state: data.state,
       pincode: data.pincode, invoicePrefix: data.invoicePrefix
     };
-    if (isIndia) shopData.gstin = data.gstin;
+    shopData.gstin = data.gstin;
     API.updateSettings(shopData, {invoiceFooter: data.settingsFooter}).then(function(res){
       Store.data.shop = Object.assign(Store.data.shop, res.shop);
       if(res.settings) Store.data.settings = Object.assign(Store.data.settings, res.settings);
@@ -8456,15 +9333,69 @@ ROUTES.settings = function(c){
       '<input type="text" id="set-gst-pos-state" value="'+esc(st.gstPlaceOfSupplyState||Store.data.shop.state||'')+'" style="width:180px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
     '</div>'+
   '</div></div></div>' :
-  '<div class="col-12"><div class="card"><div class="card-head"><h3>Tax Configuration</h3><small>International tax settings for billing</small></div><div class="card-body">'+
-    '<div class="setting-row"><div class="sr-label"><b>Tax Enabled</b><small>Enable or disable tax calculation on bills</small></div><div class="switch '+(st.gstMode==='regular'?'on':'')+'" id="set-intl-tax-en"></div></div>'+
-    '<div class="setting-row"><div class="sr-label"><b>Tax Pricing</b><small>Choose whether product prices include or exclude tax</small></div>'+
-      '<select id="set-intl-tax-mode" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
-        '<option value="exclusive"'+(st.gstPriceMode==='exclusive'?' selected':'')+'>Tax Excluded</option>'+
-        '<option value="inclusive"'+(st.gstPriceMode==='inclusive'?' selected':'')+'>Tax Included</option>'+
-      '</select>'+
-    '</div>'+
-  '</div></div></div>')+
+  (function(){
+    const _sh = Store.data.shop || {};
+    const _tc = PadmaTax.getConfig(PadmaTax.getCountryName(_sh));
+    const _taxOn = PadmaTax.isTaxEnabled(_sh, st);
+    const _curPriceMode = st.gstPriceMode || st.taxPriceMode || 'exclusive';
+    const _defRate = PadmaTax.getDefaultRate(_sh, st);
+    let _extraRows = '';
+
+    if (_tc.mode === 'us_sales_tax'){
+      const _us = PadmaTax.getUSRates(st, _sh);
+      const _stOpts = PadmaTax.US_STATES.map(function(u){
+        const tag = u.rate === 0 ? ' (No statewide sales tax)' : (' (' + u.rate + '%)');
+        return '<option value="'+esc(u.name)+'"'+(_us.stateName===u.name?' selected':'')+'>'+esc(u.name + tag)+'</option>';
+      }).join('');
+      _extraRows +=
+        '<div class="setting-row"><div class="sr-label"><b>US State</b><small>Five states have 0% statewide sales tax: AK, DE, MT, NH, OR</small></div>'+
+          '<select id="set-us-state" style="height:36px;max-width:240px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+_stOpts+'</select>'+
+        '</div>'+
+        '<div class="setting-row"><div class="sr-label"><b>State Sales Tax (%)</b><small>'+(_us.noTax?'No statewide sales tax in '+esc(_us.stateName):'Adjust if your state rate changed')+'</small></div>'+
+          '<input type="number" min="0" max="25" step="0.001" id="set-us-state-rate" value="'+esc(_us.stateRate)+'"'+(_us.noTax?' readonly style="width:110px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text-3);font-size:13px"':' style="width:110px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px"')+'>'+
+        '</div>'+
+        '<div class="setting-row"><div class="sr-label"><b>Local / County / City Tax (%)</b><small>Optional additional local sales tax rate</small></div>'+
+          '<input type="number" min="0" max="15" step="0.001" id="set-us-local-rate" value="'+esc(_us.localRate)+'" style="width:110px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+        '</div>';
+    } else if (_tc.mode === 'ca_multi'){
+      const _prov = PadmaTax.getCanadaProvince(st, _sh);
+      const _pOpts = Object.keys(PadmaTax.CA_PROVINCES).map(function(pk){
+        return '<option value="'+esc(pk)+'"'+(_prov===pk?' selected':'')+'>'+esc(PadmaTax.CA_PROVINCES[pk].label)+'</option>';
+      }).join('');
+      _extraRows +=
+        '<div class="setting-row"><div class="sr-label"><b>Province / Territory</b><small>Automatically applies Federal GST, HST, or GST + PST/QST/RST</small></div>'+
+          '<select id="set-ca-province" style="height:36px;max-width:260px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+_pOpts+'</select>'+
+        '</div>';
+    } else if (_tc.mode === 'vat_rates'){
+      const _rOpts = (_tc.rates || [0]).map(function(r){
+        const lbl = (_tc.rateLabels && _tc.rateLabels[String(r)]) || (_tc.shortName + ' (' + r + '%)');
+        return '<option value="'+esc(r)+'"'+(Number(_defRate)===Number(r)?' selected':'')+'>'+esc(lbl)+'</option>';
+      }).join('');
+      _extraRows +=
+        '<div class="setting-row"><div class="sr-label"><b>Default '+esc(_tc.taxName)+' Rate</b><small>Applied to new products and bills when product rate is not set</small></div>'+
+          '<select id="set-intl-default-rate" style="height:36px;max-width:260px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+_rOpts+'</select>'+
+        '</div>';
+    }
+
+    const _noteHtml = _tc.note
+      ? '<div style="margin-top:10px;padding:10px 12px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-2);line-height:1.5"><b>'+esc(_tc.country)+' · '+esc(_tc.taxName)+':</b> '+esc(_tc.note)+'</div>'
+      : '';
+
+    return '<div class="col-12"><div class="card"><div class="card-head"><h3>Tax Configuration — '+esc(_tc.country)+' ('+esc(_tc.taxName)+')</h3><small>Dedicated retail tax settings · Reflected directly on invoices</small></div><div class="card-body">'+
+      '<div class="setting-row"><div class="sr-label"><b>Tax Enabled ('+esc(_tc.shortName)+')</b><small>'+(_tc.mode==='no_general_tax'?'Hong Kong has no general VAT/GST (recommended OFF)':'Enable or disable '+esc(_tc.taxName)+' calculation on bills and invoices')+'</small></div><div class="switch '+(_taxOn?'on':'')+'" id="set-intl-tax-en"></div></div>'+
+      '<div class="setting-row" id="set-intl-tax-mode-row" style="'+(_taxOn?'':'display:none')+'"><div class="sr-label"><b>Tax Pricing</b><small>Choose whether product prices include or exclude '+esc(_tc.shortName)+'</small></div>'+
+        '<select id="set-intl-tax-mode" style="height:36px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+          '<option value="exclusive"'+(_curPriceMode==='exclusive'?' selected':'')+'>Tax Excluded</option>'+
+          '<option value="inclusive"'+(_curPriceMode==='inclusive'?' selected':'')+'>Tax Included</option>'+
+        '</select>'+
+      '</div>'+
+      '<div id="set-intl-extra-wrap" style="'+(_taxOn?'':'display:none')+'">'+_extraRows+'</div>'+
+      '<div class="setting-row"><div class="sr-label"><b>'+esc(_tc.taxIdLabel)+'</b><small>Printed on your tax invoices (optional)</small></div>'+
+        '<input type="text" id="set-intl-tax-id" value="'+esc(_sh.gstin||'')+'" placeholder="Optional" style="width:200px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font-size:13px">'+
+      '</div>'+
+      _noteHtml+
+    '</div></div></div>';
+  })())+
   '<div class="col-6"><div class="card"><div class="card-head"><h3>Appearance</h3></div><div class="card-body">'+
     '<div class="setting-row"><div class="sr-label"><b>Dark Mode</b><small>Toggle between light and dark theme</small></div><div class="switch '+(st.theme==='dark'?'on':'')+'" id="set-theme"></div></div>'+
     '<div class="setting-row"><div class="sr-label"><b>Language</b><small>Choose your preferred app display language</small></div>'+
@@ -8542,10 +9473,12 @@ ROUTES.settings = function(c){
   };
   const itEn = document.getElementById('set-intl-tax-en');
   if (itEn) itEn.onclick = function(){
-    const nextMode = st.gstMode === 'regular' ? 'none' : 'regular';
-    API.updateSettings({}, { gstMode: nextMode, taxEnabled: nextMode === 'regular' }).then(function(res){
+    const curOn = PadmaTax.isTaxEnabled(Store.data.shop, st);
+    const nextOn = !curOn;
+    const nextMode = nextOn ? 'regular' : 'none';
+    API.updateSettings({}, { gstMode: nextMode, taxEnabled: nextOn }).then(function(res){
       if(res.settings){ st.gstMode = res.settings.gstMode; st.taxEnabled = res.settings.taxEnabled; }
-      toast(nextMode === 'regular' ? 'Tax enabled' : 'Tax disabled');
+      toast(nextOn ? 'Tax enabled' : 'Tax disabled');
       renderRoute();
     }).catch(function(e){ toast('Failed: '+e.message,'error'); });
   };
@@ -8555,6 +9488,58 @@ ROUTES.settings = function(c){
     API.updateSettings({}, { gstPriceMode: v, taxPriceMode: v }).then(function(res){
       if(res.settings){ st.gstPriceMode = res.settings.gstPriceMode; st.taxPriceMode = res.settings.taxPriceMode; }
       toast('Tax pricing: ' + (v === 'inclusive' ? 'Included' : 'Excluded'));
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const itDefRate = document.getElementById('set-intl-default-rate');
+  if (itDefRate) itDefRate.onchange = function(e){
+    const r = Number(e.target.value) || 0;
+    API.updateSettings({}, { taxDefaultRate: r }).then(function(res){
+      if(res.settings) st.taxDefaultRate = res.settings.taxDefaultRate;
+      toast('Default tax rate set to ' + r + '%');
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const caProv = document.getElementById('set-ca-province');
+  if (caProv) caProv.onchange = function(e){
+    const pv = e.target.value;
+    API.updateSettings({}, { caProvince: pv }).then(function(res){
+      if(res.settings) st.caProvince = res.settings.caProvince;
+      toast('Province updated: ' + pv);
+      renderRoute();
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const usStateSel = document.getElementById('set-us-state');
+  if (usStateSel) usStateSel.onchange = function(e){
+    const sv = e.target.value;
+    const found = PadmaTax.US_STATES.find(function(u){ return u.name === sv; });
+    const sr = found ? found.rate : 0;
+    API.updateSettings({}, { usState: sv, usStateRate: sr }).then(function(res){
+      if(res.settings){ st.usState = res.settings.usState; st.usStateRate = res.settings.usStateRate; }
+      toast('State updated: ' + sv + ' (' + sr + '%)');
+      renderRoute();
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const usStateRateEl = document.getElementById('set-us-state-rate');
+  if (usStateRateEl) usStateRateEl.onchange = function(e){
+    const r = Math.max(0, Number(e.target.value) || 0);
+    API.updateSettings({}, { usStateRate: r }).then(function(res){
+      if(res.settings) st.usStateRate = res.settings.usStateRate;
+      toast('State sales tax set to ' + r + '%');
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const usLocalRateEl = document.getElementById('set-us-local-rate');
+  if (usLocalRateEl) usLocalRateEl.onchange = function(e){
+    const r = Math.max(0, Number(e.target.value) || 0);
+    API.updateSettings({}, { usLocalRate: r }).then(function(res){
+      if(res.settings) st.usLocalRate = res.settings.usLocalRate;
+      toast('Local sales tax set to ' + r + '%');
+    }).catch(function(e){ toast('Failed: '+e.message,'error'); });
+  };
+  const itTaxId = document.getElementById('set-intl-tax-id');
+  if (itTaxId) itTaxId.onchange = function(e){
+    const val = e.target.value.trim();
+    API.updateSettings({ gstin: val }, {}).then(function(res){
+      if(res.shop) Store.data.shop.gstin = res.shop.gstin;
+      toast('Tax registration ID saved');
     }).catch(function(e){ toast('Failed: '+e.message,'error'); });
   };
   const retEl = document.getElementById('set-ret-hours');
