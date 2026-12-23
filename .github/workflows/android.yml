@@ -220,24 +220,26 @@ jobs:
           bg = Path("android/app/build.gradle")
           txt = bg.read_text(encoding="utf-8")
 
-          signing_block = '''    signingConfigs {
-        debug {
-            storeFile file("padma-debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
-        }
-    }
-'''
+          signing_block = (
+              '    signingConfigs {\n'
+              '        debug {\n'
+              '            storeFile file("padma-debug.keystore")\n'
+              '            storePassword "android"\n'
+              '            keyAlias "androiddebugkey"\n'
+              '            keyPassword "android"\n'
+              '        }\n'
+              '    }\n'
+          )
           if "signingConfigs" not in txt:
-              txt = re.sub(r'(android\s*\{)', r'\1
-' + signing_block, txt, count=1)
+              txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
 
           if "signingConfig signingConfigs.debug" not in txt:
-              txt = re.sub(r'(buildTypes\s*\{)', r'\1
-        debug {
-            signingConfig signingConfigs.debug
-        }', txt, count=1)
+              debug_block = (
+                  '\n        debug {\n'
+                  '            signingConfig signingConfigs.debug\n'
+                  '        }'
+              )
+              txt = re.sub(r'(buildTypes\s*\{)', r'\1' + debug_block, txt, count=1)
 
           bg.write_text(txt, encoding="utf-8")
           print("Explicit signingConfigs.debug bound to android/app/padma-debug.keystore.")
