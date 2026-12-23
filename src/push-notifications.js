@@ -1,4 +1,4 @@
-\'use strict\';
+'use strict';
 
 /**
  * PADMA RMS — Instant Foreground + Native Background Notifications & Daily 9:00 AM Report
