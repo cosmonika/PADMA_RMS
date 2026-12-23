@@ -1,13 +1,14 @@
-'use strict';
+\'use strict\';
 
 /**
- * PADMA RMS — Smart Local Notifications & Daily 9:00 AM Report
+ * PADMA RMS — Instant Foreground + Native Background Notifications & Daily 9:00 AM Report
  *
  * - Requests Android 13+ notification permission once
  * - Registers "View" and "Close" action buttons on EVERY notification
- * - Seeds baseline on first launch so historical sales never spam
- * - Deduplicates across sessions & devices (Windows <-> Android)
+ * - Syncs auth token & seen IDs to Native Android Background Poller so notifications
+ *   fire even when the app is closed / swiped away
  * - Notifies on:
+ *     • System Admin Notifications (instant push)
  *     • New Sales (single or batch summary)
  *     • Low Stock & Out of Stock alerts (auto-resets on restock)
  *     • Overdue & Due-Today Tasks (local timezone)
@@ -33,7 +34,7 @@
   const CHANNEL_ID = 'padma_default';
   const ACTION_TYPE_ID = 'PADMA_ACTIONS';
   const DAILY_REPORT_ID = 9000900;
-  const SEED_FLAG = 'padma_notif_seeded_v2';
+  const SEED_FLAG = 'padma_notif_seeded_v3';
 
   // ---- Local Date Helpers (never UTC) ----
   function localDateStr(d) {
@@ -83,7 +84,7 @@
     }
   }
 
-  // ---- Persistent Seen Tracking (merges into existing map, never wipes) ----
+  // ---- Persistent Seen Tracking (shared with Native Android Background Poller) ----
   function seen(key) {
     try {
       const raw = localStorage.getItem('padma_seen_' + key);
@@ -103,6 +104,14 @@
     } catch (e) {}
   }
 
+  function pushSeenToNative(key, ids) {
+    try {
+      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.markSeenNative === 'function' && ids && ids.length) {
+        window.PadmaNativePrint.markSeenNative(String(key), JSON.stringify(ids.map(String)));
+      }
+    } catch (e) {}
+  }
+
   function markSeen(key, ids) {
     if (!ids || !ids.length) return;
     const m = seen(key);
@@ -111,6 +120,7 @@
       if (id != null && id !== '') m[String(id)] = now;
     });
     saveSeenMap(key, m);
+    pushSeenToNative(key, ids);
   }
 
   function unmarkSeen(key, ids) {
@@ -124,6 +134,21 @@
       }
     });
     if (changed) saveSeenMap(key, m);
+    try {
+      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.unmarkSeenNative === 'function') {
+        window.PadmaNativePrint.unmarkSeenNative(String(key), JSON.stringify(ids.map(String)));
+      }
+    } catch (e) {}
+  }
+
+  // Sync auth token & currency to Native Android Background Service
+  function syncNativeBackgroundConfig() {
+    try {
+      if (!window.PadmaNativePrint || typeof window.PadmaNativePrint.configureBackgroundSync !== 'function') return;
+      const tok = (window.API && API.token) || localStorage.getItem('padma_token') || '';
+      const sym = (window.Store && Store.data && Store.data.shop && Store.data.shop.currencySymbol) || '₹';
+      window.PadmaNativePrint.configureBackgroundSync(String(tok), String(sym));
+    } catch (e) {}
   }
 
   // Stable positive 31-bit integer ID for Android NotificationManager
@@ -147,7 +172,6 @@
 
   // ---- Fire a Single Notification with View & Close Buttons ----
   async function notify(title, body, data, customId) {
-    // Support legacy 4-arg call signature: notify(id, title, body, data)
     let id;
     if (typeof title === 'number') {
       id = title;
@@ -168,7 +192,7 @@
             smallIcon: 'ic_stat_padma',
             iconColor: '#6366f1',
             actionTypeId: ACTION_TYPE_ID,
-            schedule: { at: new Date(Date.now() + 150) },
+            schedule: { at: new Date(Date.now() + 100) },
             extra: data || {},
             channelId: CHANNEL_ID
           }
@@ -185,7 +209,7 @@
       await LN.createChannel({
         id: CHANNEL_ID,
         name: 'PADMA Alerts',
-        description: 'Sales, stock, payroll, expenses, tasks & daily reports',
+        description: 'Sales, stock, admin alerts, payroll, expenses, tasks & daily reports',
         importance: 4,
         visibility: 1,
         vibration: true,
@@ -236,9 +260,39 @@
     }
   }
 
+  // ---- Poll System Admin Notifications (instant push when admin sends one) ----
+  async function pollAdminNotifications(seedOnly) {
+    if (!window.API || !API.token || typeof API.notificationsList !== 'function') return;
+    try {
+      const res = await API.notificationsList();
+      const list = (res && Array.isArray(res.notifications)) ? res.notifications : [];
+      if (!list.length) return;
+      const seenAdmin = seen('admin_notifs');
+      if (seedOnly) {
+        markSeen('admin_notifs', list.map(function (n) { return n.id; }));
+        return;
+      }
+      const fresh = list.filter(function (n) {
+        return n && n.id != null && !seenAdmin[String(n.id)];
+      });
+      if (fresh.length) {
+        markSeen('admin_notifs', fresh.map(function (n) { return n.id; }));
+        fresh.slice(0, 5).forEach(function (n) {
+          notify(
+            n.title || 'Admin Announcement',
+            n.message || '',
+            { route: 'dashboard', adminNotifId: n.id },
+            hashId('admin_notif_' + n.id)
+          );
+        });
+      }
+    } catch (e) {}
+  }
+
   // ---- Seed Baseline Once So Existing History Never Spams ----
   function seedBaselineIfNeeded() {
     if (!window.Store || !Store.data || !Store.data.serverTime) return false;
+    syncNativeBackgroundConfig();
     try {
       if (localStorage.getItem(SEED_FLAG) === '1') return true;
     } catch (e) {}
@@ -264,6 +318,8 @@
     });
     markSeen('tasks', taskAlerts.map(function (t) { return t.id + '_' + t.dueDate; }));
 
+    pollAdminNotifications(true);
+
     try {
       localStorage.setItem(SEED_FLAG, '1');
     } catch (e) {}
@@ -279,9 +335,10 @@
 
     scanning = true;
     try {
+      syncNativeBackgroundConfig();
       const D = Store.data;
 
-      // 1. New Sales (e.g. synced from Windows or another device)
+      // 1. New Sales
       const seenSales = seen('sales');
       const newSales = (D.sales || []).filter(function (s) {
         return s.id && s.invoiceNo && s.status !== 'cancelled' && !seenSales[String(s.id)];
@@ -425,6 +482,9 @@
           );
         });
       }
+
+      // 7. System Admin Notifications
+      pollAdminNotifications(false);
     } finally {
       scanning = false;
     }
@@ -436,19 +496,16 @@
     const notif = ev.notification || {};
     const extra = notif.extra || {};
 
-    // Always dismiss the tapped notification cleanly
     if (notif.id != null) {
       try {
         await LN.removeDeliveredNotifications({ notifications: [{ id: notif.id }] });
       } catch (e) {}
     }
 
-    // "Close" button: just dismiss, do nothing else
     if (actionId === 'close') {
       return;
     }
 
-    // "View" button or notification body tap:
     if (extra.action === 'open_file') {
       if (extra.uri && window.PadmaNativePrint && typeof window.PadmaNativePrint.openSavedFile === 'function') {
         window.PadmaNativePrint.openSavedFile(extra.uri, extra.mimeType || 'text/csv');
@@ -490,15 +547,18 @@
     await scheduleDaily9AMReport();
 
     window.PadmaNotify = notify;
+    window.PadmaScanNotifications = scanAndNotify;
 
-    // Scan once app finishes initial bootstrap and after every 30s delta sync
+    syncNativeBackgroundConfig();
+
     window.addEventListener('padma-boot-ready', scanAndNotify);
     window.addEventListener('padma-data-synced', scanAndNotify);
+    window.addEventListener('padma-sale-completed', scanAndNotify);
 
     if (window.__padmaBootReady) {
       scanAndNotify();
     }
-    setInterval(scanAndNotify, 30000);
+    setInterval(scanAndNotify, 20000);
   }
 
   if (document.readyState === 'loading') {
