@@ -418,6 +418,7 @@ jobs:
               private int pendingUsbDeviceId = -1;
               private byte[] pendingUsbPayload = null;
               private boolean usbReceiverRegistered = false;
+              private boolean isDarkTheme = false;
 
               private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
                   @Override
@@ -439,22 +440,30 @@ jobs:
               };
 
               private void applyPadmaSystemBars() {
+                  applyPadmaSystemBars(this.isDarkTheme);
+              }
+
+              private void applyPadmaSystemBars(boolean dark) {
+                  this.isDarkTheme = dark;
+                  int barColor = dark ? Color.parseColor("#0D0F13") : Color.WHITE;
+                  boolean lightIcons = !dark;
+
                   getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-                  getWindow().setStatusBarColor(Color.WHITE);
-                  getWindow().setNavigationBarColor(Color.WHITE);
+                  getWindow().setStatusBarColor(barColor);
+                  getWindow().setNavigationBarColor(barColor);
 
                   try {
                       androidx.core.view.WindowInsetsControllerCompat ctrl =
                           androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
                       if (ctrl != null) {
-                          ctrl.setAppearanceLightStatusBars(true);
-                          ctrl.setAppearanceLightNavigationBars(true);
+                          ctrl.setAppearanceLightStatusBars(lightIcons);
+                          ctrl.setAppearanceLightNavigationBars(lightIcons);
                       }
                   } catch (Throwable ignored) {}
 
                   android.view.View contentView = findViewById(android.R.id.content);
                   if (contentView != null) {
-                      contentView.setBackgroundColor(Color.WHITE);
+                      contentView.setBackgroundColor(barColor);
                       try {
                           androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(contentView, (v, insets) -> {
                               androidx.core.graphics.Insets bars = insets.getInsets(
@@ -682,6 +691,12 @@ jobs:
                   @JavascriptInterface
                   public boolean isNativeAndroid() {
                       return true;
+                  }
+
+                  @JavascriptInterface
+                  public void setTheme(String mode) {
+                      final boolean dark = "dark".equalsIgnoreCase(String.valueOf(mode).trim());
+                      new Handler(Looper.getMainLooper()).post(() -> applyPadmaSystemBars(dark));
                   }
 
                   @JavascriptInterface
@@ -1627,11 +1642,47 @@ jobs:
                           act.set(android + "windowOptOutEdgeToEdgeEnforcement", "true")
               tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
-          # 2. Strip viewport-fit=cover only in the synced asset copies (source index.html untouched)
+          # 2. Strip viewport-fit=cover & bind manual light-default + native system bar theme sync in synced copies
+          theme_hook = '''
+<script>
+(function(){
+  try {
+    document.documentElement.setAttribute('data-theme', 'light');
+    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === 'function') {
+      window.PadmaNativePrint.setTheme('light');
+    }
+  } catch(e){}
+  function syncBars(){
+    try {
+      var mode = document.documentElement.getAttribute('data-theme') || 'light';
+      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === 'function') {
+        window.PadmaNativePrint.setTheme(mode);
+      }
+    } catch(e){}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function(){
+      document.documentElement.setAttribute('data-theme', 'light');
+      syncBars();
+      var btn = document.getElementById('theme-toggle');
+      if (btn) btn.addEventListener('click', function(){ setTimeout(syncBars, 30); });
+    });
+  } else {
+    syncBars();
+  }
+  try {
+    new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch(e){}
+})();
+</script>
+'''
           for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
               if p.exists():
                   txt = p.read_text(encoding="utf-8")
                   txt = txt.replace(",viewport-fit=cover", "").replace("viewport-fit=cover,", "").replace("viewport-fit=cover", "")
+                  txt = txt.replace('data-theme="dark"', 'data-theme="light"')
+                  if "PadmaNativePrint.setTheme" not in txt and "</body>" in txt:
+                      txt = txt.replace("</body>", theme_hook + "</body>", 1)
                   p.write_text(txt, encoding="utf-8")
           print("AndroidManifest edge-to-edge opt-out & synced asset viewport cleanup applied.")
           PY
