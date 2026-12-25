@@ -1381,6 +1381,9 @@ const PadmaTZ = (function(){
   }
 
   function formatNumber(n, opts){
+    if (window.PadmaNum && typeof PadmaNum.formatNumber === 'function'){
+      return PadmaNum.formatNumber(n, opts);
+    }
     const num = Number(n || 0);
     const loc = getLocale();
     try {
@@ -1411,6 +1414,161 @@ window.PadmaTZ = PadmaTZ;
 window.addEventListener('padma-data-synced', function(){ PadmaTZ.refresh(); const l=document.getElementById('set-tz-label'); if(l) l.textContent=PadmaTZ.displayLabel(); });
 window.addEventListener('focus', function(){ PadmaTZ.refresh(); });
 window.addEventListener('visibilitychange', function(){ if (!document.hidden) PadmaTZ.refresh(); });
+
+
+/* ============================================================
+   21-COUNTRY NUMBER FORMATTING, LARGE-AMOUNT NAMING & PAYMENT METHOD
+   - India: 10,00,000 grouping (`,`, `.`), Lakh / Crore compact suffixes
+   - Other 20 countries: exact thousand/decimal separators + International
+     three-digit grouping (K / M / B / T / Q)
+   - Payment method: "UPI" for India only; "Digital Payment" for all other 20 countries
+   ============================================================ */
+const PadmaNum = (function(){
+  const FORMATS = {
+    'India':          { system: 'indian',        group: ',',  dec: '.', decimals: 2 },
+    'United States':  { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Canada':         { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'United Kingdom': { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Australia':      { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'New Zealand':    { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Germany':        { system: 'international', group: '.',  dec: ',', decimals: 2 },
+    'France':         { system: 'international', group: ' ',  dec: ',', decimals: 2 },
+    'Netherlands':    { system: 'international', group: '.',  dec: ',', decimals: 2 },
+    'Switzerland':    { system: 'international', group: "'",  dec: '.', decimals: 2 },
+    'Ireland':        { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Singapore':      { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'UAE':            { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Saudi Arabia':   { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Japan':          { system: 'international', group: ',',  dec: '.', decimals: 0 },
+    'South Korea':    { system: 'international', group: ',',  dec: '.', decimals: 0 },
+    'Hong Kong':      { system: 'international', group: ',',  dec: '.', decimals: 2 },
+    'Sweden':         { system: 'international', group: ' ',  dec: ',', decimals: 2 },
+    'Denmark':        { system: 'international', group: '.',  dec: ',', decimals: 2 },
+    'Norway':         { system: 'international', group: ' ',  dec: ',', decimals: 2 },
+    'South Africa':   { system: 'international', group: ' ',  dec: '.', decimals: 2 }
+  };
+
+  function getCountry(){
+    try {
+      const c = (window.Store && Store.data && Store.data.shop && Store.data.shop.country) || 'India';
+      return String(c).trim() || 'India';
+    } catch(e){
+      return 'India';
+    }
+  }
+
+  function isIndia(){
+    return getCountry().toLowerCase() === 'india';
+  }
+
+  function getConfig(country){
+    const c = String(country || getCountry()).trim();
+    if (FORMATS[c]) return Object.assign({ country: c }, FORMATS[c]);
+    const low = c.toLowerCase();
+    for (const k in FORMATS){
+      if (k.toLowerCase() === low) return Object.assign({ country: k }, FORMATS[k]);
+    }
+    return { country: c, system: 'international', group: ',', dec: '.', decimals: 2 };
+  }
+
+  function groupInt(intStr, groupSep, system){
+    if (!groupSep) return intStr;
+    if (system === 'indian'){
+      if (intStr.length <= 3) return intStr;
+      const last3 = intStr.slice(-3);
+      const rest = intStr.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, groupSep);
+      return rest + groupSep + last3;
+    }
+    return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, groupSep);
+  }
+
+  function formatNumber(val, opts){
+    opts = opts || {};
+    const cfg = getConfig();
+    const num = Number(val || 0);
+    if (!isFinite(num)) return '0';
+    const neg = num < 0;
+    const abs = Math.abs(num);
+
+    const hasMin = typeof opts.minimumFractionDigits === 'number';
+    const hasMax = typeof opts.maximumFractionDigits === 'number';
+    let fixed;
+    if (hasMin || hasMax){
+      const maxD = hasMax ? opts.maximumFractionDigits : (hasMin ? opts.minimumFractionDigits : 2);
+      const minD = hasMin ? opts.minimumFractionDigits : 0;
+      fixed = abs.toFixed(maxD);
+      if (maxD > minD && fixed.indexOf('.') > -1){
+        let [ip, fp] = fixed.split('.');
+        while (fp.length > minD && fp.charAt(fp.length - 1) === '0') fp = fp.slice(0, -1);
+        fixed = fp ? (ip + '.' + fp) : ip;
+      }
+    } else {
+      // General number formatting: keep up to 2 decimals only if non-zero
+      fixed = Number.isInteger(abs) ? String(abs) : String(+abs.toFixed(2));
+    }
+
+    const parts = fixed.split('.');
+    const intFormatted = groupInt(parts[0], cfg.group, cfg.system);
+    const out = parts.length > 1 ? (intFormatted + cfg.dec + parts[1]) : intFormatted;
+    return neg ? ('-' + out) : out;
+  }
+
+  function formatMoney(val){
+    const cfg = getConfig();
+    const sym = (window.Store && Store.data && Store.data.shop && Store.data.shop.currencySymbol) || '₹';
+    const d = (typeof cfg.decimals === 'number') ? cfg.decimals : 2;
+    return sym + formatNumber(val, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function formatMoneyCompact(val){
+    const cfg = getConfig();
+    const sym = (window.Store && Store.data && Store.data.shop && Store.data.shop.currencySymbol) || '₹';
+    const num = Number(val || 0);
+    const neg = num < 0 ? '-' : '';
+    const a = Math.abs(num);
+
+    function fmtPart(scaled, decPlaces, suffix){
+      const s = scaled.toFixed(decPlaces).replace('.', cfg.dec);
+      return neg + sym + s + suffix;
+    }
+
+    if (cfg.system === 'indian'){
+      if (a >= 1e7) return fmtPart(a / 1e7, 2, 'Cr');
+      if (a >= 1e5) return fmtPart(a / 1e5, 2, 'L');
+      if (a >= 1e3) return fmtPart(a / 1e3, 1, 'K');
+      return neg + sym + String(Math.round(a));
+    } else {
+      if (a >= 1e15) return fmtPart(a / 1e15, 2, 'Q');
+      if (a >= 1e12) return fmtPart(a / 1e12, 2, 'T');
+      if (a >= 1e9)  return fmtPart(a / 1e9,  2, 'B');
+      if (a >= 1e6)  return fmtPart(a / 1e6,  2, 'M');
+      if (a >= 1e3)  return fmtPart(a / 1e3,  1, 'K');
+      return neg + sym + String(Math.round(a));
+    }
+  }
+
+  function digitalPayLabel(){
+    return isIndia() ? 'UPI' : 'Digital Payment';
+  }
+
+  function isDigitalPayMethod(m){
+    const s = String(m || '').trim().toLowerCase();
+    return s === 'upi' || s === 'digital payment' || s === 'digital';
+  }
+
+  return {
+    FORMATS: FORMATS,
+    getCountry: getCountry,
+    isIndia: isIndia,
+    getConfig: getConfig,
+    formatNumber: formatNumber,
+    formatMoney: formatMoney,
+    formatMoneyCompact: formatMoneyCompact,
+    digitalPayLabel: digitalPayLabel,
+    isDigitalPayMethod: isDigitalPayMethod
+  };
+})();
+window.PadmaNum = PadmaNum;
 
 
 /* ============================================================
@@ -1526,14 +1684,9 @@ function todayISO(){ return localDateKey(new Date()); }
 function nowISO(){ return new Date().toISOString(); }
 function fmtDate(d){ return PadmaTZ.formatDate(d); }
 function fmtDateTime(d){ return PadmaTZ.formatDateTime(d); }
-function fmtNum(n){ return PadmaTZ.formatNumber(n); }
-function money(n){ const num=Number(n||0); return (Store.data.shop.currencySymbol||'₹')+PadmaTZ.formatNumber(num,{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function moneyK(n){ const num=Number(n||0); const s=Store.data.shop.currencySymbol||'₹'; const a=Math.abs(num);
-  if(a>=1e7) return s+(num/1e7).toFixed(2)+'Cr';
-  if(a>=1e5) return s+(num/1e5).toFixed(2)+'L';
-  if(a>=1e3) return s+(num/1e3).toFixed(1)+'K';
-  return s+num.toFixed(0);
-}
+function fmtNum(n){ return PadmaNum.formatNumber(n); }
+function money(n){ return PadmaNum.formatMoney(n); }
+function moneyK(n){ return PadmaNum.formatMoneyCompact(n); }
 function sum(arr,fn){ let s=0; for(let i=0;i<arr.length;i++) s += Number(fn?fn(arr[i],i):arr[i])||0; return s; }
 function byDateDesc(a,b){ return new Date(b.date||b.createdAt||0)-new Date(a.date||a.createdAt||0); }
 window.__padmaFileSaved = function(ok, savedName, uriStr, mimeType){
@@ -4407,9 +4560,9 @@ ROUTES.pos = function(c){
   const body =
     '<div style="text-align:center;padding:8px 0 16px"><div style="font-size:12px;color:var(--text-3)">Amount due</div><div style="font-size:32px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums">'+money(total)+'</div></div>'+
     '<div class="form-grid">'+
-      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
+      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],'Cash'),{req:true})+
       field('Amount', input('amountPaid',total.toFixed(2),'number','min="0" step="0.01"'),{req:true})+
-      field('Split Method (Optional)', selectEl('method2',[{value:'',label:'— None —'},{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],''))+
+      field('Split Method (Optional)', selectEl('method2',[{value:'',label:'— None —'},{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Credit Card',label:'Credit Card'},{value:'Debit Card',label:'Debit Card'},{value:'Bank Transfer',label:'Bank Transfer'},{value:'Credit',label:'Customer Credit'}],''))+
       field('Split Amount', input('amountPaid2','0','number','min="0" step="0.01"'))+
       field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
       field('Notes', input('notes','','text','placeholder="Optional"'))+
@@ -4721,7 +4874,7 @@ async function generate80mmBillPngBase64(sale){
   const heading = tdesc.heading;
   const items = sale.items || [];
   const sym = (shop.currencySymbol === '₹') ? 'Rs.' : (shop.currencySymbol || 'Rs.');
-  function fmtAmt(n){ return sym + ' ' + Number(n || 0).toLocaleString(PadmaTZ.getLocale()||undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtAmt(n){ const _d = PadmaNum.getConfig().decimals; return sym + ' ' + PadmaNum.formatNumber(n, { minimumFractionDigits: _d, maximumFractionDigits: _d }); }
 
   const headerLogo = await loadShopHeaderLogo(shop.logo);
   const wmLogo = await loadPadmaWatermarkLogo();
@@ -6636,13 +6789,13 @@ function openLedgerPaymentModal(opts){
       field('Amount Received Now', input('amount', dueAmt.toFixed(2), 'number', 'min="0.01" max="' + dueAmt + '" step="0.01" required'), { req:true, full:true, hint:'Enter full amount (' + money(dueAmt) + ') or partial payment' })+
       field('Payment Method', selectEl('method', [
         {value:'Cash',label:'Cash'},
-        {value:'UPI',label:'UPI'},
+        {value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},
         {value:'Bank Transfer',label:'Bank Transfer'},
         {value:'Credit Card',label:'Credit Card'},
         {value:'Debit Card',label:'Debit Card'}
       ], 'Cash'), { req:true })+
       field('Payment Date', input('date', todayISO(), 'date'), { req:true })+
-      field('Reference / Note', input('reference', '', 'text', 'placeholder="e.g. UPI Ref / Receipt #"'), { full:true })+
+      field('Reference / Note', input('reference', '', 'text', 'placeholder="e.g. '+(PadmaNum.isIndia()?'UPI':'Digital Payment')+' Ref / Receipt #"'), { full:true })+
     '</div>';
 
   openModal({
@@ -7008,7 +7161,7 @@ ROUTES.suppliers = function(c){
     const body = '<div class="form-grid">'+
       '<div class="full stat-block"><div class="sb-label">Current Payable — '+esc(s.businessName)+'</div><div class="sb-val">'+money(s.balance||0)+'</div></div>'+
       field('Amount to Pay', input('amount',(s.balance||0).toFixed(2),'number','min="0" step="0.01" required'),{req:true,full:true})+
-      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Bank',label:'Bank'}],'Cash'))+
+      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Bank',label:'Bank'}],'Cash'))+
     '</div>';
     openModal({title:'Pay Supplier — '+s.businessName, body:body, saveText:'Record Payment', onSave: function(data){
       const amt = +data.amount||0;
@@ -7273,7 +7426,7 @@ function openPurchasePayment(purchase){
     '<div class="form-grid">'+
       '<div class="full stat-block"><div class="sb-label">Pending Balance — '+esc(purchase.invoiceNo)+'</div><div class="sb-val">'+money(pending)+'</div></div>'+
       field('Amount to Pay', input('amount', pending.toFixed(2), 'number', 'min="0" max="'+pending+'" step="0.01" required'),{req:true,full:true,hint:'Max: '+money(pending)})+
-      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Bank',label:'Bank Transfer'},{value:'Card',label:'Card'}],'Cash'),{req:true})+
+      field('Payment Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Bank',label:'Bank Transfer'},{value:'Card',label:'Card'}],'Cash'),{req:true})+
       field('Reference / Txn ID', input('reference','','text','placeholder="Optional"'))+
     '</div>';
 
@@ -7340,7 +7493,7 @@ function openPurchaseModal(){
     field('Supplier', '<select name="supplierId">'+D.suppliers.map(function(s){ return '<option value="'+s.id+'">'+esc(s.businessName)+'</option>'; }).join('')+'</select>',{req:true})+
     field('Invoice No', input('invoiceNo','PUR-'+Date.now().toString(36).toUpperCase(),'text'))+
     field('Purchase Date', input('date',todayISO(),'date'))+
-    field('Payment Method', selectEl('paymentMethod',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Bank',label:'Bank Transfer'},{value:'Credit',label:'On Credit'}],'Cash'))+
+    field('Payment Method', selectEl('paymentMethod',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Bank',label:'Bank Transfer'},{value:'Credit',label:'On Credit'}],'Cash'))+
     field('Amount Paid Now', input('amountPaid','0','number','min="0" step="0.01"'),{hint:'Leave 0 to add full amount as payable'})+
   '</div>'+
   '<div style="margin-top:14px"><b style="font-size:12.5px">Select Products</b></div>'+itemsHtml+
@@ -8479,7 +8632,7 @@ function openCashModal(type){
   const body = '<div class="form-grid">'+
     field('Amount', input('amount',0,'number','min="0" step="0.01" required'),{req:true,full:true})+
     field('Category', input('category',type==='in'?'Other Income':'Expense','text'))+
-    field('Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Bank',label:'Bank'}],'Cash'))+
+    field('Method', selectEl('method',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Bank',label:'Bank'}],'Cash'))+
     field('Description', input('description','','text','placeholder="What is this for?"'),{full:true})+
   '</div>';
   openModal({
@@ -8530,7 +8683,7 @@ ROUTES.expenses = function(c){
       '<div id="adv-staff-wrap" class="field full" style="display:none"><span>Employee <em class="req">*</em></span><select name="staffId"><option value="">Select employee</option>'+staffOptions+'</select><small>Advance will be deducted from this employee\'s next salary.</small></div>'+
       field('Amount', input('amount',0,'number','min="0" step="0.01" required'),{req:true})+
       field('Date', input('date',todayISO(),'date'),{req:true})+
-      field('Payment Method', selectEl('paymentMethod',[{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Bank',label:'Bank'}],'Cash'))+
+      field('Payment Method', selectEl('paymentMethod',[{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Bank',label:'Bank'}],'Cash'))+
       field('Description', input('description','','text'),{full:true})+
     '</div>';
     openModal({title:'Add Expense', body:body, onSave:function(data){
@@ -10534,7 +10687,7 @@ function openSaleReturnModal(sale){
     '<p style="font-size:12.5px;color:var(--text-2);margin-bottom:10px">Invoice <b>' + esc(sale.invoiceNo) + '</b> · Customer: <b>' + esc(sale.customerName || 'Walk-in') + '</b></p>' +
     '<div class="tbl-wrap" style="margin-bottom:12px"><div class="tbl-scroll"><table><thead><tr><th>Item</th><th class="num">Sold Qty</th><th class="num">Rate</th><th class="num">Return Qty</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
     '<div class="form-grid">' +
-      field('Refund Method', selectEl('refundMethod', [{value:'Cash',label:'Cash'},{value:'UPI',label:'UPI'},{value:'Store Credit',label:'Store Credit / Adjust Balance'}], 'Cash'), {req:true}) +
+      field('Refund Method', selectEl('refundMethod', [{value:'Cash',label:'Cash'},{value:PadmaNum.digitalPayLabel(),label:PadmaNum.digitalPayLabel()},{value:'Store Credit',label:'Store Credit / Adjust Balance'}], 'Cash'), {req:true}) +
       field('Restock Returned Items', selectEl('restock', [{value:'1',label:'Yes — Add back to stock'},{value:'0',label:'No — Damaged / Scrap'}], '1')) +
       field('Reason / Note', input('reason', '', 'text', 'placeholder="Optional"'), {full:true}) +
     '</div>';
@@ -10647,7 +10800,7 @@ ROUTES.dayclose = function(c){
       const a = Number(p.amount) || 0;
       const chg = Number(p.change) || 0;
       if (p.method === 'Cash'){ cashSales += a; cashChangeGiven += chg; }
-      else if (p.method === 'UPI') upiSales += a;
+      else if (PadmaNum.isDigitalPayMethod(p.method)) upiSales += a;
       else if (p.method === 'Credit Card' || p.method === 'Debit Card') cardSales += a;
       else if (p.method === 'Credit') creditSales += a;
     });
@@ -10666,7 +10819,7 @@ ROUTES.dayclose = function(c){
     '<div class="page-head"><div><h1>Day Close / Z-Report</h1><p>Reconcile drawer cash for ' + esc(dateKey) + '</p></div></div>' +
     '<div class="kpi-grid" style="margin-bottom:16px">' +
       '<div class="kpi"><div class="kpi-label">Cash Sales</div><div class="kpi-value num">' + money(cashSales) + '</div></div>' +
-      '<div class="kpi"><div class="kpi-label">UPI Sales</div><div class="kpi-value num">' + money(upiSales) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">' + PadmaNum.digitalPayLabel() + ' Sales</div><div class="kpi-value num">' + money(upiSales) + '</div></div>' +
       '<div class="kpi"><div class="kpi-label">Card Sales</div><div class="kpi-value num">' + money(cardSales) + '</div></div>' +
       '<div class="kpi"><div class="kpi-label">Credit Sales</div><div class="kpi-value num">' + money(creditSales) + '</div></div>' +
     '</div>' +
