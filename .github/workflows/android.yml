@@ -237,14 +237,41 @@ jobs:
           if "signingConfigs" not in txt:
               txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
 
-          # Insert signingConfig signingConfigs.release specifically inside buildTypes.release
+          # Ensure buildTypes has a release block with signingConfig signingConfigs.release and debuggable false
           bt_match = re.search(r'buildTypes\s*\{', txt)
           if bt_match:
               rel_match = re.search(r'release\s*\{', txt[bt_match.end():])
               if rel_match:
                   ins_pos = bt_match.end() + rel_match.end()
-                  if "signingConfig signingConfigs.release" not in txt[bt_match.end():]:
-                      txt = txt[:ins_pos] + '\n            signingConfig signingConfigs.release' + txt[ins_pos:]
+                  rel_body = txt[ins_pos:ins_pos + 500]
+                  additions = []
+                  if "signingConfig " not in rel_body:
+                      additions.append('signingConfig signingConfigs.release')
+                  if "debuggable " not in rel_body:
+                      additions.append('debuggable false')
+                  if additions:
+                      txt = txt[:ins_pos] + '\n            ' + '\n            '.join(additions) + txt[ins_pos:]
+              else:
+                  ins_pos = bt_match.end()
+                  rel_block = (
+                      '\n        release {\n'
+                      '            signingConfig signingConfigs.release\n'
+                      '            debuggable false\n'
+                      '            minifyEnabled false\n'
+                      '        }'
+                  )
+                  txt = txt[:ins_pos] + rel_block + txt[ins_pos:]
+          else:
+              bt_block = (
+                  '\n    buildTypes {\n'
+                  '        release {\n'
+                  '            signingConfig signingConfigs.release\n'
+                  '            debuggable false\n'
+                  '            minifyEnabled false\n'
+                  '        }\n'
+                  '    }\n'
+              )
+              txt = re.sub(r'(android\s*\{)', r'\1' + bt_block, txt, count=1)
 
           # Ensure compileSdk / compileSdkVersion is present in android block for AGP 8+ / Gradle 8.11
           if "compileSdk " not in txt and "compileSdkVersion" not in txt:
@@ -255,9 +282,23 @@ jobs:
                   count=1
               )
 
+          # Also rewrite any Capacitor-generated release signingConfig pointing to debug keystore
+          txt = re.sub(
+              r'(buildTypes\s*\{.*?release\s*\{.*?)signingConfig\s+signingConfigs\.debug',
+              r'\1signingConfig signingConfigs.release',
+              txt,
+              flags=re.DOTALL
+          )
+
           bg.write_text(txt, encoding="utf-8")
-          print("Release signingConfig bound to android/app/padma-upload.keystore.")
+          print("Release signingConfig bound to android/app/padma-upload.keystore with debuggable false.")
           PY
+
+          # Verify the AAB is signed with the release cert and NOT CN=Android Debug
+          echo "Checking gradle.properties for org.gradle.jvmargs..."
+          if [ -f android/gradle.properties ]; then
+            sed -i '/android.debuggable/d' android/gradle.properties || true
+          fi
 
           FINGERPRINT=$(keytool -list -v \
             -keystore padma-debug.keystore \
@@ -1652,6 +1693,12 @@ jobs:
           test -f "$AAB"
           ls -lh "$AAB"
           echo "PADMA RMS Release AAB successfully generated."
+          CERT_INFO=$(keytool -printcert -jarfile "$AAB" 2>/dev/null || true)
+          echo "$CERT_INFO" | head -n 5
+          if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
+            echo "ERROR: AAB is still signed with debug certificate!"
+            exit 1
+          fi
 
       # --------------------------------------------------
       # 19. UPLOAD AAB
