@@ -439,8 +439,19 @@ jobs:
               };
 
               private void applyPadmaSystemBars() {
+                  try {
+                      androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+                  } catch (Throwable ignored) {}
+
+                  getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
                   getWindow().setStatusBarColor(Color.WHITE);
                   getWindow().setNavigationBarColor(Color.WHITE);
+
+                  android.view.View contentView = findViewById(android.R.id.content);
+                  if (contentView != null) {
+                      contentView.setFitsSystemWindows(true);
+                      contentView.setBackgroundColor(Color.WHITE);
+                  }
 
                   if (Build.VERSION.SDK_INT >= 26) {
                       android.view.View decor = getWindow().getDecorView();
@@ -449,6 +460,9 @@ jobs:
                       flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
                       flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
 
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                      flags &= ~android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
                       flags &= ~android.view.View.SYSTEM_UI_FLAG_FULLSCREEN;
                       flags &= ~android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
                       flags &= ~android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
