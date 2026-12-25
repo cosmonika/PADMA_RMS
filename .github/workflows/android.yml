@@ -496,6 +496,16 @@ jobs:
                   );
 
                   installPrintHook(appWebView, 0);
+
+                  try {
+                      androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(appWebView, (v, insets) -> {
+                          androidx.core.graphics.Insets bars = insets.getInsets(
+                              androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                          );
+                          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                          return androidx.core.view.WindowInsetsCompat.CONSUMED;
+                      });
+                  } catch (Throwable ignored) {}
               }
 
               @Override
@@ -1605,7 +1615,36 @@ jobs:
           PY
 
       - name: Sync PADMA RMS plugins and assets
-        run: npx cap sync android
+        run: |
+          set -e
+          npx cap sync android
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          # 1. Opt out of Android 15/16 forced edge-to-edge on MainActivity in AndroidManifest.xml
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest_path.exists():
+              ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+              android = "{http://schemas.android.com/apk/res/android}"
+              tree = ET.parse(manifest_path)
+              root = tree.getroot()
+              app = root.find("application")
+              if app is not None:
+                  for act in app.findall("activity"):
+                      if act.get(android + "name", "").endswith("MainActivity"):
+                          act.set(android + "windowOptOutEdgeToEdgeEnforcement", "true")
+              tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+          # 2. Strip viewport-fit=cover only in the synced asset copies (source index.html untouched)
+          for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
+              if p.exists():
+                  txt = p.read_text(encoding="utf-8")
+                  txt = txt.replace(",viewport-fit=cover", "").replace("viewport-fit=cover,", "").replace("viewport-fit=cover", "")
+                  p.write_text(txt, encoding="utf-8")
+          print("AndroidManifest edge-to-edge opt-out & synced asset viewport cleanup applied.")
+          PY
 
       # --------------------------------------------------
       # 14. PREPARE NOTIFICATION ICON
