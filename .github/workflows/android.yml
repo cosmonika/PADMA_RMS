@@ -1675,7 +1675,8 @@ jobs:
               '  } catch(e){}\n'
               '})();\n'
               '</script>\n'
-          )          for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
+          )
+          for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
               if p.exists():
                   txt = p.read_text(encoding="utf-8")
                   txt = txt.replace(",viewport-fit=cover", "").replace("viewport-fit=cover,", "").replace("viewport-fit=cover", "")
