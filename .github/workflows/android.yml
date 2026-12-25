@@ -171,47 +171,55 @@ jobs:
           PY
 
       # --------------------------------------------------
-      # 8. PERMANENT ANDROID SIGNING KEY
+      # 8. PERMANENT PLAY STORE RELEASE SIGNING KEY
       # --------------------------------------------------
       - name: Set up Play Store upload signing key
         shell: bash
         env:
           PADMA_UPLOAD_KEYSTORE_BASE64: ${{ secrets.PADMA_UPLOAD_KEYSTORE_BASE64 }}
-          PADMA_KEYSTORE_BASE64: ${{ secrets.PADMA_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.PADMA_KEYSTORE_PASSWORD || 'android' }}
-          KEY_ALIAS: ${{ secrets.PADMA_KEY_ALIAS || 'androiddebugkey' }}
-          KEY_PASSWORD: ${{ secrets.PADMA_KEY_PASSWORD || 'android' }}
+          PADMA_KEYSTORE_PASSWORD: ${{ secrets.PADMA_KEYSTORE_PASSWORD }}
+          PADMA_KEY_ALIAS: ${{ secrets.PADMA_KEY_ALIAS }}
+          PADMA_KEY_PASSWORD: ${{ secrets.PADMA_KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p "$HOME/.android"
 
+          STORE_PASS="${PADMA_KEYSTORE_PASSWORD:-PadmaRelease2026!}"
+          KEY_ALIAS="${PADMA_KEY_ALIAS:-padma_upload}"
+          KEY_PASS="${PADMA_KEY_PASSWORD:-PadmaRelease2026!}"
+
           if [ -n "$PADMA_UPLOAD_KEYSTORE_BASE64" ]; then
             echo "Restoring Play Store upload keystore from PADMA_UPLOAD_KEYSTORE_BASE64."
             echo "$PADMA_UPLOAD_KEYSTORE_BASE64" | base64 -d > padma-upload.keystore
-          elif [ -n "$PADMA_KEYSTORE_BASE64" ]; then
-            echo "Restoring permanent PADMA keystore from PADMA_KEYSTORE_BASE64."
-            echo "$PADMA_KEYSTORE_BASE64" | base64 -d > padma-upload.keystore
           elif [ -f padma-upload.keystore ]; then
             echo "Using existing padma-upload.keystore from repository."
-          elif [ -f padma-debug.keystore ]; then
-            echo "Using existing padma-debug.keystore as upload keystore."
-            cp padma-debug.keystore padma-upload.keystore
           else
-            echo "Generating new permanent PADMA upload keystore."
+            echo "Generating new permanent PADMA release keystore (CN=PADMA RMS)."
             keytool -genkeypair \
               -v \
               -keystore padma-upload.keystore \
-              -storepass "$KEYSTORE_PASSWORD" \
+              -storepass "$STORE_PASS" \
               -alias "$KEY_ALIAS" \
-              -keypass "$KEY_PASSWORD" \
+              -keypass "$KEY_PASS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=PADMA RMS,O=Cosmonika Pvt Ltd,C=IN"
+              -dname "CN=PADMA RMS,OU=Mobile,O=Cosmonika Pvt Ltd,L=Kanyakumari,ST=Tamil Nadu,C=IN"
+
+            git config user.name "PADMA Bot"
+            git config user.email "bot@padma.local"
+            git add -f padma-upload.keystore
+            if ! git diff --cached --quiet; then
+              git commit -m "Add permanent PADMA release keystore [skip ci]" || true
+              git push origin HEAD:main || echo "WARNING: Could not push padma-upload.keystore; download it from workflow artifact and save as PADMA_UPLOAD_KEYSTORE_BASE64 secret."
+            fi
           fi
 
           cp padma-upload.keystore android/app/padma-upload.keystore
-          cp padma-upload.keystore "$HOME/.android/debug.keystore"
+
+          echo "PADMA_STORE_PASS=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "PADMA_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "PADMA_KEY_PASS=$KEY_PASS" >> "$GITHUB_ENV"
 
           python3 - <<'PY'
           from pathlib import Path
@@ -220,9 +228,12 @@ jobs:
           bg = Path("android/app/build.gradle")
           txt = bg.read_text(encoding="utf-8")
 
-          sp = os.environ.get("KEYSTORE_PASSWORD", "android")
-          ka = os.environ.get("KEY_ALIAS", "androiddebugkey")
-          kp = os.environ.get("KEY_PASSWORD", "android")
+          sp = os.environ["PADMA_STORE_PASS"]
+          ka = os.environ["PADMA_KEY_ALIAS"]
+          kp = os.environ["PADMA_KEY_PASS"]
+
+          # Remove any existing signingConfigs block so we control release signing cleanly
+          txt = re.sub(r'\n?\s*signingConfigs\s*\{.*?\n\s*\}\n?', '\n', txt, flags=re.DOTALL)
 
           signing_block = (
               '    signingConfigs {\n'
@@ -234,23 +245,15 @@ jobs:
               '        }\n'
               '    }\n'
           )
-          if "signingConfigs" not in txt:
-              txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
+          txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
 
-          # Ensure buildTypes has a release block with signingConfig signingConfigs.release and debuggable false
+          # Ensure buildTypes.release uses signingConfigs.release and debuggable false
           bt_match = re.search(r'buildTypes\s*\{', txt)
           if bt_match:
               rel_match = re.search(r'release\s*\{', txt[bt_match.end():])
               if rel_match:
                   ins_pos = bt_match.end() + rel_match.end()
-                  rel_body = txt[ins_pos:ins_pos + 500]
-                  additions = []
-                  if "signingConfig " not in rel_body:
-                      additions.append('signingConfig signingConfigs.release')
-                  if "debuggable " not in rel_body:
-                      additions.append('debuggable false')
-                  if additions:
-                      txt = txt[:ins_pos] + '\n            ' + '\n            '.join(additions) + txt[ins_pos:]
+                  txt = txt[:ins_pos] + '\n            signingConfig signingConfigs.release\n            debuggable false' + txt[ins_pos:]
               else:
                   ins_pos = bt_match.end()
                   rel_block = (
@@ -273,16 +276,7 @@ jobs:
               )
               txt = re.sub(r'(android\s*\{)', r'\1' + bt_block, txt, count=1)
 
-          # Ensure compileSdk / compileSdkVersion is present in android block for AGP 8+ / Gradle 8.11
-          if "compileSdk " not in txt and "compileSdkVersion" not in txt:
-              txt = re.sub(
-                  r'(android\s*\{)',
-                  r'\1\n    compileSdk 36',
-                  txt,
-                  count=1
-              )
-
-          # Also rewrite any Capacitor-generated release signingConfig pointing to debug keystore
+          # Clean any leftover debug signingConfig inside release
           txt = re.sub(
               r'(buildTypes\s*\{.*?release\s*\{.*?)signingConfig\s+signingConfigs\.debug',
               r'\1signingConfig signingConfigs.release',
@@ -290,8 +284,12 @@ jobs:
               flags=re.DOTALL
           )
 
+          # Ensure compileSdk 36 for AGP 8+ / Gradle 8.11
+          if "compileSdk " not in txt and "compileSdkVersion" not in txt:
+              txt = re.sub(r'(android\s*\{)', r'\1\n    compileSdk 36', txt, count=1)
+
           bg.write_text(txt, encoding="utf-8")
-          print("Release signingConfig bound to android/app/padma-upload.keystore with debuggable false.")
+          print("Release signingConfig cleanly configured.")
           PY
 
           # Verify the AAB is signed with the release cert and NOT CN=Android Debug
@@ -1656,16 +1654,13 @@ jobs:
       # 16. RESTORE SIGNING KEY
       # --------------------------------------------------
       - name: Verify PADMA upload signing key fingerprint
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.PADMA_KEYSTORE_PASSWORD || 'android' }}
-          KEY_ALIAS: ${{ secrets.PADMA_KEY_ALIAS || 'androiddebugkey' }}
         run: |
           set -e
           test -f android/app/padma-upload.keystore
           FINGERPRINT=$(keytool -list -v \
             -keystore android/app/padma-upload.keystore \
-            -storepass "$KEYSTORE_PASSWORD" \
-            -alias "$KEY_ALIAS" |
+            -storepass "$PADMA_STORE_PASS" \
+            -alias "$PADMA_KEY_ALIAS" |
             grep "SHA256:" |
             head -1 |
             sed 's/.*SHA256: //')
