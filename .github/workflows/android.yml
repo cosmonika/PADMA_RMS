@@ -1,4 +1,4 @@
-name: Build PADMA RMS Android APK
+name: Build PADMA RMS Android AAB (Play Store Release)
 
 on:
   workflow_dispatch:
@@ -173,76 +173,80 @@ jobs:
       # --------------------------------------------------
       # 8. PERMANENT ANDROID SIGNING KEY
       # --------------------------------------------------
-      - name: Set up permanent Android signing key
+      - name: Set up Play Store upload signing key
         shell: bash
         env:
+          PADMA_UPLOAD_KEYSTORE_BASE64: ${{ secrets.PADMA_UPLOAD_KEYSTORE_BASE64 }}
           PADMA_KEYSTORE_BASE64: ${{ secrets.PADMA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PADMA_KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.PADMA_KEY_ALIAS || 'androiddebugkey' }}
+          KEY_PASSWORD: ${{ secrets.PADMA_KEY_PASSWORD || 'android' }}
         run: |
           set -e
           mkdir -p "$HOME/.android"
 
-          if [ -n "$PADMA_KEYSTORE_BASE64" ]; then
-            echo "Restoring permanent PADMA signing key from GitHub Secret (PADMA_KEYSTORE_BASE64)."
-            echo "$PADMA_KEYSTORE_BASE64" | base64 -d > padma-debug.keystore
+          if [ -n "$PADMA_UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "Restoring Play Store upload keystore from PADMA_UPLOAD_KEYSTORE_BASE64."
+            echo "$PADMA_UPLOAD_KEYSTORE_BASE64" | base64 -d > padma-upload.keystore
+          elif [ -n "$PADMA_KEYSTORE_BASE64" ]; then
+            echo "Restoring permanent PADMA keystore from PADMA_KEYSTORE_BASE64."
+            echo "$PADMA_KEYSTORE_BASE64" | base64 -d > padma-upload.keystore
+          elif [ -f padma-upload.keystore ]; then
+            echo "Using existing padma-upload.keystore from repository."
           elif [ -f padma-debug.keystore ]; then
-            echo "Using existing permanent PADMA signing key from repository."
+            echo "Using existing padma-debug.keystore as upload keystore."
+            cp padma-debug.keystore padma-upload.keystore
           else
-            echo "Generating permanent PADMA signing key."
-
+            echo "Generating new permanent PADMA upload keystore."
             keytool -genkeypair \
               -v \
-              -keystore padma-debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
+              -keystore padma-upload.keystore \
+              -storepass "$KEYSTORE_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -keypass "$KEY_PASSWORD" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-
-            git config user.name "PADMA Bot"
-            git config user.email "bot@padma.local"
-
-            git add -f padma-debug.keystore
-            if ! git diff --cached --quiet; then
-              git commit -m "Add permanent PADMA signing key [skip ci]" || true
-              git push origin HEAD:main || echo "WARNING: Could not push padma-debug.keystore to main. Save PADMA_KEYSTORE_BASE64 secret to prevent package conflicts!"
-            fi
+              -dname "CN=PADMA RMS,O=Cosmonika Pvt Ltd,C=IN"
           fi
 
-          cp padma-debug.keystore "$HOME/.android/debug.keystore"
-          cp padma-debug.keystore android/app/padma-debug.keystore
+          cp padma-upload.keystore android/app/padma-upload.keystore
+          cp padma-upload.keystore "$HOME/.android/debug.keystore"
 
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          import os, re
 
           bg = Path("android/app/build.gradle")
           txt = bg.read_text(encoding="utf-8")
 
+          sp = os.environ.get("KEYSTORE_PASSWORD", "android")
+          ka = os.environ.get("KEY_ALIAS", "androiddebugkey")
+          kp = os.environ.get("KEY_PASSWORD", "android")
+
           signing_block = (
               '    signingConfigs {\n'
-              '        debug {\n'
-              '            storeFile file("padma-debug.keystore")\n'
-              '            storePassword "android"\n'
-              '            keyAlias "androiddebugkey"\n'
-              '            keyPassword "android"\n'
+              '        release {\n'
+              '            storeFile file("padma-upload.keystore")\n'
+              f'            storePassword "{sp}"\n'
+              f'            keyAlias "{ka}"\n'
+              f'            keyPassword "{kp}"\n'
               '        }\n'
               '    }\n'
           )
           if "signingConfigs" not in txt:
               txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
 
-          if "signingConfig signingConfigs.debug" not in txt:
-              debug_block = (
-                  '\n        debug {\n'
-                  '            signingConfig signingConfigs.debug\n'
-                  '        }'
+          if "signingConfig signingConfigs.release" not in txt:
+              txt = re.sub(
+                  r'(release\s*\{)',
+                  r'\1\n            signingConfig signingConfigs.release',
+                  txt,
+                  count=1
               )
-              txt = re.sub(r'(buildTypes\s*\{)', r'\1' + debug_block, txt, count=1)
 
           bg.write_text(txt, encoding="utf-8")
-          print("Explicit signingConfigs.debug bound to android/app/padma-debug.keystore.")
+          print("Release signingConfig bound to android/app/padma-upload.keystore.")
           PY
 
           FINGERPRINT=$(keytool -list -v \
@@ -1364,13 +1368,12 @@ jobs:
 
           g = Path("android/variables.gradle")
           if g.exists():
-              updated, count = re.subn(
-                  r'targetSdkVersion\s*=\s*\d+',
-                  'targetSdkVersion = 34',
-                  g.read_text(encoding="utf-8")
-              )
-              if count:
-                  g.write_text(updated, encoding="utf-8")
+              vtxt = g.read_text(encoding="utf-8")
+              vtxt = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 36', vtxt)
+              vtxt = re.sub(r'targetSdkVersion\s*=\s*\d+', 'targetSdkVersion = 36', vtxt)
+              vtxt = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', vtxt)
+              g.write_text(vtxt, encoding="utf-8")
+              print("Android SDK updated: compileSdk=36, targetSdk=36, minSdk=24.")
 
           pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
           parts = str(pkg.get("version", "1.3.0")).split(".")
@@ -1596,68 +1599,63 @@ jobs:
       # --------------------------------------------------
       # 16. RESTORE SIGNING KEY
       # --------------------------------------------------
-      - name: Restore PADMA signing key and verify fingerprint
+      - name: Verify PADMA upload signing key fingerprint
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.PADMA_KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.PADMA_KEY_ALIAS || 'androiddebugkey' }}
         run: |
           set -e
-
-          if [ ! -f padma-debug.keystore ]; then
-            echo "ERROR: padma-debug.keystore is missing."
-            exit 1
-          fi
-
-          mkdir -p "$HOME/.android"
-          cp padma-debug.keystore "$HOME/.android/debug.keystore"
-
+          test -f android/app/padma-upload.keystore
           FINGERPRINT=$(keytool -list -v \
-            -keystore "$HOME/.android/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey |
+            -keystore android/app/padma-upload.keystore \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" |
             grep "SHA256:" |
             head -1 |
             sed 's/.*SHA256: //')
 
-          echo "PADMA App Links SHA-256: $FINGERPRINT"
-          echo "## PADMA App Links SHA-256" >> "$GITHUB_STEP_SUMMARY"
+          echo "PADMA Upload Key SHA-256: $FINGERPRINT"
+          echo "## PADMA Upload Key SHA-256" >> "$GITHUB_STEP_SUMMARY"
           echo "$FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
-      # 17. BUILD APK
+      # 17. BUILD RELEASE AAB (GOOGLE PLAY STORE)
       # --------------------------------------------------
-      - name: Build Android APK
+      - name: Build Android App Bundle (AAB)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew bundleRelease --no-daemon
 
       # --------------------------------------------------
-      # 18. VERIFY APK
+      # 18. VERIFY AAB
       # --------------------------------------------------
-      - name: Verify generated APK
+      - name: Verify generated AAB
         run: |
           set -e
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$APK"
-          ls -lh "$APK"
-          echo "PADMA RMS APK successfully generated."
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB"
+          ls -lh "$AAB"
+          echo "PADMA RMS Release AAB successfully generated."
 
       # --------------------------------------------------
-      # 19. UPLOAD APK
+      # 19. UPLOAD AAB
       # --------------------------------------------------
-      - name: Upload PADMA RMS APK
+      - name: Upload PADMA RMS AAB (Play Store)
         uses: actions/upload-artifact@v4
         with:
-          name: PADMA-RMS-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: PADMA-RMS-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
 
       # --------------------------------------------------
-      # 20. BACKUP SIGNING KEY
+      # 20. BACKUP UPLOAD SIGNING KEY
       # --------------------------------------------------
-      - name: Save permanent App Links signing key
+      - name: Save Play Store upload signing key
         uses: actions/upload-artifact@v4
         with:
-          name: PADMA-App-Link-Signing-Key
-          path: padma-debug.keystore
+          name: PADMA-Upload-Signing-Key
+          path: padma-upload.keystore
           if-no-files-found: error
           retention-days: 90
