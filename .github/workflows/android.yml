@@ -237,10 +237,20 @@ jobs:
           if "signingConfigs" not in txt:
               txt = re.sub(r'(android\s*\{)', r'\1\n' + signing_block, txt, count=1)
 
-          if "signingConfig signingConfigs.release" not in txt:
+          # Insert signingConfig signingConfigs.release specifically inside buildTypes.release
+          bt_match = re.search(r'buildTypes\s*\{', txt)
+          if bt_match:
+              rel_match = re.search(r'release\s*\{', txt[bt_match.end():])
+              if rel_match:
+                  ins_pos = bt_match.end() + rel_match.end()
+                  if "signingConfig signingConfigs.release" not in txt[bt_match.end():]:
+                      txt = txt[:ins_pos] + '\n            signingConfig signingConfigs.release' + txt[ins_pos:]
+
+          # Ensure compileSdk / compileSdkVersion is present in android block for AGP 8+ / Gradle 8.11
+          if "compileSdk " not in txt and "compileSdkVersion" not in txt:
               txt = re.sub(
-                  r'(release\s*\{)',
-                  r'\1\n            signingConfig signingConfigs.release',
+                  r'(android\s*\{)',
+                  r'\1\n    compileSdk 36',
                   txt,
                   count=1
               )
@@ -1369,7 +1379,12 @@ jobs:
           g = Path("android/variables.gradle")
           if g.exists():
               vtxt = g.read_text(encoding="utf-8")
-              vtxt = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 36', vtxt)
+              if 'compileSdkVersion' in vtxt:
+                  vtxt = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 36', vtxt)
+              else:
+                  vtxt += '\n    compileSdkVersion = 36\n'
+              if 'compileSdk ' not in vtxt and 'compileSdk=' not in vtxt:
+                  vtxt = re.sub(r'(ext\s*\{)', r'\1\n    compileSdk = 36', vtxt, count=1)
               vtxt = re.sub(r'targetSdkVersion\s*=\s*\d+', 'targetSdkVersion = 36', vtxt)
               vtxt = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', vtxt)
               g.write_text(vtxt, encoding="utf-8")
