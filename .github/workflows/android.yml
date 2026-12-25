@@ -1643,40 +1643,39 @@ jobs:
               tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
           # 2. Strip viewport-fit=cover & bind manual light-default + native system bar theme sync in synced copies
-          theme_hook = '''
-<script>
-(function(){
-  try {
-    document.documentElement.setAttribute('data-theme', 'light');
-    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === 'function') {
-      window.PadmaNativePrint.setTheme('light');
-    }
-  } catch(e){}
-  function syncBars(){
-    try {
-      var mode = document.documentElement.getAttribute('data-theme') || 'light';
-      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === 'function') {
-        window.PadmaNativePrint.setTheme(mode);
-      }
-    } catch(e){}
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function(){
-      document.documentElement.setAttribute('data-theme', 'light');
-      syncBars();
-      var btn = document.getElementById('theme-toggle');
-      if (btn) btn.addEventListener('click', function(){ setTimeout(syncBars, 30); });
-    });
-  } else {
-    syncBars();
-  }
-  try {
-    new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  } catch(e){}
-})();
-</script>
-'''
-          for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
+          theme_hook = (
+              '\n<script>\n'
+              '(function(){\n'
+              '  try {\n'
+              "    document.documentElement.setAttribute('data-theme', 'light');\n"
+              '    if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === "function") {\n'
+              "      window.PadmaNativePrint.setTheme('light');\n"
+              '    }\n'
+              '  } catch(e){}\n'
+              '  function syncBars(){\n'
+              '    try {\n'
+              "      var mode = document.documentElement.getAttribute('data-theme') || 'light';\n"
+              '      if (window.PadmaNativePrint && typeof window.PadmaNativePrint.setTheme === "function") {\n'
+              '        window.PadmaNativePrint.setTheme(mode);\n'
+              '      }\n'
+              '    } catch(e){}\n'
+              '  }\n'
+              "  if (document.readyState === 'loading') {\n"
+              "    document.addEventListener('DOMContentLoaded', function(){\n"
+              "      document.documentElement.setAttribute('data-theme', 'light');\n"
+              '      syncBars();\n'
+              "      var btn = document.getElementById('theme-toggle');\n"
+              "      if (btn) btn.addEventListener('click', function(){ setTimeout(syncBars, 30); });\n"
+              '    });\n'
+              '  } else {\n'
+              '    syncBars();\n'
+              '  }\n'
+              '  try {\n'
+              "    new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });\n"
+              '  } catch(e){}\n'
+              '})();\n'
+              '</script>\n'
+          )          for p in [Path("www/index.html"), Path("android/app/src/main/assets/public/index.html")]:
               if p.exists():
                   txt = p.read_text(encoding="utf-8")
                   txt = txt.replace(",viewport-fit=cover", "").replace("viewport-fit=cover,", "").replace("viewport-fit=cover", "")
